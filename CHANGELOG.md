@@ -3,6 +3,15 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.4.2] - 2026-12-18
+
+### Gehärtet & Verbessert
+- **Eager DPAPI-Migration & `.bak1–.bak3`-Bereinigung (`JsonDataStore`):** Bestehende Klartext-Secrets werden im installierten Modus bereits direkt beim Laden einmalig atomar nachverschlüsselt; vorhandene `.bak1–.bak3`-Dateien werden nachverschlüsselt (bzw. korrupte Legacy-Backups entfernt), sodass keine Klartext-Zugangsdaten auf der Platte verbleiben.
+- **Nicht-destruktiver DPAPI-Reentry-Fallback:** Nicht entschlüsselbare `dpapi1:`-Werte bleiben in einem `[JsonIgnore]`-Shadow-Dictionary erhalten, bis der Nutzer aktiv einen neuen Wert einträgt – der Hinweis **„⚠ Zugangsdaten neu eingeben“** überlebt Neustarts und erscheint als Badge auf der Server-Karte und im Detail-Header.
+- **`ExtraLaunchArgs`-Schutz & präzisere Secret-Erkennung:** `ExtraLaunchArgs` wird im installierten Modus ebenfalls per DPAPI geschützt. `SecretProtector.IsSecretPropertyKey` wird gemeinsam von `JsonDataStore` und `DiagnosticsExportService` genutzt und vermeidet Fehlalarme bei harmlosen Keys wie `PrimaryKey` oder `Hotkey`.
+- **Hang-Watchdog gehärtet:** Parallele Prüfungen (`Parallel.ForEachAsync`, max. 4 gleichzeitig), echte Applikations-Pings für Satisfactory (`HealthCheck`), Minecraft (Status-Handshake) und 7DTD (HTTP-Status auf WebAdmin-Port) sowie `10 Min.` Standard-Start-Schonzeit für neue ASA-Profile.
+- **Hygiene:** `AppVersion` wird zentral aus `AssemblyInformationalVersion` (`AppUpdateService.GetCurrentAppVersion`) gelesen; `README.md` dokumentiert nun das DPAPI-Threat-Model.
+
 ## [0.4.1] - 2026-12-18
 
 ### Hinzugefügt

@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using OttenHost.Core;
 using OttenHost.Core.Models;
+using OttenHost.Services.Storage;
 
 namespace OttenHost.Services.Diagnostics;
 
@@ -98,10 +99,7 @@ public sealed partial class DiagnosticsExportService
 
         foreach (var key in clone.ExtraProperties.Keys.ToList())
         {
-            if ((key.Contains("pass", StringComparison.OrdinalIgnoreCase) ||
-                 key.Contains("token", StringComparison.OrdinalIgnoreCase) ||
-                 key.Contains("secret", StringComparison.OrdinalIgnoreCase) ||
-                 key.Contains("key", StringComparison.OrdinalIgnoreCase)) &&
+            if ((SecretProtector.IsSecretPropertyKey(key) || SecretProtector.IsProtected(clone.ExtraProperties[key])) &&
                 !string.IsNullOrWhiteSpace(clone.ExtraProperties[key]))
             {
                 clone.ExtraProperties[key] = RedactedPlaceholder;

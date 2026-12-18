@@ -83,6 +83,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
     public string SteamCmdPercentDisplay => IsSteamCmdIndeterminate ? "…" : SteamCmdService.FormatPercent(SteamCmdProgressPercent);
     public string SteamCmdBannerTitle => IsInstalling ? "Server wird installiert…" : "SteamCMD-Update läuft…";
     public bool CanCancelSteamCmdJob => IsSteamCmdBusy && !string.IsNullOrWhiteSpace(ActiveSteamCmdJobId);
+    public bool SecretNeedsReentry => Profile.SecretNeedsReentry;
 
     [ObservableProperty] private string _logFilter = string.Empty;
     [ObservableProperty] private bool _autoScrollLogs = true;
@@ -1090,6 +1091,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
         OnPropertyChanged(nameof(PlayerCountDisplay));
         OnPropertyChanged(nameof(WebAdminUrl));
         OnPropertyChanged(nameof(EffectiveBackupDirectory));
+        OnPropertyChanged(nameof(SecretNeedsReentry));
     }
 
     [RelayCommand]

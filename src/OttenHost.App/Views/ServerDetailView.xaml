@@ -43,16 +43,26 @@
                         </TextBlock>
                     </StackPanel>
 
-                    <Border Grid.Column="2" CornerRadius="14" Padding="12,5" MinWidth="88"
-                            Background="{StaticResource BgInputBrush}" BorderThickness="1"
-                            BorderBrush="{Binding Status, Converter={StaticResource StatusToBrush}}"
-                            VerticalAlignment="Center" HorizontalAlignment="Right">
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                            <Ellipse Width="8" Height="8" Fill="{Binding Status, Converter={StaticResource StatusToBrush}}" Margin="0,0,7,0" />
-                            <TextBlock Text="{Binding Status, Converter={StaticResource StatusToText}}"
-                                       Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="12" />
-                        </StackPanel>
-                    </Border>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                        <Border CornerRadius="14" Padding="10,5" Margin="0,0,8,0"
+                                Background="#2A1B0A" BorderThickness="1"
+                                BorderBrush="{StaticResource WarningAmberBrush}"
+                                Visibility="{Binding SecretNeedsReentry, Converter={StaticResource BoolToVis}}"
+                                ToolTip="Gespeicherte Passwörter/Tokens konnten unter diesem Windows-Benutzer nicht entschlüsselt werden. Bitte neu eintragen und speichern.">
+                            <TextBlock Text="⚠ Zugangsdaten neu eingeben"
+                                       Foreground="#FDE68A" FontWeight="SemiBold" FontSize="11.5" />
+                        </Border>
+                        <Border CornerRadius="14" Padding="12,5" MinWidth="88"
+                                Background="{StaticResource BgInputBrush}" BorderThickness="1"
+                                BorderBrush="{Binding Status, Converter={StaticResource StatusToBrush}}"
+                                VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <Ellipse Width="8" Height="8" Fill="{Binding Status, Converter={StaticResource StatusToBrush}}" Margin="0,0,7,0" />
+                                <TextBlock Text="{Binding Status, Converter={StaticResource StatusToText}}"
+                                           Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="12" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
                 </Grid>
 
                 <Border Height="1" Background="{StaticResource BorderSubtleBrush}" Margin="0,0,0,12" />

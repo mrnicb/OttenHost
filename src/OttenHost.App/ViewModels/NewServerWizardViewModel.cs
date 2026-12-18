@@ -232,7 +232,8 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
             Mods = Mods.Trim(),
             ClusterId = ClusterId.Trim(),
             ClusterDirectory = ClusterDirectory.Trim(),
-            ValidateOnUpdate = ValidateFiles
+            ValidateOnUpdate = ValidateFiles,
+            HangWatchdogGracePeriodMinutes = string.Equals(SelectedGame.Id, "asa", StringComparison.OrdinalIgnoreCase) ? 10 : 5
         };
 
         var selectedGame = SelectedGame;

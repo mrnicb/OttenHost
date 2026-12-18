@@ -36,7 +36,25 @@ public sealed class JsonDataStore
         lock (_lock)
         {
             var settings = LoadJsonWithBackupFallback(_paths.SettingsFile, static () => new AppSettings(), out recoveredFromBackup);
-            UnprotectSettingsSecrets(settings);
+            var needsMigration = UnprotectSettingsSecrets(settings);
+
+            if (!_paths.IsPortable)
+            {
+                if (needsMigration && File.Exists(_paths.SettingsFile))
+                {
+                    var toPersist = PrepareSettingsForSave(settings, isPortable: false);
+                    WriteAtomic(_paths.SettingsFile, JsonSerializer.Serialize(toPersist, JsonOptions), keepRollingBackups: false);
+                }
+
+                MigrateOrCleanPlaintextBackups<AppSettings>(
+                    _paths.SettingsFile,
+                    s =>
+                    {
+                        var hadPlain = UnprotectSettingsSecrets(s);
+                        return hadPlain ? PrepareSettingsForSave(s, isPortable: false) : null;
+                    });
+            }
+
             return settings;
         }
     }
@@ -58,8 +76,29 @@ public sealed class JsonDataStore
         lock (_lock)
         {
             var profiles = LoadJsonWithBackupFallback(_paths.ProfilesFile, static () => new List<ServerProfile>(), out recoveredFromBackup);
+            var needsMigration = false;
             foreach (var profile in profiles)
-                UnprotectProfileSecrets(profile);
+                needsMigration |= UnprotectProfileSecrets(profile);
+
+            if (!_paths.IsPortable)
+            {
+                if (needsMigration && File.Exists(_paths.ProfilesFile))
+                {
+                    var toPersist = profiles.Select(p => PrepareProfileForSave(p, isPortable: false)).ToList();
+                    WriteAtomic(_paths.ProfilesFile, JsonSerializer.Serialize(toPersist, JsonOptions), keepRollingBackups: false);
+                }
+
+                MigrateOrCleanPlaintextBackups<List<ServerProfile>>(
+                    _paths.ProfilesFile,
+                    list =>
+                    {
+                        var anyPlain = false;
+                        foreach (var p in list)
+                            anyPlain |= UnprotectProfileSecrets(p);
+                        return anyPlain ? list.Select(p => PrepareProfileForSave(p, isPortable: false)).ToList() : null;
+                    });
+            }
+
             return profiles;
         }
     }
@@ -81,8 +120,29 @@ public sealed class JsonDataStore
         lock (_lock)
         {
             var entries = LoadJsonWithBackupFallback(_paths.TrashFile, static () => new List<TrashedServerEntry>(), out recoveredFromBackup);
+            var needsMigration = false;
             foreach (var entry in entries)
-                UnprotectProfileSecrets(entry.Profile);
+                needsMigration |= UnprotectProfileSecrets(entry.Profile);
+
+            if (!_paths.IsPortable)
+            {
+                if (needsMigration && File.Exists(_paths.TrashFile))
+                {
+                    var toPersist = entries.Select(PrepareTrashEntryForSave).ToList();
+                    WriteAtomic(_paths.TrashFile, JsonSerializer.Serialize(toPersist, JsonOptions), keepRollingBackups: false);
+                }
+
+                MigrateOrCleanPlaintextBackups<List<TrashedServerEntry>>(
+                    _paths.TrashFile,
+                    list =>
+                    {
+                        var anyPlain = false;
+                        foreach (var e in list)
+                            anyPlain |= UnprotectProfileSecrets(e.Profile);
+                        return anyPlain ? list.Select(PrepareTrashEntryForSave).ToList() : null;
+                    });
+            }
+
             return entries;
         }
     }
@@ -92,14 +152,17 @@ public sealed class JsonDataStore
         lock (_lock)
         {
             _paths.EnsureDirectoriesExist();
-            var toPersist = entries.Select(e =>
-            {
-                var clone = CloneJson(e);
-                ApplySaveProtectionToProfile(clone.Profile, _paths.IsPortable);
-                return clone;
-            }).ToList();
+            var toPersist = entries.Select(PrepareTrashEntryForSave).ToList();
             WriteAtomic(_paths.TrashFile, JsonSerializer.Serialize(toPersist, JsonOptions), keepRollingBackups: true);
         }
+    }
+
+    private TrashedServerEntry PrepareTrashEntryForSave(TrashedServerEntry source)
+    {
+        var clone = CloneJson(source);
+        ApplySaveProtectionToProfile(clone.Profile, source.Profile.ProtectedSecretShadows, _paths.IsPortable);
+        source.Profile.SecretNeedsReentry = source.Profile.ProtectedSecretShadows.Count > 0;
+        return clone;
     }
 
     public List<ClusterDefinition> LoadClusters() => LoadClusters(out _);
@@ -237,127 +300,176 @@ public sealed class JsonDataStore
     private static AppSettings PrepareSettingsForSave(AppSettings source, bool isPortable)
     {
         var clone = CloneJson(source);
-        clone.CurseForgeApiKey = TransformSecretForSave(clone.CurseForgeApiKey, isPortable);
-        clone.DiscordWebhook.WebhookUrl = TransformSecretForSave(clone.DiscordWebhook.WebhookUrl, isPortable);
-        clone.DiscordBot.BotToken = TransformSecretForSave(clone.DiscordBot.BotToken, isPortable);
+        var shadows = source.ProtectedSecretShadows;
+        clone.CurseForgeApiKey = TransformSecretForSave(clone.CurseForgeApiKey, nameof(AppSettings.CurseForgeApiKey), shadows, isPortable);
+        clone.DiscordWebhook.WebhookUrl = TransformSecretForSave(clone.DiscordWebhook.WebhookUrl, "DiscordWebhook.WebhookUrl", shadows, isPortable);
+        clone.DiscordBot.BotToken = TransformSecretForSave(clone.DiscordBot.BotToken, "DiscordBot.BotToken", shadows, isPortable);
+        source.SecretNeedsReentry = shadows.Count > 0;
         return clone;
     }
 
     private static ServerProfile PrepareProfileForSave(ServerProfile source, bool isPortable)
     {
         var clone = CloneJson(source);
-        ApplySaveProtectionToProfile(clone, isPortable);
+        ApplySaveProtectionToProfile(clone, source.ProtectedSecretShadows, isPortable);
+        source.SecretNeedsReentry = source.ProtectedSecretShadows.Count > 0;
         return clone;
     }
 
-    private static void ApplySaveProtectionToProfile(ServerProfile profile, bool isPortable)
+    private static void ApplySaveProtectionToProfile(
+        ServerProfile profile,
+        Dictionary<string, string> shadows,
+        bool isPortable)
     {
-        profile.AdminPassword = TransformSecretForSave(profile.AdminPassword, isPortable);
-        profile.ServerPassword = TransformSecretForSave(profile.ServerPassword, isPortable);
-        profile.SatisfactoryApiToken = TransformSecretForSave(profile.SatisfactoryApiToken, isPortable);
+        profile.AdminPassword = TransformSecretForSave(profile.AdminPassword, nameof(ServerProfile.AdminPassword), shadows, isPortable);
+        profile.ServerPassword = TransformSecretForSave(profile.ServerPassword, nameof(ServerProfile.ServerPassword), shadows, isPortable);
+        profile.SatisfactoryApiToken = TransformSecretForSave(profile.SatisfactoryApiToken, nameof(ServerProfile.SatisfactoryApiToken), shadows, isPortable);
+        profile.ExtraLaunchArgs = TransformSecretForSave(profile.ExtraLaunchArgs, nameof(ServerProfile.ExtraLaunchArgs), shadows, isPortable);
 
         foreach (var key in profile.ExtraProperties.Keys.ToList())
         {
-            if (IsSecretPropertyKey(key) && !string.IsNullOrWhiteSpace(profile.ExtraProperties[key]))
-                profile.ExtraProperties[key] = TransformSecretForSave(profile.ExtraProperties[key], isPortable);
+            var shadowKey = $"ExtraProperties.{key}";
+            if (SecretProtector.IsSecretPropertyKey(key) || shadows.ContainsKey(shadowKey) || SecretProtector.IsProtected(profile.ExtraProperties[key]))
+                profile.ExtraProperties[key] = TransformSecretForSave(profile.ExtraProperties[key], shadowKey, shadows, isPortable);
+        }
+
+        // Preserve shadows for any ExtraProperties keys removed only because they were empty/omitted
+        foreach (var shadowKey in shadows.Keys.Where(k => k.StartsWith("ExtraProperties.", StringComparison.OrdinalIgnoreCase)).ToList())
+        {
+            var propKey = shadowKey["ExtraProperties.".Length..];
+            if (!profile.ExtraProperties.ContainsKey(propKey))
+                profile.ExtraProperties[propKey] = shadows[shadowKey];
         }
     }
 
-    private static string TransformSecretForSave(string? value, bool isPortable)
+    private static string TransformSecretForSave(
+        string? value,
+        string shadowKey,
+        Dictionary<string, string> shadows,
+        bool isPortable)
     {
         if (string.IsNullOrEmpty(value))
-            return string.Empty;
+        {
+            // Non-destructive: preserve unreadable dpapi1: ciphertext until user enters a new value
+            return shadows.TryGetValue(shadowKey, out var preservedCiphertext)
+                ? preservedCiphertext
+                : string.Empty;
+        }
+
+        shadows.Remove(shadowKey);
 
         if (isPortable)
-            return SecretProtector.TryUnprotect(value, out var plain) ? plain : string.Empty;
+            return SecretProtector.TryUnprotect(value, out var plain) ? plain : value;
 
         return SecretProtector.Protect(value);
     }
 
-    private static void UnprotectSettingsSecrets(AppSettings settings)
+    private static bool UnprotectSettingsSecrets(AppSettings settings)
     {
-        var needsReentry = false;
+        var hadPlaintext = false;
+        var shadows = settings.ProtectedSecretShadows;
 
-        if (SecretProtector.TryUnprotect(settings.CurseForgeApiKey, out var cfKey))
-            settings.CurseForgeApiKey = cfKey;
-        else
-        {
-            settings.CurseForgeApiKey = string.Empty;
-            needsReentry = true;
-        }
+        settings.CurseForgeApiKey = UnprotectField(settings.CurseForgeApiKey, nameof(AppSettings.CurseForgeApiKey), shadows, out var p1);
+        hadPlaintext |= p1;
 
-        if (SecretProtector.TryUnprotect(settings.DiscordWebhook.WebhookUrl, out var webhook))
-            settings.DiscordWebhook.WebhookUrl = webhook;
-        else
-        {
-            settings.DiscordWebhook.WebhookUrl = string.Empty;
-            needsReentry = true;
-        }
+        settings.DiscordWebhook.WebhookUrl = UnprotectField(settings.DiscordWebhook.WebhookUrl, "DiscordWebhook.WebhookUrl", shadows, out var p2);
+        hadPlaintext |= p2;
 
-        if (SecretProtector.TryUnprotect(settings.DiscordBot.BotToken, out var botToken))
-            settings.DiscordBot.BotToken = botToken;
-        else
-        {
-            settings.DiscordBot.BotToken = string.Empty;
-            needsReentry = true;
-        }
+        settings.DiscordBot.BotToken = UnprotectField(settings.DiscordBot.BotToken, "DiscordBot.BotToken", shadows, out var p3);
+        hadPlaintext |= p3;
 
-        if (needsReentry)
-            settings.SecretNeedsReentry = true;
+        settings.SecretNeedsReentry = shadows.Count > 0;
+        return hadPlaintext;
     }
 
-    private static void UnprotectProfileSecrets(ServerProfile profile)
+    private static bool UnprotectProfileSecrets(ServerProfile profile)
     {
-        var needsReentry = false;
+        var hadPlaintext = false;
+        var shadows = profile.ProtectedSecretShadows;
 
-        if (SecretProtector.TryUnprotect(profile.AdminPassword, out var adminPwd))
-            profile.AdminPassword = adminPwd;
-        else
-        {
-            profile.AdminPassword = string.Empty;
-            needsReentry = true;
-        }
+        profile.AdminPassword = UnprotectField(profile.AdminPassword, nameof(ServerProfile.AdminPassword), shadows, out var p1);
+        hadPlaintext |= p1;
 
-        if (SecretProtector.TryUnprotect(profile.ServerPassword, out var srvPwd))
-            profile.ServerPassword = srvPwd;
-        else
-        {
-            profile.ServerPassword = string.Empty;
-            needsReentry = true;
-        }
+        profile.ServerPassword = UnprotectField(profile.ServerPassword, nameof(ServerProfile.ServerPassword), shadows, out var p2);
+        hadPlaintext |= p2;
 
-        if (SecretProtector.TryUnprotect(profile.SatisfactoryApiToken, out var apiToken))
-            profile.SatisfactoryApiToken = apiToken;
-        else
-        {
-            profile.SatisfactoryApiToken = string.Empty;
-            needsReentry = true;
-        }
+        profile.SatisfactoryApiToken = UnprotectField(profile.SatisfactoryApiToken, nameof(ServerProfile.SatisfactoryApiToken), shadows, out var p3);
+        hadPlaintext |= p3;
+
+        profile.ExtraLaunchArgs = UnprotectField(profile.ExtraLaunchArgs, nameof(ServerProfile.ExtraLaunchArgs), shadows, out var p4);
+        hadPlaintext |= p4;
 
         foreach (var key in profile.ExtraProperties.Keys.ToList())
         {
             var rawVal = profile.ExtraProperties[key];
-            if (!IsSecretPropertyKey(key) && !SecretProtector.IsProtected(rawVal))
+            if (!SecretProtector.IsSecretPropertyKey(key) && !SecretProtector.IsProtected(rawVal))
                 continue;
 
-            if (SecretProtector.TryUnprotect(rawVal, out var plain))
-                profile.ExtraProperties[key] = plain;
-            else
-            {
-                profile.ExtraProperties[key] = string.Empty;
-                needsReentry = true;
-            }
+            profile.ExtraProperties[key] = UnprotectField(rawVal, $"ExtraProperties.{key}", shadows, out var pk);
+            hadPlaintext |= pk;
         }
 
-        if (needsReentry)
-            profile.SecretNeedsReentry = true;
+        profile.SecretNeedsReentry = shadows.Count > 0;
+        return hadPlaintext;
     }
 
-    private static bool IsSecretPropertyKey(string key)
-        => key.Contains("pass", StringComparison.OrdinalIgnoreCase) ||
-           key.Contains("token", StringComparison.OrdinalIgnoreCase) ||
-           key.Contains("secret", StringComparison.OrdinalIgnoreCase) ||
-           key.Contains("key", StringComparison.OrdinalIgnoreCase);
+    private static string UnprotectField(
+        string? rawValue,
+        string shadowKey,
+        Dictionary<string, string> shadows,
+        out bool hadPlaintextSecret)
+    {
+        hadPlaintextSecret = false;
+
+        if (string.IsNullOrEmpty(rawValue))
+            return string.Empty;
+
+        if (!SecretProtector.IsProtected(rawValue))
+        {
+            shadows.Remove(shadowKey);
+            hadPlaintextSecret = !string.IsNullOrWhiteSpace(rawValue);
+            return rawValue;
+        }
+
+        if (SecretProtector.TryUnprotect(rawValue, out var plain))
+        {
+            shadows.Remove(shadowKey);
+            return plain;
+        }
+
+        // Preserve original ciphertext non-destructively so save without re-entry does not wipe it
+        shadows[shadowKey] = rawValue;
+        return string.Empty;
+    }
+
+    private static void MigrateOrCleanPlaintextBackups<T>(string primaryPath, Func<T, T?> migrateIfPlaintext) where T : class
+    {
+        for (int i = 1; i <= RollingBackupCount; i++)
+        {
+            var bakPath = $"{primaryPath}.bak{i}";
+            if (!File.Exists(bakPath))
+                continue;
+
+            try
+            {
+                if (TryDeserializeFile<T>(bakPath, out var parsed) && parsed is not null)
+                {
+                    var migrated = migrateIfPlaintext(parsed);
+                    if (migrated is not null)
+                        WriteAtomic(bakPath, JsonSerializer.Serialize(migrated, JsonOptions), keepRollingBackups: false);
+                }
+                else
+                {
+                    // Remove unreadable legacy backup file so plaintext cannot linger on disk
+                    File.Delete(bakPath);
+                }
+            }
+            catch
+            {
+                try { File.Delete(bakPath); } catch { }
+            }
+        }
+    }
 
     private static void RotateRollingBackups(string targetPath)
     {

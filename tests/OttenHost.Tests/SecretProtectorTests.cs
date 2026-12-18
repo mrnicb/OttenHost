@@ -84,12 +84,19 @@ public sealed class SecretProtectorTests : IDisposable
             }
         }));
 
-        // Load migrates transparently into plaintext in memory
+        // Load migrates transparently into plaintext in memory AND eagerly encrypts on disk
         var loadedSettings = store.LoadSettings();
         Assert.Equal("LegacyCFKey", loadedSettings.CurseForgeApiKey);
         Assert.Equal("https://discord.com/api/webhooks/legacy", loadedSettings.DiscordWebhook.WebhookUrl);
         Assert.Equal("LegacyBotToken", loadedSettings.DiscordBot.BotToken);
         Assert.False(loadedSettings.SecretNeedsReentry);
+
+        // Immediately after LoadSettings (before explicit SaveSettings), disk must already be encrypted
+        var eagerSettingsJson = File.ReadAllText(paths.SettingsFile);
+        Assert.Contains(SecretProtector.Prefix, eagerSettingsJson);
+        Assert.DoesNotContain("LegacyCFKey", eagerSettingsJson);
+        Assert.DoesNotContain("webhooks/legacy", eagerSettingsJson);
+        Assert.DoesNotContain("LegacyBotToken", eagerSettingsJson);
 
         var loadedProfile = Assert.Single(store.LoadProfiles());
         Assert.Equal("LegacyAdminPassword", loadedProfile.AdminPassword);
@@ -99,26 +106,20 @@ public sealed class SecretProtectorTests : IDisposable
         Assert.Equal("NotASecret", loadedProfile.ExtraProperties["DisplayNote"]);
         Assert.False(loadedProfile.SecretNeedsReentry);
 
+        var eagerProfilesJson = File.ReadAllText(paths.ProfilesFile);
+        Assert.Contains(SecretProtector.Prefix, eagerProfilesJson);
+        Assert.DoesNotContain("LegacyAdminPassword", eagerProfilesJson);
+        Assert.DoesNotContain("LegacyServerPassword", eagerProfilesJson);
+        Assert.DoesNotContain("LegacySatToken", eagerProfilesJson);
+        Assert.DoesNotContain("LegacyExtraSecret", eagerProfilesJson);
+        Assert.Contains("NotASecret", eagerProfilesJson);
+
         // Save re-encrypts on disk without mutating in-memory objects
         store.SaveSettings(loadedSettings);
         store.SaveProfiles([loadedProfile]);
 
         Assert.Equal("LegacyCFKey", loadedSettings.CurseForgeApiKey);
         Assert.Equal("LegacyAdminPassword", loadedProfile.AdminPassword);
-
-        var rawSettingsJson = File.ReadAllText(paths.SettingsFile);
-        Assert.Contains(SecretProtector.Prefix, rawSettingsJson);
-        Assert.DoesNotContain("LegacyCFKey", rawSettingsJson);
-        Assert.DoesNotContain("webhooks/legacy", rawSettingsJson);
-        Assert.DoesNotContain("LegacyBotToken", rawSettingsJson);
-
-        var rawProfilesJson = File.ReadAllText(paths.ProfilesFile);
-        Assert.Contains(SecretProtector.Prefix, rawProfilesJson);
-        Assert.DoesNotContain("LegacyAdminPassword", rawProfilesJson);
-        Assert.DoesNotContain("LegacyServerPassword", rawProfilesJson);
-        Assert.DoesNotContain("LegacySatToken", rawProfilesJson);
-        Assert.DoesNotContain("LegacyExtraSecret", rawProfilesJson);
-        Assert.Contains("NotASecret", rawProfilesJson);
 
         // Reload gives exact plaintext back
         var reloadedSettings = store.LoadSettings();
@@ -134,14 +135,45 @@ public sealed class SecretProtectorTests : IDisposable
     }
 
     [Fact]
-    public void JsonDataStore_UndecryptableDpapiPayload_ClearsSecretAndSetsSecretNeedsReentry()
+    public void JsonDataStore_EagerMigration_ReEncryptsLegacyPlaintextBackups()
     {
+        var paths = new AppPaths(explicitDataRoot: _tempRoot, forcePortable: false);
+        var store = new JsonDataStore(paths);
+
+        var legacyJson = JsonSerializer.Serialize(new List<ServerProfile>
+        {
+            new() { Id = "bak-1", Name = "Legacy", AdminPassword = "OldBakSecretPassword", ExtraLaunchArgs = "-ServerPassword=OldArgSecret" }
+        });
+        File.WriteAllText(paths.ProfilesFile, legacyJson);
+        File.WriteAllText(paths.ProfilesFile + ".bak1", legacyJson);
+        File.WriteAllText(paths.ProfilesFile + ".bak2", legacyJson);
+        File.WriteAllText(paths.ProfilesFile + ".bak3", "{ corrupt legacy OldBakSecretPassword");
+
+        var loaded = store.LoadProfiles();
+        Assert.Equal("OldBakSecretPassword", Assert.Single(loaded).AdminPassword);
+        Assert.Equal("-ServerPassword=OldArgSecret", loaded[0].ExtraLaunchArgs);
+
+        // Primary and readable .bak files must no longer contain plaintext secrets; corrupt .bak3 must be removed
+        foreach (var path in new[] { paths.ProfilesFile, paths.ProfilesFile + ".bak1", paths.ProfilesFile + ".bak2" })
+        {
+            var raw = File.ReadAllText(path);
+            Assert.Contains(SecretProtector.Prefix, raw);
+            Assert.DoesNotContain("OldBakSecretPassword", raw);
+            Assert.DoesNotContain("OldArgSecret", raw);
+        }
+        Assert.False(File.Exists(paths.ProfilesFile + ".bak3"));
+    }
+
+    [Fact]
+    public void JsonDataStore_UndecryptableDpapiPayload_PreservesCiphertextUntilNewValueEntered()
+    {
+        const string foreignBlob = "dpapi1:AQIDBAUGBwgJCgsM";
         var paths = new AppPaths(explicitDataRoot: _tempRoot, forcePortable: false);
         var store = new JsonDataStore(paths);
 
         File.WriteAllText(paths.SettingsFile, JsonSerializer.Serialize(new AppSettings
         {
-            CurseForgeApiKey = "dpapi1:AQIDBAUGBwgJCgsM",
+            CurseForgeApiKey = foreignBlob,
             AutoStartStaggerSeconds = 25
         }));
         File.WriteAllText(paths.ProfilesFile, JsonSerializer.Serialize(new List<ServerProfile>
@@ -150,7 +182,7 @@ public sealed class SecretProtectorTests : IDisposable
             {
                 Id = "foreign-1",
                 Name = "Moved Server",
-                AdminPassword = "dpapi1:AQIDBAUGBwgJCgsM",
+                AdminPassword = foreignBlob,
                 GamePort = 7779
             }
         }));
@@ -165,6 +197,47 @@ public sealed class SecretProtectorTests : IDisposable
         Assert.Equal(string.Empty, profile.AdminPassword);
         Assert.Equal("Moved Server", profile.Name);
         Assert.Equal(7779, profile.GamePort);
+
+        // Saving WITHOUT re-entering a new value must preserve the original dpapi1: blob non-destructively
+        profile.Name = "Moved Server Renamed";
+        store.SaveProfiles([profile]);
+        store.SaveSettings(settings);
+
+        Assert.True(profile.SecretNeedsReentry);
+        Assert.Contains(foreignBlob, File.ReadAllText(paths.ProfilesFile));
+        Assert.Contains(foreignBlob, File.ReadAllText(paths.SettingsFile));
+
+        // After reload, flag still persists
+        var reloaded = Assert.Single(store.LoadProfiles());
+        Assert.True(reloaded.SecretNeedsReentry);
+        Assert.Equal(string.Empty, reloaded.AdminPassword);
+
+        // Once user enters a new value and saves, shadow is cleared and new ciphertext is stored
+        reloaded.AdminPassword = "BrandNewPassword!";
+        store.SaveProfiles([reloaded]);
+        Assert.False(reloaded.SecretNeedsReentry);
+
+        var rawAfterUpdate = File.ReadAllText(paths.ProfilesFile);
+        Assert.DoesNotContain(foreignBlob, rawAfterUpdate);
+        Assert.DoesNotContain("BrandNewPassword!", rawAfterUpdate);
+        Assert.Equal("BrandNewPassword!", Assert.Single(store.LoadProfiles()).AdminPassword);
+    }
+
+    [Theory]
+    [InlineData("ApiKey", true)]
+    [InlineData("Custom_Api_Key", true)]
+    [InlineData("DbPassword", true)]
+    [InlineData("AuthToken", true)]
+    [InlineData("ClientSecret", true)]
+    [InlineData("WebhookUrl", true)]
+    [InlineData("PrimaryKey", false)]
+    [InlineData("Hotkey", false)]
+    [InlineData("KeyboardLayout", false)]
+    [InlineData("KeyMap", false)]
+    [InlineData("Monkey", false)]
+    public void IsSecretPropertyKey_MatchesOnlyRealSecretNames(string key, bool expected)
+    {
+        Assert.Equal(expected, SecretProtector.IsSecretPropertyKey(key));
     }
 
     [Fact]

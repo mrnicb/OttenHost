@@ -638,6 +638,20 @@
                                                FontWeight="SemiBold" />
                                 </Border>
 
+                                <Border Background="#2A1B0A"
+                                        BorderBrush="{StaticResource WarningAmberBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Padding="9,6"
+                                        Margin="0,0,0,10"
+                                        Visibility="{Binding SecretNeedsReentry, Converter={StaticResource BoolToVis}}"
+                                        ToolTip="Gespeicherte Passwörter/Tokens konnten unter diesem Windows-Benutzer nicht entschlüsselt werden. Bitte neu eintragen und speichern.">
+                                    <TextBlock Text="⚠ Zugangsdaten neu eingeben"
+                                               Foreground="#FDE68A"
+                                               FontSize="11.5"
+                                               FontWeight="SemiBold" />
+                                </Border>
+
                                 <!-- Live SteamCMD Install / Update Progress -->
                                 <Border Background="#0F1F38"
                                         BorderBrush="#38BDF8"

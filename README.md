@@ -65,5 +65,8 @@ dotnet test OttenHost.sln -c Release --no-build
 dotnet publish src\OttenHost.App\OttenHost.App.csproj -p:PublishProfile=win-x64-singlefile
 ```
 
+## Sicherheit & Zugangsdaten
+Im installierten Modus werden Passwörter, API-Keys, Tokens und `ExtraLaunchArgs` lokal per Windows-DPAPI (`CurrentUser`) verschlüsselt. Das schützt vor anderen Windows-Benutzern und Offline-Dateizugriff, jedoch nicht vor Prozessen, die bereits im selben Windows-Benutzerkontext laufen. Im portablen Modus (`./data`) bleiben Zugangsdaten bewusst unverschlüsselt.
+
 ## Lizenz
 Veröffentlicht unter der [MIT-Lizenz](LICENSE).

@@ -1,4 +1,5 @@
 using System.Net.Sockets;
+using System.Text;
 using OttenHost.Core.Games;
 using OttenHost.Core.Models;
 
@@ -6,12 +7,29 @@ namespace OttenHost.Services.RemoteAdmin;
 
 public sealed record WatchdogPingResult(bool IsSupported, bool IsResponsive, string Reason);
 
-public sealed class RemoteAdminRouter
+public sealed class RemoteAdminRouter : IDisposable
 {
     private readonly SourceRconClient _rcon = new();
     private readonly TelnetAdminClient _telnet = new();
     private readonly PalworldRestClient _palRest = new();
-    private readonly SatisfactoryHttpsClient _satisfactoryApi = new();
+    private readonly SatisfactoryHttpsClient _satisfactoryApi;
+    private readonly HttpClient _httpProbeClient;
+    private readonly bool _ownsHttpProbeClient;
+
+    public RemoteAdminRouter(SatisfactoryHttpsClient? satisfactoryClient = null, HttpClient? httpProbeClient = null)
+    {
+        _satisfactoryApi = satisfactoryClient ?? new SatisfactoryHttpsClient();
+        if (httpProbeClient is not null)
+        {
+            _httpProbeClient = httpProbeClient;
+            _ownsHttpProbeClient = false;
+        }
+        else
+        {
+            _httpProbeClient = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+            _ownsHttpProbeClient = true;
+        }
+    }
 
     public bool IsConfigured(ServerProfile profile, IGameDefinition game)
     {
@@ -119,26 +137,29 @@ public sealed class RemoteAdminRouter
         }
 
         if (string.Equals(game.Id, "minecraft", StringComparison.OrdinalIgnoreCase) && profile.GamePort > 0)
-            return await ProbeTcpPortAsync(profile.GamePort, 5, cancellationToken).ConfigureAwait(false);
+            return await ProbeMinecraftStatusPingAsync("127.0.0.1", profile.GamePort, 5, cancellationToken).ConfigureAwait(false);
 
         if (game.SupportsWebAdmin && profile.WebAdminPort > 0)
-            return await ProbeTcpPortAsync(profile.WebAdminPort, 5, cancellationToken).ConfigureAwait(false);
+            return await ProbeHttpEndpointAsync($"http://127.0.0.1:{profile.WebAdminPort}/", 5, cancellationToken).ConfigureAwait(false);
 
         if (game.SupportsSatisfactoryApi && profile.GamePort > 0)
-            return await ProbeTcpPortAsync(profile.GamePort, 5, cancellationToken).ConfigureAwait(false);
+            return await ProbeSatisfactoryHealthCheckAsync(profile, 5, cancellationToken).ConfigureAwait(false);
 
+        // Note: ASA runs over EOS (no Steam A2S) - RCON is the reliable health-check path.
         return new WatchdogPingResult(IsSupported: false, IsResponsive: true, "Kein Health-Check-Protokoll (RCON/REST/Telnet) aktiviert.");
     }
 
-    private static async Task<WatchdogPingResult> ProbeTcpPortAsync(int port, int timeoutSeconds, CancellationToken cancellationToken)
+    public async Task<WatchdogPingResult> ProbeSatisfactoryHealthCheckAsync(
+        ServerProfile profile,
+        int timeoutSeconds = 5,
+        CancellationToken cancellationToken = default)
     {
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
         try
         {
-            using var client = new TcpClient();
-            await client.ConnectAsync("127.0.0.1", port, timeoutCts.Token).ConfigureAwait(false);
-            return new WatchdogPingResult(IsSupported: true, IsResponsive: true, "TCP OK");
+            await _satisfactoryApi.SendCommandAsync(profile, "HealthCheck", timeoutCts.Token).ConfigureAwait(false);
+            return new WatchdogPingResult(IsSupported: true, IsResponsive: true, "HealthCheck OK");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -146,8 +167,138 @@ public sealed class RemoteAdminRouter
         }
         catch (Exception ex)
         {
-            return new WatchdogPingResult(IsSupported: true, IsResponsive: false, $"TCP-Port {port}: {ex.Message}");
+            return new WatchdogPingResult(IsSupported: true, IsResponsive: false, $"Satisfactory HealthCheck: {ex.Message}");
         }
+    }
+
+    public async Task<WatchdogPingResult> ProbeHttpEndpointAsync(
+        string url,
+        int timeoutSeconds = 5,
+        CancellationToken cancellationToken = default)
+    {
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            using var resp = await _httpProbeClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, timeoutCts.Token).ConfigureAwait(false);
+            // Any HTTP status (incl. 200/302/401/403) proves the web server is responding.
+            return new WatchdogPingResult(IsSupported: true, IsResponsive: true, $"HTTP {(int)resp.StatusCode}");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return new WatchdogPingResult(IsSupported: true, IsResponsive: false, $"HTTP-Probe ({url}): {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Performs a lightweight Minecraft Server List Ping (Status handshake + request) over TCP.
+    /// </summary>
+    public static async Task<WatchdogPingResult> ProbeMinecraftStatusPingAsync(
+        string host,
+        int port,
+        int timeoutSeconds = 5,
+        CancellationToken cancellationToken = default)
+    {
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+        var ct = timeoutCts.Token;
+
+        try
+        {
+            using var client = new TcpClient();
+            await client.ConnectAsync(host, port, ct).ConfigureAwait(false);
+            await using var stream = client.GetStream();
+
+            // Handshake packet: packetId=0x00, protocolVersion=-1 (universal), host string, port (ushort BE), nextState=1 (status)
+            using var handshakeBody = new MemoryStream();
+            WriteVarInt(handshakeBody, 0x00);
+            WriteVarInt(handshakeBody, -1);
+            var hostBytes = Encoding.UTF8.GetBytes(host);
+            WriteVarInt(handshakeBody, hostBytes.Length);
+            handshakeBody.Write(hostBytes, 0, hostBytes.Length);
+            handshakeBody.WriteByte((byte)((port >> 8) & 0xFF));
+            handshakeBody.WriteByte((byte)(port & 0xFF));
+            WriteVarInt(handshakeBody, 0x01);
+
+            var bodyBytes = handshakeBody.ToArray();
+            using var packet = new MemoryStream();
+            WriteVarInt(packet, bodyBytes.Length);
+            packet.Write(bodyBytes, 0, bodyBytes.Length);
+            // Status Request packet: length=1, packetId=0x00
+            packet.WriteByte(0x01);
+            packet.WriteByte(0x00);
+
+            var toSend = packet.ToArray();
+            await stream.WriteAsync(toSend, ct).ConfigureAwait(false);
+            await stream.FlushAsync(ct).ConfigureAwait(false);
+
+            var packetLength = await ReadVarIntAsync(stream, ct).ConfigureAwait(false);
+            if (packetLength <= 0)
+                return new WatchdogPingResult(IsSupported: true, IsResponsive: false, "Minecraft Status-Ping: Leere Antwort.");
+
+            var packetId = await ReadVarIntAsync(stream, ct).ConfigureAwait(false);
+            if (packetId != 0x00)
+                return new WatchdogPingResult(IsSupported: true, IsResponsive: false, $"Minecraft Status-Ping: Unerwartete Paket-ID 0x{packetId:X2}.");
+
+            var jsonLength = await ReadVarIntAsync(stream, ct).ConfigureAwait(false);
+            if (jsonLength <= 0 || jsonLength > 1024 * 1024)
+                return new WatchdogPingResult(IsSupported: true, IsResponsive: false, "Minecraft Status-Ping: Ungültige JSON-Länge.");
+
+            return new WatchdogPingResult(IsSupported: true, IsResponsive: true, "Minecraft Status OK");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return new WatchdogPingResult(IsSupported: true, IsResponsive: false, $"Minecraft Status-Ping ({port}): {ex.Message}");
+        }
+    }
+
+    private static void WriteVarInt(Stream stream, int value)
+    {
+        var unsigned = (uint)value;
+        while ((unsigned & ~0x7Fu) != 0)
+        {
+            stream.WriteByte((byte)((unsigned & 0x7Fu) | 0x80u));
+            unsigned >>= 7;
+        }
+        stream.WriteByte((byte)unsigned);
+    }
+
+    private static async Task<int> ReadVarIntAsync(Stream stream, CancellationToken ct)
+    {
+        var numRead = 0;
+        var result = 0;
+        var single = new byte[1];
+
+        while (true)
+        {
+            var read = await stream.ReadAsync(single.AsMemory(0, 1), ct).ConfigureAwait(false);
+            if (read == 0)
+                throw new EndOfStreamException("Verbindung während Status-Ping geschlossen.");
+
+            var value = single[0] & 0x7F;
+            result |= value << (7 * numRead);
+            numRead++;
+            if (numRead > 5)
+                throw new InvalidDataException("VarInt ist zu lang.");
+
+            if ((single[0] & 0x80) == 0)
+                return result;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_ownsHttpProbeClient)
+            _httpProbeClient.Dispose();
     }
 
     private async Task<string> ExecutePalworldWithFallbackAsync(ServerProfile profile, string command, CancellationToken ct)

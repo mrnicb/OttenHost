@@ -96,24 +96,28 @@ public sealed class HangWatchdogService : IDisposable
 
     public async Task EvaluateAllOnceAsync(DateTimeOffset nowUtc, CancellationToken ct = default)
     {
-        foreach (var profile in _getProfiles())
-        {
-            if (ct.IsCancellationRequested)
-                break;
+        var profiles = _getProfiles();
+        if (profiles.Count == 0)
+            return;
 
-            try
+        await Parallel.ForEachAsync(
+            profiles,
+            new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct },
+            async (profile, token) =>
             {
-                await EvaluateServerAsync(profile, nowUtc, ct).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                break;
-            }
-            catch
-            {
-                // Keep watchdog loop resilient across individual server errors
-            }
-        }
+                try
+                {
+                    await EvaluateServerAsync(profile, nowUtc, token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    // Loop cancelled
+                }
+                catch
+                {
+                    // Keep watchdog loop resilient across individual server errors
+                }
+            }).ConfigureAwait(false);
     }
 
     public async Task<WatchdogCheckOutcome> EvaluateServerAsync(

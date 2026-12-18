@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net.Http.Headers;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -58,10 +59,26 @@ public sealed partial class AppUpdateService
     public static bool ShouldRunAutoUpdateCheck(DateTimeOffset? lastCheckUtc, DateTimeOffset nowUtc)
         => !lastCheckUtc.HasValue || (nowUtc - lastCheckUtc.Value) >= AutoCheckCooldown;
 
+    public static string GetCurrentAppVersion(Assembly? assembly = null)
+    {
+        var asm = assembly ?? Assembly.GetEntryAssembly() ?? typeof(AppUpdateService).Assembly;
+        var infoVer = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (!string.IsNullOrWhiteSpace(infoVer))
+        {
+            var plusIndex = infoVer.IndexOf('+', StringComparison.Ordinal);
+            var clean = (plusIndex >= 0 ? infoVer[..plusIndex] : infoVer).Trim().TrimStart('v', 'V');
+            if (!string.IsNullOrWhiteSpace(clean))
+                return clean;
+        }
+
+        var v = asm.GetName().Version;
+        return v is null ? "0.0.0" : $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
+    }
+
     public static string BuildUserAgent(string? currentVersion)
     {
         var ver = string.IsNullOrWhiteSpace(currentVersion)
-            ? "0.4.1"
+            ? GetCurrentAppVersion()
             : currentVersion.Trim().TrimStart('v', 'V');
         return $"OttenHost/{ver}";
     }

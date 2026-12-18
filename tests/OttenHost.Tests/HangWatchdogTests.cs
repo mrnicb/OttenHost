@@ -1,3 +1,7 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using OttenHost.Core.Models;
 using OttenHost.GameDefinitions;
 using OttenHost.Services.Automation;
@@ -196,5 +200,117 @@ public sealed class HangWatchdogTests
 
         Assert.Equal(WatchdogCheckOutcome.UnsupportedProtocol, await watchdog.EvaluateServerAsync(profile, now));
         Assert.Equal(0, restartCalls);
+    }
+
+    [Fact]
+    public async Task EvaluateAllOnceAsync_RunsServerChecksInParallel()
+    {
+        var now = new DateTimeOffset(2026, 12, 18, 12, 10, 0, TimeSpan.Zero);
+        var profiles = Enumerable.Range(1, 4)
+            .Select(i => new ServerProfile
+            {
+                Id = $"par-{i}",
+                Name = $"Parallel {i}",
+                GameId = "asa",
+                EnableHangWatchdog = true,
+                HangWatchdogGracePeriodMinutes = 0,
+                HangWatchdogIntervalSeconds = 10,
+                HangWatchdogFailureThreshold = 3
+            })
+            .ToList();
+
+        var activeConcurrent = 0;
+        var maxConcurrent = 0;
+
+        using var watchdog = new HangWatchdogService(
+            () => profiles,
+            p => new ServerRuntimeState { ServerId = p.Id, Status = ServerStatus.Online, ProcessId = 500, StartedAt = now.AddMinutes(-10) },
+            _ => new ArkAscendedGameDefinition(),
+            _ => false,
+            async (_, _, ct) =>
+            {
+                var current = Interlocked.Increment(ref activeConcurrent);
+                int prev;
+                do
+                {
+                    prev = Volatile.Read(ref maxConcurrent);
+                    if (current <= prev) break;
+                } while (Interlocked.CompareExchange(ref maxConcurrent, current, prev) != prev);
+
+                await Task.Delay(150, ct);
+                Interlocked.Decrement(ref activeConcurrent);
+                return new WatchdogPingResult(true, true, "OK");
+            },
+            (_, _, _, _) => Task.FromResult(true));
+
+        var sw = Stopwatch.StartNew();
+        await watchdog.EvaluateAllOnceAsync(now);
+        sw.Stop();
+
+        Assert.True(maxConcurrent >= 2, $"Expected parallel execution, got maxConcurrent={maxConcurrent}");
+        Assert.True(sw.ElapsedMilliseconds < 500, $"Expected parallel latency under 500ms, got {sw.ElapsedMilliseconds}ms");
+    }
+
+    [Fact]
+    public async Task ProbeMinecraftStatusPingAsync_ValidatesRealStatusHandshakeResponse()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+        var serverTask = Task.Run(async () =>
+        {
+            using var client = await listener.AcceptTcpClientAsync();
+            await using var stream = client.GetStream();
+            var buf = new byte[256];
+            _ = await stream.ReadAsync(buf);
+
+            // Minimal valid Status Response packet: [packetLen][0x00][jsonLen][json]
+            var json = Encoding.UTF8.GetBytes("{\"version\":{\"name\":\"1.21.4\"}}");
+            var payloadLen = 1 + 1 + json.Length;
+            var response = new List<byte> { (byte)payloadLen, 0x00, (byte)json.Length };
+            response.AddRange(json);
+            await stream.WriteAsync(response.ToArray());
+            await stream.FlushAsync();
+        });
+
+        var result = await RemoteAdminRouter.ProbeMinecraftStatusPingAsync("127.0.0.1", port, timeoutSeconds: 5);
+        await serverTask;
+
+        Assert.True(result.IsSupported);
+        Assert.True(result.IsResponsive);
+    }
+
+    private sealed class StubHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> handler) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(handler(request));
+    }
+
+    [Fact]
+    public async Task ProbeSatisfactoryHealthCheckAsync_CallsUnauthenticatedHealthCheckEndpoint()
+    {
+        string? capturedBody = null;
+        string? capturedAuth = null;
+
+        using var httpClient = new HttpClient(new StubHttpHandler(req =>
+        {
+            capturedAuth = req.Headers.Authorization?.ToString();
+            capturedBody = req.Content?.ReadAsStringAsync().GetAwaiter().GetResult();
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"data\":{\"health\":\"healthy\"}}", Encoding.UTF8, "application/json")
+            };
+        }));
+
+        using var satClient = new SatisfactoryHttpsClient(httpClient);
+        using var router = new RemoteAdminRouter(satisfactoryClient: satClient);
+        var profile = new ServerProfile { GameId = "satisfactory", GamePort = 7777 };
+
+        var okResult = await router.ProbeSatisfactoryHealthCheckAsync(profile, timeoutSeconds: 5);
+        Assert.True(okResult.IsSupported);
+        Assert.True(okResult.IsResponsive);
+        Assert.Null(capturedAuth);
+        Assert.Contains("\"HealthCheck\"", capturedBody);
     }
 }

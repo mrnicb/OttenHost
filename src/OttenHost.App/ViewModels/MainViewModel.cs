@@ -304,14 +304,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     }
     public string DataModeBadge => Paths.IsPortable ? "Portabler Modus (./data)" : "LocalAppData";
     public string SteamCmdStatusText => IsSteamCmdInstalled ? "SteamCMD Bereit" : "SteamCMD fehlt";
-    public string AppVersion
-    {
-        get
-        {
-            var v = typeof(MainViewModel).Assembly.GetName().Version;
-            return v is null ? "v0.4.1" : $"v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
-        }
-    }
+    public string AppVersion => $"v{AppUpdateService.GetCurrentAppVersion(typeof(MainViewModel).Assembly)}";
 
     public event Action? OpenNewServerRequested;
     public event Action? OpenServerImportRequested;

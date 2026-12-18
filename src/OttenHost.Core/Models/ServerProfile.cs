@@ -70,6 +70,9 @@ public sealed class ServerProfile
 
     [JsonIgnore]
     public bool SecretNeedsReentry { get; set; }
+
+    [JsonIgnore]
+    public Dictionary<string, string> ProtectedSecretShadows { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 public sealed class BackupScheduleSettings
