@@ -3,6 +3,11 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.4.4] - 2026-12-19
+
+### Hinzugefügt & Verbessert / Added & Improved
+- **Neues OttenHost-Branding:** Multi-Size-Otter-Shield-Icon (`OttenHost.ico`, 7 Auflösungen von `16×16` bis `256×256`) für Executable, Titelleiste, Taskleiste, System-Tray und Installer (`OttenWindowStyle`), eingebettetes Logo (`OttenHost-logo.png`) im Sidebar-Header und Dashboard-Empty-State sowie angepasste Inno-Setup-Banner (`wizard-sidebar.bmp`, `wizard-small.bmp`) und Hero-Banner in `README.md` / `README.de.md`.
+
 ## [0.4.3] - 2026-12-18
 
 ### Hinzugefügt / Added
