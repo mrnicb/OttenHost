@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace OttenHost.Core.Models;
 
 public sealed class AppSettings
@@ -31,6 +33,9 @@ public sealed class AppSettings
     public string DashboardSortMode { get; set; } = "OnlineFirst";
     public DiscordWebhookSettings DiscordWebhook { get; set; } = new();
     public DiscordBotSettings DiscordBot { get; set; } = new();
+
+    [JsonIgnore]
+    public bool SecretNeedsReentry { get; set; }
 }
 
 public sealed class DiscordWebhookSettings

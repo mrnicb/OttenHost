@@ -26,14 +26,14 @@ public sealed class AppPaths
     public string ModCacheFile => Path.Combine(DataRoot, "mod-metadata-cache.json");
     public string RuntimeStateFile => Path.Combine(DataRoot, "runtime-state.json");
 
-    public AppPaths(string? explicitDataRoot = null, string[]? args = null)
+    public AppPaths(string? explicitDataRoot = null, string[]? args = null, bool? forcePortable = null)
     {
         BaseDirectory = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
         if (!string.IsNullOrWhiteSpace(explicitDataRoot))
         {
             DataRoot = Path.GetFullPath(explicitDataRoot);
-            IsPortable = false;
+            IsPortable = forcePortable ?? false;
             return;
         }
 

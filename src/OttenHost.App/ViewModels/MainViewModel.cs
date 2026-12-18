@@ -179,6 +179,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     private readonly Dispatcher _dispatcher;
     private readonly bool _recoveredSettingsFromBackup;
     private bool _recoveredProfilesFromBackup;
+    private bool _shownSecretReentryNotice;
     private CancellationTokenSource? _toastCts;
     private CancellationTokenSource? _trashSizeCts;
     private readonly ConcurrentDictionary<string, ServerCardViewModel> _serverIndex = new(StringComparer.OrdinalIgnoreCase);
@@ -307,7 +308,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         get
         {
             var v = typeof(MainViewModel).Assembly.GetName().Version;
-            return v is null ? "v0.3.5" : $"v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
+            return v is null ? "v0.4.0" : $"v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
         }
     }
 
@@ -472,6 +473,29 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         else if (_recoveredSettingsFromBackup || _recoveredProfilesFromBackup)
         {
             ShowToast("Beschädigte Konfigurationsdatei wurde aus Backup wiederhergestellt.");
+        }
+
+        if (!_shownSecretReentryNotice)
+        {
+            var affectedServers = Servers.Where(s => s.Profile.SecretNeedsReentry).Select(s => s.Name).ToList();
+            if (Settings.SecretNeedsReentry || affectedServers.Count > 0)
+            {
+                _shownSecretReentryNotice = true;
+                var lines = new List<string>
+                {
+                    "Einige gespeicherte Zugangsdaten konnten unter diesem Windows-Benutzer bzw. PC nicht entschlüsselt werden und wurden aus Sicherheitsgründen geleert. Bitte trage sie erneut ein:"
+                };
+                if (Settings.SecretNeedsReentry)
+                    lines.Add("• Globale Einstellungen (API-Key / Discord Webhook / Bot-Token)");
+                foreach (var name in affectedServers)
+                    lines.Add($"• Server: {name}");
+
+                DarkMessageDialog.Show(
+                    string.Join("\n", lines),
+                    "Zugangsdaten neu eingeben",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
         }
 
         _ = RefreshAllBackupsAsync();

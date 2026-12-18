@@ -61,7 +61,7 @@ public sealed partial class AppUpdateService
     public static string BuildUserAgent(string? currentVersion)
     {
         var ver = string.IsNullOrWhiteSpace(currentVersion)
-            ? "0.3.5"
+            ? "0.4.0"
             : currentVersion.Trim().TrimStart('v', 'V');
         return $"OttenHost/{ver}";
     }

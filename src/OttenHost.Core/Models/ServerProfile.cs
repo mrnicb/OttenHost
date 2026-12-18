@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace OttenHost.Core.Models;
 
 public sealed class ServerProfile
@@ -61,6 +63,9 @@ public sealed class ServerProfile
     public bool IsPinned { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public Dictionary<string, string> ExtraProperties { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    [JsonIgnore]
+    public bool SecretNeedsReentry { get; set; }
 }
 
 public sealed class BackupScheduleSettings

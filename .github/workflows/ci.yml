@@ -19,14 +19,22 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
+          cache: true
+          cache-dependency-path: |
+            src/**/*.csproj
+            tests/**/*.csproj
 
       - name: Restore dependencies
         shell: pwsh
         run: dotnet restore OttenHost.sln
 
+      - name: Verify Code Formatting
+        shell: pwsh
+        run: dotnet format OttenHost.sln --verify-no-changes --no-restore
+
       - name: Build Solution (Release)
         shell: pwsh
-        run: dotnet build OttenHost.sln -c Release --no-restore
+        run: dotnet build OttenHost.sln -c Release --no-restore -warnaserror:IDE0005
 
       - name: Run Unit Tests
         shell: pwsh

@@ -3,6 +3,14 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-18
+
+### Hinzugefügt & Verbessert
+- **DPAPI-Secrets-Verschlüsselung (`SecretProtector`):** Im installierten Modus werden alle Passwörter, API-Keys und Tokens in `settings.json`, `profiles.json` und `trash.json` per Windows-DPAPI (`DataProtectionScope.CurrentUser`, Präfix `dpapi1:`) verschlüsselt gespeichert (`System.Security.Cryptography.ProtectedData`). In-Memory-Objekte bleiben im Klartext; bestehende Klartext-Konfigurationen werden beim nächsten Speichern automatisch migriert.
+- **Sicherer Fallback bei PC-/Benutzerwechsel:** Nicht entschlüsselbare `dpapi1:`-Einträge verursachen keinen Crash, sondern leeren das betroffene Feld, setzen `SecretNeedsReentry` und zeigen beim Start einmalig einen dunklen `DarkMessageDialog`-Hinweis.
+- **Portabler Modus:** Im portablen Modus (`./data`) bleiben Zugangsdaten bewusst unverschlüsselt für einfache Umzüge; `SettingsView` zeigt dafür einen dezenten Warnhinweis an. `DiagnosticsExportService` schwärzt zusätzlich auch `dpapi1:`-Werte in `ExtraLaunchArgs`.
+- **CI-Feinschliff (`.github/workflows/ci.yml`):** NuGet-Caching (`actions/setup-dotnet`), Formatierungsprüfung (`dotnet format OttenHost.sln --verify-no-changes --no-restore`) sowie `-warnaserror:IDE0005` ausschließlich in der CI ergänzt.
+
 ## [0.3.5] - 2026-12-18
 
 ### Behoben

@@ -91,7 +91,10 @@ public sealed partial class DiagnosticsExportService
         if (!string.IsNullOrWhiteSpace(clone.SatisfactoryApiToken))
             clone.SatisfactoryApiToken = RedactedPlaceholder;
         if (!string.IsNullOrWhiteSpace(clone.ExtraLaunchArgs))
+        {
             clone.ExtraLaunchArgs = LaunchPasswordArgRegex().Replace(clone.ExtraLaunchArgs, $"$1{RedactedPlaceholder}");
+            clone.ExtraLaunchArgs = DpapiTokenRegex().Replace(clone.ExtraLaunchArgs, RedactedPlaceholder);
+        }
 
         foreach (var key in clone.ExtraProperties.Keys.ToList())
         {
@@ -131,4 +134,7 @@ public sealed partial class DiagnosticsExportService
 
     [GeneratedRegex(@"((?:ServerAdminPassword|ServerPassword|AdminPassword|RconPassword|ApiToken|SatisfactoryApiToken)\s*=\s*)([^\s?""]+)", RegexOptions.IgnoreCase)]
     private static partial Regex LaunchPasswordArgRegex();
+
+    [GeneratedRegex(@"dpapi1:[A-Za-z0-9+/=]+", RegexOptions.IgnoreCase)]
+    private static partial Regex DpapiTokenRegex();
 }
