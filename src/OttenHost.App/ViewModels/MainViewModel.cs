@@ -1,0 +1,2368 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using OttenHost.Core;
+using OttenHost.Core.Games;
+using OttenHost.Core.Models;
+using OttenHost.GameDefinitions;
+using OttenHost.Services;
+using OttenHost.Services.Automation;
+using OttenHost.Services.Backup;
+using OttenHost.Services.Blueprints;
+using OttenHost.Services.Clusters;
+using OttenHost.Services.Config;
+using OttenHost.Services.Diagnostics;
+using OttenHost.Services.Discord;
+using OttenHost.Services.Firewall;
+using OttenHost.Services.Import;
+using OttenHost.Services.Java;
+using OttenHost.Services.Mods;
+using OttenHost.Services.Process;
+using OttenHost.Services.RemoteAdmin;
+using OttenHost.Services.SteamCmd;
+using OttenHost.Services.Storage;
+using OttenHost.Services.Tasks;
+using OttenHost.Services.Telemetry;
+using OttenHost.Services.Updates;
+using OttenHost.Services.Validation;
+using OttenHost.Views;
+
+namespace OttenHost.ViewModels;
+
+public enum NavSection
+{
+    Dashboard,
+    ServerDetail,
+    Backups,
+    Clusters,
+    Trash,
+    Blueprints,
+    Settings
+}
+
+public enum SidebarServerFilter
+{
+    All,
+    Online,
+    Offline
+}
+
+public sealed partial class ServerGameGroup : ObservableObject
+{
+    private readonly Action<string, bool>? _onExpandedChanged;
+
+    public string GameKey { get; }
+    public string GameDisplayName { get; }
+    public string AccentHex { get; }
+    public ObservableCollection<ServerCardViewModel> Servers { get; } = [];
+
+    [ObservableProperty] private bool _isExpanded = true;
+
+    public string CountDisplay => $"({Servers.Count})";
+
+    public ServerGameGroup(
+        string gameKey,
+        string gameDisplayName,
+        string accentHex,
+        bool isExpanded,
+        Action<string, bool>? onExpandedChanged = null)
+    {
+        GameKey = gameKey;
+        GameDisplayName = gameDisplayName;
+        AccentHex = accentHex;
+        _isExpanded = isExpanded;
+        _onExpandedChanged = onExpandedChanged;
+    }
+
+    partial void OnIsExpandedChanged(bool value) => _onExpandedChanged?.Invoke(GameKey, value);
+
+    [RelayCommand]
+    public void ToggleExpanded() => IsExpanded = !IsExpanded;
+}
+
+public sealed class GlobalBackupRow
+{
+    public required ServerCardViewModel Server { get; init; }
+    public required BackupEntry Entry { get; init; }
+    public string ServerName => Server.Name;
+    public string GameShortName => Server.GameShortName;
+}
+
+public sealed partial class BackgroundJobItemViewModel : ObservableObject
+{
+    private readonly BackgroundTaskService _service;
+
+    public string Id { get; }
+    [ObservableProperty] private string _title;
+    [ObservableProperty] private string _category;
+    [ObservableProperty] private string _statusText;
+    [ObservableProperty] private double _progressPercent;
+    [ObservableProperty] private bool _isIndeterminate;
+    [ObservableProperty] private bool _isCancellable;
+
+    public string ProgressDisplay => IsIndeterminate ? "..." : $"{ProgressPercent:F0} %";
+
+    public BackgroundJobItemViewModel(BackgroundJobInfo info, BackgroundTaskService service)
+    {
+        _service = service;
+        Id = info.Id;
+        _title = info.Title;
+        _category = info.Category;
+        _statusText = info.StatusText;
+        _progressPercent = info.ProgressPercent;
+        _isIndeterminate = info.IsIndeterminate;
+        _isCancellable = info.IsCancellable;
+    }
+
+    public void Update(BackgroundJobInfo info)
+    {
+        Title = info.Title;
+        StatusText = info.StatusText;
+        ProgressPercent = info.ProgressPercent;
+        IsIndeterminate = info.IsIndeterminate;
+        IsCancellable = info.IsCancellable;
+        OnPropertyChanged(nameof(ProgressDisplay));
+    }
+
+    [RelayCommand]
+    public void Cancel()
+    {
+        var res = MessageBox.Show(
+            $"Laufenden Vorgang \"{Title}\" wirklich abbrechen?",
+            "Vorgang abbrechen",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (res == MessageBoxResult.Yes)
+            _service.CancelJob(Id);
+    }
+}
+
+public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHandler, IDisposable
+{
+    public AppPaths Paths { get; }
+    public GameDefinitionRegistry Registry { get; }
+    public JsonDataStore DataStore { get; }
+    public SteamCmdService SteamCmd { get; }
+    public ConfigFileService ConfigService { get; }
+    public ProfileConfigSyncService ProfileConfigSync { get; }
+    public BlueprintService BlueprintService { get; }
+    public BlueprintsViewModel Blueprints { get; }
+    public ClusterService ClusterService { get; }
+    public ClustersViewModel Clusters { get; }
+    public ModManagerService ModManager { get; }
+    public TelemetryHistoryService TelemetryHistory { get; }
+    public PlayerAdminService PlayerAdmin { get; }
+    public RemoteAdminRouter RemoteAdmin { get; }
+    public BackupService BackupService { get; }
+    public ServerImportService ServerImportService { get; }
+    public ServerDuplicateService DuplicateService { get; }
+    public AppUpdateService AppUpdateService { get; }
+    public PortConflictService PortConflictService { get; }
+    public DiscordWebhookService DiscordWebhook { get; }
+    public DiscordBotService DiscordBot { get; }
+    public ServerProcessManager ProcessManager { get; }
+    public TrashService TrashService { get; }
+    public AutomationSchedulerService Scheduler { get; }
+    public BackgroundTaskService BackgroundTasks { get; } = new();
+    public AppLogService AppLog { get; }
+    public DiagnosticsExportService DiagnosticsExport { get; }
+    public WindowsFirewallService FirewallService { get; }
+    public WindowsAutostartService AutostartService { get; } = new();
+    public JavaRuntimeService JavaRuntime { get; }
+    public MinecraftMigrationService MinecraftMigration { get; }
+
+    private readonly Dispatcher _dispatcher;
+    private readonly bool _recoveredSettingsFromBackup;
+    private bool _recoveredProfilesFromBackup;
+    private CancellationTokenSource? _toastCts;
+    private CancellationTokenSource? _trashSizeCts;
+
+    [ObservableProperty] private AppSettings _settings;
+    [ObservableProperty] private NavSection _currentSection = NavSection.Dashboard;
+    [ObservableProperty] private ServerCardViewModel? _selectedServer;
+
+    [ObservableProperty] private bool _isToastVisible;
+    [ObservableProperty] private string _toastMessage = string.Empty;
+    [ObservableProperty] private bool _isSteamCmdInstalled;
+    [ObservableProperty] private string _discordBotStatus = "Deaktiviert";
+
+    public ObservableCollection<BackgroundJobItemViewModel> ActiveBackgroundJobs { get; } = [];
+    public bool HasActiveBackgroundJobs => ActiveBackgroundJobs.Count > 0;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasServers))]
+    private int _totalServersCount;
+    [ObservableProperty] private int _onlineServersCount;
+    [ObservableProperty] private int _totalPlayersCount;
+    [ObservableProperty] private int _portConflictsCount;
+    public bool HasServers => TotalServersCount > 0;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFilterAll))]
+    [NotifyPropertyChangedFor(nameof(IsFilterOnline))]
+    [NotifyPropertyChangedFor(nameof(IsFilterOffline))]
+    private SidebarServerFilter _sidebarFilter = SidebarServerFilter.All;
+
+    public bool IsFilterAll => SidebarFilter == SidebarServerFilter.All;
+    public bool IsFilterOnline => SidebarFilter == SidebarServerFilter.Online;
+    public bool IsFilterOffline => SidebarFilter == SidebarServerFilter.Offline;
+    public string FilterAllLabel => $"Alle ({Servers.Count})";
+    public string FilterOnlineLabel => $"Online ({Servers.Count(IsOnlineForFilter)})";
+    public string FilterOfflineLabel => $"Offline ({Servers.Count(s => !IsOnlineForFilter(s))})";
+    public bool HasNoFilteredServers => TotalServersCount > 0 && ServerGroups.Count == 0;
+
+    public bool HasPortConflicts => PortConflictsCount > 0;
+    partial void OnPortConflictsCountChanged(int value) => OnPropertyChanged(nameof(HasPortConflicts));
+
+    [ObservableProperty] private string _backupFilterServerId = "ALL";
+
+    public ObservableCollection<ServerCardViewModel> Servers { get; } = [];
+    public ObservableCollection<ServerCardViewModel> FilteredDashboardServers { get; } = [];
+    public ObservableCollection<DashboardGameTabViewModel> DashboardGameTabs { get; } = [];
+    public ObservableCollection<TrashedServerItemViewModel> TrashedServers { get; } = [];
+    public ObservableCollection<ServerGameGroup> ServerGroups { get; } = [];
+    public ObservableCollection<PortConflict> PortConflicts { get; } = [];
+    public ObservableCollection<GlobalBackupRow> AllBackups { get; } = [];
+    public ObservableCollection<IGameDefinition> RegisteredGames { get; } = [];
+
+    [ObservableProperty] private string _selectedDashboardGameTab = "ALL";
+    [ObservableProperty] private bool _dashboardBulkValidate;
+    [ObservableProperty] private string _dashboardSearchText = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDashboardCardView))]
+    private bool _isDashboardTableView;
+
+    [ObservableProperty] private bool _isAppUpdateAvailable;
+    [ObservableProperty] private string _availableUpdateBannerText = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAvailableUpdateNotes))]
+    private string _availableUpdateNotesPreview = string.Empty;
+    [ObservableProperty] private string _appUpdateStatusText = "Quelle: mrnicb/OttenHost (GitHub Releases)";
+    public AppUpdateInfo? AvailableUpdateInfo { get; private set; }
+    public bool HasAvailableUpdateNotes => !string.IsNullOrWhiteSpace(AvailableUpdateNotesPreview);
+    public bool IsDashboardCardView => !IsDashboardTableView;
+
+    public bool IsDashboardActive => CurrentSection == NavSection.Dashboard;
+    public bool IsServerDetailActive => CurrentSection == NavSection.ServerDetail && SelectedServer is not null;
+    public bool IsBackupsActive => CurrentSection == NavSection.Backups;
+    public bool IsClustersActive => CurrentSection == NavSection.Clusters;
+    public bool IsTrashActive => CurrentSection == NavSection.Trash;
+    public bool IsBlueprintsActive => CurrentSection == NavSection.Blueprints;
+    public bool IsSettingsActive => CurrentSection == NavSection.Settings;
+    public int TrashCount => TrashedServers.Count;
+    public bool HasTrashedServers => TrashedServers.Count > 0;
+    public string TrashNavLabel => TrashCount > 0 ? $"Papierkorb ({TrashCount})" : "Papierkorb";
+    public bool HasBulkActionsForCurrentTab => FilteredDashboardServers.Count > 0;
+    public bool CanBulkUpdateCurrentTab
+    {
+        get
+        {
+            if (string.Equals(SelectedDashboardGameTab, "ALL", StringComparison.OrdinalIgnoreCase))
+                return Servers.Any(s => s.IsSteamCmdGame && s.Game.SteamAppId > 0);
+
+            var activeTab = DashboardGameTabs.FirstOrDefault(t => string.Equals(t.GameId, SelectedDashboardGameTab, StringComparison.OrdinalIgnoreCase));
+            return activeTab?.UsesSteamCmd == true;
+        }
+    }
+    public string BulkUpdateButtonLabel
+    {
+        get
+        {
+            if (string.Equals(SelectedDashboardGameTab, "ALL", StringComparison.OrdinalIgnoreCase))
+                return "Alle Steam-Server updaten";
+
+            var activeTab = DashboardGameTabs.FirstOrDefault(t => string.Equals(t.GameId, SelectedDashboardGameTab, StringComparison.OrdinalIgnoreCase));
+            var shortName = string.IsNullOrWhiteSpace(activeTab?.ShortName) ? "Spiel" : activeTab.ShortName;
+            return $"Alle {shortName}-Server updaten";
+        }
+    }
+    public string DataModeBadge => Paths.IsPortable ? "Portabler Modus (./data)" : "LocalAppData";
+    public string SteamCmdStatusText => IsSteamCmdInstalled ? "SteamCMD Bereit" : "SteamCMD fehlt";
+    public string AppVersion
+    {
+        get
+        {
+            var v = typeof(MainViewModel).Assembly.GetName().Version;
+            return v is null ? "v0.2.0" : $"v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
+        }
+    }
+
+    public event Action? OpenNewServerRequested;
+    public event Action? OpenServerImportRequested;
+
+    public MainViewModel(string[]? startupArgs = null, AppLogService? appLog = null)
+    {
+        _dispatcher = Application.Current.Dispatcher;
+
+        Paths = new AppPaths(args: startupArgs);
+        Paths.EnsureDirectoriesExist();
+
+        AppLog = appLog ?? new AppLogService(Paths);
+        DiagnosticsExport = new DiagnosticsExportService(Paths, AppLog);
+        FirewallService = new WindowsFirewallService();
+        JavaRuntime = new JavaRuntimeService(Paths);
+        ConfigService = new ConfigFileService();
+        ProfileConfigSync = new ProfileConfigSyncService(ConfigService);
+        MinecraftMigration = new MinecraftMigrationService(ConfigService, ProfileConfigSync);
+
+        Registry = new GameDefinitionRegistry(
+            Paths.CustomGamesDir,
+            Path.Combine(Paths.BaseDirectory, "games"));
+
+        DataStore = new JsonDataStore(Paths);
+        TrashService = new TrashService(Paths, DataStore);
+        _settings = DataStore.LoadSettings(out _recoveredSettingsFromBackup);
+        if (_recoveredSettingsFromBackup)
+            AppLog.Warn("Storage", "settings.json war beschädigt und wurde aus einer automatischen .bak-Sicherung wiederhergestellt.");
+
+        if (string.IsNullOrWhiteSpace(_settings.DefaultServersDirectory))
+            _settings.DefaultServersDirectory = Paths.DefaultServersDir;
+        if (string.IsNullOrWhiteSpace(_settings.DefaultBackupsDirectory))
+            _settings.DefaultBackupsDirectory = Paths.DefaultBackupsDir;
+
+        _selectedDashboardGameTab = string.IsNullOrWhiteSpace(_settings.SelectedDashboardGameTab)
+            ? "ALL"
+            : _settings.SelectedDashboardGameTab;
+        _dashboardBulkValidate = _settings.DefaultValidateOnUpdate;
+        _isDashboardTableView = string.Equals(_settings.DashboardViewMode, "Table", StringComparison.OrdinalIgnoreCase);
+
+        SteamCmd = new SteamCmdService(Paths);
+        BlueprintService = new BlueprintService(Paths, ConfigService, ProfileConfigSync);
+        ModManager = new ModManagerService(Paths);
+        TelemetryHistory = new TelemetryHistoryService(Paths);
+        TelemetryHistory.RotateOldFiles();
+        RemoteAdmin = new RemoteAdminRouter();
+        PlayerAdmin = new PlayerAdminService(RemoteAdmin);
+        BackupService = new BackupService(Paths, () => Settings, RemoteAdmin);
+        ServerImportService = new ServerImportService();
+        PortConflictService = new PortConflictService();
+        DuplicateService = new ServerDuplicateService(Paths, PortConflictService, ProfileConfigSync, () => Settings);
+        AppUpdateService = new AppUpdateService();
+        DiscordWebhook = new DiscordWebhookService();
+        DiscordBot = new DiscordBotService();
+        Blueprints = new BlueprintsViewModel(BlueprintService, Registry, () => Servers.ToList(), ShowToast);
+        ClusterService = new ClusterService(DataStore, ProfileConfigSync, BlueprintService, TrashService);
+
+        ProcessManager = new ServerProcessManager(
+            Registry,
+            RemoteAdmin,
+            SteamCmd,
+            DiscordWebhook,
+            () => Settings,
+            BackupService,
+            DataStore,
+            AppLog,
+            JavaRuntime,
+            BackgroundTasks,
+            TelemetryHistory);
+
+        Clusters = new ClustersViewModel(
+            Paths,
+            ClusterService,
+            BlueprintService,
+            Registry,
+            ProcessManager,
+            SteamCmd,
+            BackupService,
+            BackgroundTasks,
+            PortConflictService,
+            AppLog,
+            _dispatcher,
+            () => Servers.ToList(),
+            SaveProfiles,
+            ShowToast);
+
+        ProcessManager.TelemetrySampled += OnProcessTelemetrySampled;
+
+        ProcessManager.BackupCreated += serverId =>
+        {
+            _dispatcher.InvokeAsync(() =>
+            {
+                Servers.FirstOrDefault(s => s.Id == serverId)?.RefreshBackups();
+                RefreshAllBackups();
+            });
+        };
+
+        Scheduler = new AutomationSchedulerService(
+            () => Servers.Select(s => s.Profile).ToList(),
+            () => Settings,
+            Registry,
+            ProcessManager,
+            BackupService,
+            RemoteAdmin,
+            SteamCmd,
+            DiscordWebhook);
+
+        ProcessManager.StateChanged += OnProcessStateChanged;
+        ProcessManager.LogAppended += OnProcessLogAppended;
+        BackgroundTasks.JobUpdated += OnBackgroundJobUpdated;
+        BackgroundTasks.JobCompleted += OnBackgroundJobCompleted;
+        DiscordBot.StatusChanged += status => _dispatcher.InvokeAsync(() => DiscordBotStatus = status);
+        Scheduler.UpdateCheckCompleted += (serverId, latestBuild) =>
+        {
+            var card = Servers.FirstOrDefault(s => s.Id == serverId);
+            if (card is not null)
+            {
+                _dispatcher.InvokeAsync(() =>
+                {
+                    card.UpdateAvailable = true;
+                    card.LatestBuildId = latestBuild;
+                });
+            }
+        };
+        Scheduler.BackupCreated += serverId =>
+        {
+            _dispatcher.InvokeAsync(() =>
+            {
+                Servers.FirstOrDefault(s => s.Id == serverId)?.RefreshBackups();
+                RefreshAllBackups();
+            });
+        };
+
+        IsSteamCmdInstalled = SteamCmd.IsInstalled;
+        ReloadRegisteredGames();
+        LoadSavedProfiles();
+        ReloadTrashEntries(calculateSizes: false);
+    }
+
+    public async Task InitializeAsync()
+    {
+        var reattached = ProcessManager.ReattachRunningServers(Servers.Select(s => s.Profile));
+        if (reattached > 0)
+        {
+            foreach (var card in Servers)
+                card.ApplyRuntimeState(ProcessManager.GetState(card.Profile));
+            RefreshDashboardStats();
+            RebuildServerGroups();
+            ShowToast($"{reattached} laufende(r) Server automatisch wieder eingebunden.");
+        }
+        else if (_recoveredSettingsFromBackup || _recoveredProfilesFromBackup)
+        {
+            ShowToast("Beschädigte Konfigurationsdatei wurde aus Backup wiederhergestellt.");
+        }
+
+        Scheduler.Start();
+
+        if (Settings.DiscordBot.Enabled)
+            DiscordBot.Start(Settings.DiscordBot, this);
+
+        if (!SteamCmd.IsInstalled)
+        {
+            var tcs = new TaskCompletionSource();
+            BackgroundTasks.StartJob("SteamCMD Ersteinrichtung", "SteamCMD", isCancellable: true, async (reporter, ct) =>
+            {
+                try
+                {
+                    reporter.Report(5, "SteamCMD wird heruntergeladen...", isIndeterminate: false);
+                    var prog = new Progress<SteamCmdProgress>(p => reporter.Report(p.Percent, p.Message));
+                    await SteamCmd.EnsureSteamCmdAsync(prog, null, ct);
+                    await _dispatcher.InvokeAsync(() =>
+                    {
+                        IsSteamCmdInstalled = SteamCmd.IsInstalled;
+                        ShowToast("SteamCMD wurde erfolgreich eingerichtet.");
+                    });
+                }
+                catch (OperationCanceledException)
+                {
+                    await _dispatcher.InvokeAsync(() => ShowToast("SteamCMD-Einrichtung abgebrochen."));
+                }
+                catch (Exception ex)
+                {
+                    await _dispatcher.InvokeAsync(() => MessageBox.Show(
+                        $"SteamCMD konnte nicht automatisch heruntergeladen werden:\n{ex.Message}\n\nDu kannst dies später unter 'Globale Einstellungen' wiederholen.",
+                        "OttenHost",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning));
+                }
+                finally
+                {
+                    tcs.TrySetResult();
+                }
+            });
+            await tcs.Task;
+        }
+        else
+        {
+            IsSteamCmdInstalled = true;
+        }
+
+        _ = StartAutoStartServersAsync();
+        if (Settings.AutoCheckAppUpdates && AppUpdateService.ShouldRunAutoUpdateCheck(Settings.LastUpdateCheckUtc, DateTimeOffset.UtcNow))
+            _ = CheckAppUpdatesAsync(showUpToDateToast: false);
+    }
+
+    private async Task StartAutoStartServersAsync()
+    {
+        var toStart = Servers.Where(s => s.Profile.AutoStartWithApp && s.CanStart).ToList();
+        if (toStart.Count == 0)
+            return;
+
+        var staggerSeconds = Math.Max(0, Settings.AutoStartStaggerSeconds);
+        AppLog.Info("AutoStart", $"Starte {toStart.Count} Server automatisch (Staffelung: {staggerSeconds}s).");
+
+        for (int i = 0; i < toStart.Count; i++)
+        {
+            if (i > 0 && staggerSeconds > 0)
+                await Task.Delay(TimeSpan.FromSeconds(staggerSeconds));
+
+            var card = toStart[i];
+            if (!card.CanStart)
+                continue;
+
+            await _dispatcher.InvokeAsync(async () => await card.StartAsync());
+        }
+    }
+
+    partial void OnCurrentSectionChanged(NavSection value)
+    {
+        OnPropertyChanged(nameof(IsDashboardActive));
+        OnPropertyChanged(nameof(IsServerDetailActive));
+        OnPropertyChanged(nameof(IsBackupsActive));
+        OnPropertyChanged(nameof(IsClustersActive));
+        OnPropertyChanged(nameof(IsTrashActive));
+        OnPropertyChanged(nameof(IsBlueprintsActive));
+        OnPropertyChanged(nameof(IsSettingsActive));
+    }
+
+    partial void OnSelectedServerChanged(ServerCardViewModel? value)
+    {
+        OnPropertyChanged(nameof(IsServerDetailActive));
+    }
+
+    public bool CanBackupFilteredServer =>
+        !string.Equals(BackupFilterServerId, "ALL", StringComparison.OrdinalIgnoreCase) &&
+        Servers.Any(s => string.Equals(s.Id, BackupFilterServerId, StringComparison.OrdinalIgnoreCase));
+
+    partial void OnBackupFilterServerIdChanged(string value)
+    {
+        OnPropertyChanged(nameof(CanBackupFilteredServer));
+        RefreshAllBackups();
+    }
+
+    [RelayCommand]
+    public async Task CreateBackupForFilteredServerAsync()
+    {
+        var target = Servers.FirstOrDefault(s => string.Equals(s.Id, BackupFilterServerId, StringComparison.OrdinalIgnoreCase));
+        if (target is null)
+            return;
+
+        await target.CreateBackupNowAsync();
+        RefreshAllBackups();
+    }
+
+    partial void OnIsSteamCmdInstalledChanged(bool value) => OnPropertyChanged(nameof(SteamCmdStatusText));
+
+    [RelayCommand]
+    public void NavigateDashboard() => CurrentSection = NavSection.Dashboard;
+
+    [RelayCommand]
+    public void NavigateBackups()
+    {
+        RefreshAllBackups();
+        CurrentSection = NavSection.Backups;
+    }
+
+    [RelayCommand]
+    public void NavigateClusters()
+    {
+        Clusters.Refresh();
+        CurrentSection = NavSection.Clusters;
+    }
+
+    [RelayCommand]
+    public void NavigateTrash()
+    {
+        ReloadTrashEntries(calculateSizes: true);
+        CurrentSection = NavSection.Trash;
+    }
+
+    [RelayCommand]
+    public void NavigateBlueprints()
+    {
+        Blueprints.Refresh();
+        CurrentSection = NavSection.Blueprints;
+    }
+
+    [RelayCommand]
+    public void NavigateSettings() => CurrentSection = NavSection.Settings;
+
+    [RelayCommand]
+    public void SelectServer(ServerCardViewModel? server)
+    {
+        if (server is null) return;
+        SelectedServer = server;
+        CurrentSection = NavSection.ServerDetail;
+    }
+
+    [RelayCommand]
+    public void RequestNewServer() => OpenNewServerRequested?.Invoke();
+
+    [RelayCommand]
+    public void RequestServerImport() => OpenServerImportRequested?.Invoke();
+
+    [RelayCommand]
+    public Task EnsureOrRepairSteamCmdAsync()
+    {
+        var tcs = new TaskCompletionSource();
+        BackgroundTasks.StartJob("SteamCMD prüfen / laden", "SteamCMD", isCancellable: true, async (reporter, ct) =>
+        {
+            try
+            {
+                reporter.Report(5, "Prüfe / lade SteamCMD...");
+                var prog = new Progress<SteamCmdProgress>(p => reporter.Report(p.Percent, p.Message));
+                await SteamCmd.EnsureSteamCmdAsync(prog, null, ct);
+                await _dispatcher.InvokeAsync(() =>
+                {
+                    IsSteamCmdInstalled = SteamCmd.IsInstalled;
+                    ShowToast("SteamCMD ist bereit.");
+                });
+            }
+            catch (OperationCanceledException)
+            {
+                await _dispatcher.InvokeAsync(() => ShowToast("SteamCMD-Prüfung abgebrochen."));
+            }
+            catch (Exception ex)
+            {
+                await _dispatcher.InvokeAsync(() =>
+                    MessageBox.Show($"SteamCMD-Fehler:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error));
+            }
+            finally
+            {
+                tcs.TrySetResult();
+            }
+        });
+        return tcs.Task;
+    }
+
+    [RelayCommand]
+    public void SaveGlobalSettings()
+    {
+        DataStore.SaveSettings(Settings);
+        try
+        {
+            AutostartService.Apply(Settings.StartWithWindows, Settings.StartMinimizedToTray, Paths.IsPortable);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Autostart", $"Windows-Autostart konnte nicht aktualisiert werden: {ex.Message}");
+        }
+
+        if (Settings.DiscordBot.Enabled)
+            DiscordBot.Start(Settings.DiscordBot, this);
+        else
+            DiscordBot.Stop();
+
+        MessageBox.Show("Globale Einstellungen gespeichert.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    [RelayCommand]
+    public async Task StartAllServersAsync()
+    {
+        var candidates = Servers.Where(s => s.CanStart).ToList();
+        if (candidates.Count == 0)
+        {
+            ShowToast("Alle Server laufen bereits.");
+            return;
+        }
+
+        foreach (var card in candidates)
+            await card.StartAsync();
+
+        ShowToast($"{candidates.Count} Server gestartet.");
+    }
+
+    [RelayCommand]
+    public async Task StopAllServersAsync()
+    {
+        if (!ProcessManager.HasAnyRunningServer())
+        {
+            ShowToast("Keine laufenden Server aktiv.");
+            return;
+        }
+
+        await ProcessManager.StopAllRunningAsync();
+        ShowToast("Alle laufenden Server wurden gestoppt.");
+    }
+
+    [RelayCommand]
+    public void OpenLogsFolder()
+    {
+        Directory.CreateDirectory(Paths.LogsDir);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = Paths.LogsDir,
+            UseShellExecute = true
+        });
+    }
+
+    [RelayCommand]
+    public void ExportDiagnostics()
+    {
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Diagnose-ZIP speichern (ohne Passwörter)",
+            Filter = "ZIP-Archiv (*.zip)|*.zip",
+            FileName = $"OttenHost-Diagnose-{DateTime.Now:yyyy-MM-dd_HH-mm}.zip",
+            DefaultExt = ".zip"
+        };
+
+        if (dlg.ShowDialog() != true)
+            return;
+
+        try
+        {
+            DiagnosticsExport.CreateDiagnosticsZip(
+                dlg.FileName,
+                Settings,
+                Servers.Select(s => s.Profile),
+                PortConflicts.ToList(),
+                IsSteamCmdInstalled,
+                AppVersion);
+
+            ShowToast($"Diagnose-ZIP gespeichert: {Path.GetFileName(dlg.FileName)}");
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Diagnostics", "Diagnose-Export fehlgeschlagen.", ex);
+            MessageBox.Show($"Diagnose-ZIP konnte nicht erstellt werden:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    [RelayCommand]
+    public async Task TestDiscordWebhookAsync()
+    {
+        if (string.IsNullOrWhiteSpace(Settings.DiscordWebhook.WebhookUrl))
+        {
+            MessageBox.Show("Bitte gib zuerst eine Discord-Webhook-URL ein.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        await DiscordWebhook.SendTestMessageAsync(Settings.DiscordWebhook.WebhookUrl);
+        MessageBox.Show("Test-Webhook wurde gesendet (prüfe deinen Discord-Kanal).", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    [RelayCommand]
+    public void ReloadCustomGames()
+    {
+        Registry.ReloadCustomManifests();
+        ReloadRegisteredGames();
+        if (Registry.LoadErrors.Count > 0)
+        {
+            MessageBox.Show("Hinweise beim Laden von Game-Manifesten:\n" + string.Join('\n', Registry.LoadErrors),
+                "OttenHost", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    [RelayCommand]
+    public void OpenCustomGamesFolder()
+    {
+        Directory.CreateDirectory(Paths.CustomGamesDir);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = Paths.CustomGamesDir,
+            UseShellExecute = true
+        });
+    }
+
+    [RelayCommand]
+    public void OpenDataFolder()
+    {
+        Paths.EnsureDirectoriesExist();
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = Paths.DataRoot,
+            UseShellExecute = true
+        });
+    }
+
+    [RelayCommand]
+    public async Task DeleteSelectedServerAsync()
+    {
+        if (SelectedServer is null) return;
+        await DeleteServerAsync(SelectedServer);
+    }
+
+    public async Task DeleteServerAsync(ServerCardViewModel server)
+    {
+        var owner = Application.Current.MainWindow;
+        if (server.IsRunningOrStarting)
+        {
+            var (stopAndTrash, _) = ConfirmActionDialog.Show(
+                owner,
+                title: "Server in den Papierkorb verschieben",
+                header: $"\"{server.Name}\" läuft aktuell",
+                message: $"Der Server \"{server.Name}\" ist noch aktiv. Soll er jetzt sauber gestoppt und anschließend in den Papierkorb verschoben werden?\n\nEs werden dabei noch keine Dateien auf der Festplatte gelöscht.",
+                confirmButtonText: "Stoppen & in Papierkorb",
+                isDanger: false,
+                cancelButtonText: "Abbrechen");
+
+            if (!stopAndTrash)
+                return;
+
+            await server.StopAsync();
+            if (server.IsRunningOrStarting)
+            {
+                ShowToast($"\"{server.Name}\" konnte nicht sauber gestoppt werden – Verschieben abgebrochen.");
+                return;
+            }
+        }
+        else
+        {
+            var (confirmed, _) = ConfirmActionDialog.Show(
+                owner,
+                title: "Server in den Papierkorb verschieben",
+                header: $"\"{server.Name}\" entfernen?",
+                message: "Server in den Papierkorb verschieben?\n\nDu kannst ihn dort später wiederherstellen oder endgültig inkl. Dateien löschen.",
+                confirmButtonText: "In den Papierkorb",
+                isDanger: false,
+                cancelButtonText: "Abbrechen");
+
+            if (!confirmed)
+                return;
+        }
+
+        var backupDir = BackupService.GetBackupDirectory(server.Profile);
+        TrashService.MoveToTrash(server.Profile, Settings, backupDir);
+
+        Servers.Remove(server);
+        if (SelectedServer == server)
+        {
+            SelectedServer = null;
+            CurrentSection = NavSection.Dashboard;
+        }
+
+        SaveProfiles();
+        RebuildServerGroups();
+        RebuildDashboardTabs();
+        Clusters.Refresh();
+        RefreshPortConflicts();
+        RefreshDashboardStats();
+        RefreshAllBackups();
+        ReloadTrashEntries(calculateSizes: IsTrashActive);
+        ShowToast($"\"{server.Name}\" wurde in den Papierkorb verschoben.");
+    }
+
+    private void ReloadTrashEntries(bool calculateSizes)
+    {
+        _trashSizeCts?.Cancel();
+        _trashSizeCts?.Dispose();
+        _trashSizeCts = new CancellationTokenSource();
+        var ct = _trashSizeCts.Token;
+
+        TrashedServers.Clear();
+        var entries = TrashService.GetAll();
+        foreach (var entry in entries)
+        {
+            var game = Registry.GetById(entry.Profile.GameId);
+            TrashedServers.Add(new TrashedServerItemViewModel(entry, game));
+        }
+
+        OnPropertyChanged(nameof(TrashCount));
+        OnPropertyChanged(nameof(HasTrashedServers));
+        OnPropertyChanged(nameof(TrashNavLabel));
+
+        if (calculateSizes && TrashedServers.Count > 0)
+        {
+            var items = TrashedServers.ToList();
+            _ = Task.Run(async () =>
+            {
+                foreach (var item in items)
+                {
+                    if (ct.IsCancellationRequested) break;
+                    await item.LoadSizesAsync(TrashService, ct).ConfigureAwait(false);
+                }
+            }, ct);
+        }
+    }
+
+    [RelayCommand]
+    public void RestoreTrashedServer(TrashedServerItemViewModel? item)
+    {
+        if (item is null)
+            return;
+
+        var restored = TrashService.Restore(item.Id);
+        if (restored is null)
+        {
+            ReloadTrashEntries(calculateSizes: true);
+            return;
+        }
+
+        AddProfile(restored);
+        ReloadTrashEntries(calculateSizes: true);
+
+        var conflictHint = PortConflictsCount > 0
+            ? $" Hinweis: Es bestehen {PortConflictsCount} Port-Konflikt(e)."
+            : string.Empty;
+        ShowToast($"\"{restored.Name}\" wurde wiederhergestellt.{conflictHint}");
+    }
+
+    [RelayCommand]
+    public async Task DeleteTrashedServerPermanentlyAsync(TrashedServerItemViewModel? item)
+    {
+        if (item is null)
+            return;
+
+        if (item.IsCalculatingSize)
+            await item.LoadSizesAsync(TrashService);
+
+        var dlg = new PermanentDeleteDialog([item], TrashService);
+        if (Application.Current.MainWindow is { IsLoaded: true } owner)
+            dlg.Owner = owner;
+
+        if (dlg.ShowDialog() != true)
+            return;
+
+        await ExecutePermanentTrashDeletionAsync([item], dlg.DeleteInstallFolders, dlg.DeleteBackupFolders);
+    }
+
+    [RelayCommand]
+    public async Task EmptyTrashAsync()
+    {
+        if (TrashedServers.Count == 0)
+            return;
+
+        var items = TrashedServers.ToList();
+        if (items.Any(i => i.IsCalculatingSize))
+        {
+            await Task.WhenAll(items.Where(i => i.IsCalculatingSize).Select(i => i.LoadSizesAsync(TrashService)));
+        }
+
+        var dlg = new PermanentDeleteDialog(items, TrashService);
+        if (Application.Current.MainWindow is { IsLoaded: true } owner)
+            dlg.Owner = owner;
+
+        if (dlg.ShowDialog() != true)
+            return;
+
+        await ExecutePermanentTrashDeletionAsync(items, dlg.DeleteInstallFolders, dlg.DeleteBackupFolders);
+    }
+
+    private Task ExecutePermanentTrashDeletionAsync(
+        IReadOnlyList<TrashedServerItemViewModel> items,
+        bool deleteInstallFolders,
+        bool deleteBackupFolders)
+    {
+        if (deleteInstallFolders)
+        {
+            foreach (var item in items)
+            {
+                if (!TrashService.IsPathSafeToDelete(item.InstallDirectory, out var reason))
+                {
+                    MessageBox.Show(
+                        $"Löschen für \"{item.Name}\" aus Sicherheitsgründen blockiert:\n{reason}",
+                        "Sicherheitsschutz – Papierkorb",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                    return Task.CompletedTask;
+                }
+
+                if (TrashService.HasRunningProcessFromPath(item.InstallDirectory, out var procDesc))
+                {
+                    MessageBox.Show(
+                        $"Der Ordner von \"{item.Name}\" wird noch von einem laufenden Prozess verwendet:\n{procDesc}\n\nBitte beende diesen Prozess zuerst.",
+                        "Ordner in Verwendung",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                    return Task.CompletedTask;
+                }
+            }
+        }
+
+        var tcs = new TaskCompletionSource();
+        var jobTitle = items.Count == 1
+            ? $"Endgültig löschen: {items[0].Name}"
+            : $"Papierkorb leeren ({items.Count} Server)";
+
+        BackgroundTasks.StartJob(jobTitle, "Papierkorb", isCancellable: true, async (reporter, ct) =>
+        {
+            var deletedCount = 0;
+            var warnings = new List<string>();
+            try
+            {
+                for (int i = 0; i < items.Count; i++)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var entry = items[i];
+                    var basePct = i * 100.0 / items.Count;
+                    var slice = 100.0 / items.Count;
+
+                    reporter.Report(basePct, $"Entferne {i + 1}/{items.Count}: {entry.Name}...");
+                    var subProgress = new Progress<(double Percent, string Status)>(p =>
+                    {
+                        var mapped = basePct + (p.Percent / 100.0) * slice;
+                        reporter.Report(mapped, $"{entry.Name}: {p.Status}");
+                    });
+
+                    var result = await TrashService.DeletePermanentlyAsync(
+                        entry.Id,
+                        deleteInstallFolders,
+                        deleteBackupFolders,
+                        subProgress,
+                        ct).ConfigureAwait(false);
+
+                    if (result.ProfileRemoved)
+                        deletedCount++;
+
+                    warnings.AddRange(result.Warnings);
+                }
+
+                await _dispatcher.InvokeAsync(() =>
+                {
+                    ReloadTrashEntries(calculateSizes: IsTrashActive);
+                    if (warnings.Count > 0)
+                    {
+                        AppLog.Warn("Trash", $"Hinweise beim endgültigen Löschen:\n{string.Join(Environment.NewLine, warnings)}");
+                        ShowToast($"{deletedCount} Eintrag/Einträge endgültig gelöscht ({warnings.Count} Hinweis(e) im App-Log).");
+                    }
+                    else
+                    {
+                        ShowToast(deletedCount == 1
+                            ? $"\"{items[0].Name}\" endgültig gelöscht."
+                            : $"{deletedCount} Server endgültig gelöscht.");
+                    }
+                });
+            }
+            catch (OperationCanceledException)
+            {
+                await _dispatcher.InvokeAsync(() =>
+                {
+                    ReloadTrashEntries(calculateSizes: IsTrashActive);
+                    ShowToast("Löschvorgang abgebrochen.");
+                });
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Trash", "Endgültiges Löschen fehlgeschlagen.", ex);
+                await _dispatcher.InvokeAsync(() =>
+                {
+                    ReloadTrashEntries(calculateSizes: IsTrashActive);
+                    MessageBox.Show($"Löschen fehlgeschlagen:\n{ex.Message}", "Papierkorb", MessageBoxButton.OK, MessageBoxImage.Error);
+                });
+            }
+            finally
+            {
+                tcs.TrySetResult();
+            }
+        });
+
+        return tcs.Task;
+    }
+
+    public ServerCardViewModel AddProfile(ServerProfile profile)
+    {
+        var card = CreateServerCard(profile);
+        Servers.Add(card);
+        SaveProfiles();
+        RebuildServerGroups();
+        RebuildDashboardTabs();
+        Clusters.Refresh();
+        RefreshPortConflicts();
+        RefreshDashboardStats();
+        RefreshAllBackups();
+        return card;
+    }
+
+    private ServerCardViewModel CreateServerCard(ServerProfile profile)
+    {
+        var game = Registry.GetById(profile.GameId) ?? new ArkAscendedGameDefinition();
+        ServerCardViewModel? cardRef = null;
+        var configEditor = new ConfigEditorViewModel(
+            profile,
+            game,
+            ConfigService,
+            syncService: ProfileConfigSync,
+            isServerRunning: () => cardRef?.IsRunningOrStarting == true,
+            stopServer: () => cardRef is not null ? cardRef.StopAsync() : Task.CompletedTask,
+            startServer: () => cardRef is not null ? cardRef.StartAsync() : Task.CompletedTask,
+            restartServer: () => cardRef is not null ? cardRef.RestartAsync() : Task.CompletedTask,
+            onProfileSynced: () => cardRef?.RefreshFromSyncedProfile(),
+            onSaveAsBlueprintRequested: () => { if (cardRef is not null) OpenSaveAsBlueprintForServer(cardRef); });
+
+        cardRef = new ServerCardViewModel(
+            profile,
+            game,
+            _dispatcher,
+            ProcessManager,
+            BackupService,
+            RemoteAdmin,
+            SteamCmd,
+            BackgroundTasks,
+            ProfileConfigSync,
+            configEditor,
+            PortConflictService,
+            () => Servers.Select(s => s.Profile).ToList(),
+            id => Registry.GetById(id),
+            SaveProfiles,
+            ShowToast,
+            RefreshPortConflicts,
+            OpenSaveAsBlueprintForServer,
+            FirewallService,
+            JavaRuntime,
+            OpenMinecraftMigrationForServer,
+            ModManager,
+            TelemetryHistory,
+            PlayerAdmin,
+            () => Settings);
+
+        return cardRef;
+    }
+
+    public void OpenSaveAsBlueprintForServer(ServerCardViewModel server)
+    {
+        var dlg = new SaveBlueprintDialog(server.Profile, server.Game.SupportsMods)
+        {
+            Owner = Application.Current.MainWindow
+        };
+        if (dlg.ShowDialog() != true || dlg.CaptureOptions is null)
+            return;
+
+        var bp = BlueprintService.CreateBlueprintFromServer(server.Profile, server.Game, dlg.CaptureOptions);
+        BlueprintService.SaveBlueprint(bp);
+        Blueprints.Refresh();
+        ShowToast($"Blueprint \"{bp.Name}\" gespeichert.");
+    }
+
+    public void OpenMinecraftMigrationForServer(ServerCardViewModel targetServer)
+    {
+        var others = Servers
+            .Where(s => string.Equals(s.Game.Id, "minecraft", StringComparison.OrdinalIgnoreCase) && !string.Equals(s.Id, targetServer.Id, StringComparison.Ordinal))
+            .ToList();
+
+        var dlg = new MinecraftMigrationDialog(targetServer, others, MinecraftMigration)
+        {
+            Owner = Application.Current.MainWindow
+        };
+
+        if (dlg.ShowDialog() != true || string.IsNullOrWhiteSpace(dlg.SelectedSourceDirectory))
+            return;
+
+        if (targetServer.IsRunningOrStarting || (dlg.SelectedSourceServer?.IsRunningOrStarting == true))
+        {
+            MessageBox.Show("Sowohl Quell- als auch Zielserver müssen vor der Migration gestoppt sein.", "Minecraft-Migration", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var sourceDir = dlg.SelectedSourceDirectory;
+        var options = dlg.Options;
+        var preBackupDir = BackupService.GetBackupDirectory(targetServer.Profile);
+
+        BackgroundTasks.StartJob($"Migriere MC-Daten → {targetServer.Name}", "Migration", isCancellable: true, async (reporter, ct) =>
+        {
+            try
+            {
+                var prog = new Progress<(int Done, int Total, string CurrentItem)>(p =>
+                {
+                    var pct = p.Total > 0 ? p.Done * 100.0 / p.Total : 0;
+                    reporter.Report(pct, $"{p.Done}/{p.Total}: {p.CurrentItem}");
+                });
+
+                var result = await MinecraftMigration.MigrateAsync(
+                    sourceDir,
+                    targetServer.Profile,
+                    targetServer.Game,
+                    options,
+                    preBackupDir,
+                    prog,
+                    ct).ConfigureAwait(false);
+
+                await _dispatcher.InvokeAsync(() =>
+                {
+                    targetServer.RefreshFromSyncedProfile();
+                    targetServer.ConfigEditor.LoadSelectedFile();
+                    targetServer.RefreshBackups();
+                    RefreshAllBackups();
+                    ShowToast($"Migration abgeschlossen ({result.CopiedFilesCount} Dateien, {string.Join(", ", result.MigratedItems)}).");
+                });
+            }
+            catch (OperationCanceledException)
+            {
+                await _dispatcher.InvokeAsync(() => ShowToast($"Migration nach \"{targetServer.Name}\" abgebrochen."));
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("MinecraftMigration", $"Migration nach '{targetServer.Name}' fehlgeschlagen.", ex);
+                await _dispatcher.InvokeAsync(() => MessageBox.Show($"Migration fehlgeschlagen:\n{ex.Message}", "Minecraft-Migration", MessageBoxButton.OK, MessageBoxImage.Error));
+            }
+        });
+    }
+
+    public void SaveProfiles()
+    {
+        DataStore.SaveProfiles(Servers.Select(s => s.Profile));
+    }
+
+    public void RefreshPortConflicts()
+    {
+        var conflicts = PortConflictService.DetectConflicts(
+            Servers.Select(s => s.Profile),
+            id => Registry.GetById(id));
+        PortConflicts.Clear();
+        foreach (var c in conflicts)
+            PortConflicts.Add(c);
+
+        foreach (var s in Servers)
+        {
+            var serverConflicts = conflicts
+                .Where(c => c.ServerAId == s.Id || c.ServerBId == s.Id)
+                .Select(c => c.Summary)
+                .Distinct()
+                .ToList();
+
+            s.PortConflictMessages.Clear();
+            foreach (var msg in serverConflicts)
+                s.PortConflictMessages.Add(msg);
+
+            s.HasPortConflict = serverConflicts.Count > 0;
+            s.PortConflictSummary = string.Join(Environment.NewLine, serverConflicts);
+        }
+
+        PortConflictsCount = conflicts.Count;
+    }
+
+    [RelayCommand]
+    public async Task ResolveAllPortConflictsAsync()
+    {
+        var profiles = Servers.Select(s => s.Profile).ToList();
+        var plan = PortConflictService.PlanConflictFreePortsForAll(
+            profiles,
+            id => Registry.GetById(id),
+            checkSystemLocalPorts: true);
+
+        if (plan.Count == 0)
+        {
+            RefreshPortConflicts();
+            ShowToast("Keine automatisch lösbaren Port-Konflikte gefunden.");
+            return;
+        }
+
+        var previewLines = string.Join(Environment.NewLine, plan.Select(item =>
+            $"• \"{item.Profile.Name}\": {item.Suggested.FormatChangeSummary(item.Profile)}"));
+
+        var runningCards = plan
+            .Select(item => Servers.FirstOrDefault(s => s.Id == item.Profile.Id))
+            .Where(c => c is not null && c.IsRunningOrStarting)
+            .Cast<ServerCardViewModel>()
+            .ToList();
+
+        bool stopAndRestartRunning = false;
+        if (runningCards.Count > 0)
+        {
+            var runningNames = string.Join(", ", runningCards.Select(c => c.Name));
+            var choice = MessageBox.Show(
+                $"Folgende Ports werden angepasst (der erste Server behält seine Ports):\n\n{previewLines}\n\n" +
+                $"Betroffene Server laufen aktuell: {runningNames}\n\n" +
+                "Ja = Laufende Server stoppen, Ports & Configs (.bak) anpassen und neu starten (empfohlen)\n" +
+                "Nein = Nur Ports & Configs speichern (Neustart erforderlich)\n" +
+                "Abbrechen = Nichts ändern",
+                "Alle Port-Konflikte lösen",
+                MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Warning);
+
+            if (choice == MessageBoxResult.Cancel)
+                return;
+
+            stopAndRestartRunning = choice == MessageBoxResult.Yes;
+        }
+        else
+        {
+            var confirm = MessageBox.Show(
+                $"Folgende Ports werden angepasst (der erste Server behält seine Ports) und synchron in die Config-Dateien (.bak) geschrieben:\n\n{previewLines}",
+                "Alle Port-Konflikte lösen",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (confirm != MessageBoxResult.Yes)
+                return;
+        }
+
+        var cardsToRestart = new List<ServerCardViewModel>();
+        if (stopAndRestartRunning)
+        {
+            foreach (var card in runningCards)
+            {
+                await card.StopAsync();
+                cardsToRestart.Add(card);
+            }
+        }
+
+        foreach (var (profile, suggested) in plan)
+        {
+            var card = Servers.FirstOrDefault(s => s.Id == profile.Id);
+            card?.ApplySuggestedPortsAndSync(suggested);
+        }
+
+        foreach (var card in cardsToRestart)
+            await card.StartAsync();
+
+        RefreshPortConflicts();
+        ShowToast($"{plan.Count} Server-Port-Konfiguration(en) angepasst.");
+    }
+
+    public void RefreshAllBackups()
+    {
+        AllBackups.Clear();
+        OnPropertyChanged(nameof(CanBackupFilteredServer));
+
+        var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var rows = new List<GlobalBackupRow>();
+
+        foreach (var s in Servers)
+        {
+            s.RefreshBackups();
+            if (!string.Equals(BackupFilterServerId, "ALL", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(s.Id, BackupFilterServerId, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            foreach (var b in s.Backups)
+            {
+                if (!string.Equals(b.ServerId, s.Id, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (!string.IsNullOrWhiteSpace(b.FullPath) && !seenPaths.Add(b.FullPath))
+                    continue;
+
+                rows.Add(new GlobalBackupRow { Server = s, Entry = b });
+            }
+        }
+
+        foreach (var row in rows.OrderByDescending(r => r.Entry.CreatedAt))
+            AllBackups.Add(row);
+    }
+
+    private void LoadSavedProfiles()
+    {
+        var saved = DataStore.LoadProfiles(out _recoveredProfilesFromBackup);
+        if (_recoveredProfilesFromBackup)
+            AppLog.Warn("Storage", "profiles.json war beschädigt und wurde aus einer automatischen .bak-Sicherung wiederhergestellt.");
+
+        foreach (var p in saved)
+            Servers.Add(CreateServerCard(p));
+
+        RebuildServerGroups();
+        RebuildDashboardTabs();
+        RefreshPortConflicts();
+        RefreshDashboardStats();
+        RefreshAllBackups();
+    }
+
+    [RelayCommand]
+    public void SelectDashboardTab(string? gameId)
+    {
+        var target = string.IsNullOrWhiteSpace(gameId) ? "ALL" : gameId;
+        if (!DashboardGameTabs.Any(t => string.Equals(t.GameId, target, StringComparison.OrdinalIgnoreCase)))
+            target = "ALL";
+
+        SelectedDashboardGameTab = target;
+        Settings.SelectedDashboardGameTab = target;
+        DataStore.SaveSettings(Settings);
+
+        foreach (var tab in DashboardGameTabs)
+            tab.IsSelected = string.Equals(tab.GameId, target, StringComparison.OrdinalIgnoreCase);
+
+        ApplyDashboardTabFilter();
+    }
+
+    public void RebuildDashboardTabs()
+    {
+        DashboardGameTabs.Clear();
+
+        if (Servers.Count == 0)
+        {
+            FilteredDashboardServers.Clear();
+            OnPropertyChanged(nameof(HasBulkActionsForCurrentTab));
+            OnPropertyChanged(nameof(CanBulkUpdateCurrentTab));
+            OnPropertyChanged(nameof(BulkUpdateButtonLabel));
+            return;
+        }
+
+        var selected = string.IsNullOrWhiteSpace(SelectedDashboardGameTab) ? "ALL" : SelectedDashboardGameTab;
+        var hasSteamCmdServer = Servers.Any(s => s.IsSteamCmdGame && s.Game.SteamAppId > 0);
+        var anyOnlineAll = Servers.Any(s => s.Status == ServerStatus.Online);
+
+        var distinctGames = Servers
+            .GroupBy(s => s.Game.Id, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(g => g.First().Game.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (!string.Equals(selected, "ALL", StringComparison.OrdinalIgnoreCase) &&
+            !distinctGames.Any(g => string.Equals(g.Key, selected, StringComparison.OrdinalIgnoreCase)))
+        {
+            selected = "ALL";
+            SelectedDashboardGameTab = "ALL";
+        }
+
+        DashboardGameTabs.Add(new DashboardGameTabViewModel(
+            gameId: "ALL",
+            displayName: "Alle",
+            shortName: "Steam",
+            accentHex: "#3B82F6",
+            usesSteamCmd: hasSteamCmdServer,
+            serverCount: Servers.Count,
+            hasOnlineServer: anyOnlineAll,
+            isSelected: string.Equals(selected, "ALL", StringComparison.OrdinalIgnoreCase)));
+
+        foreach (var group in distinctGames)
+        {
+            var first = group.First();
+            DashboardGameTabs.Add(new DashboardGameTabViewModel(
+                gameId: first.Game.Id,
+                displayName: first.Game.DisplayName,
+                shortName: first.Game.ShortName,
+                accentHex: first.Game.AccentHex,
+                usesSteamCmd: first.IsSteamCmdGame && first.Game.SteamAppId > 0,
+                serverCount: group.Count(),
+                hasOnlineServer: group.Any(s => s.Status == ServerStatus.Online),
+                isSelected: string.Equals(selected, first.Game.Id, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        ApplyDashboardTabFilter();
+    }
+
+    partial void OnDashboardSearchTextChanged(string value) => ApplyDashboardTabFilter();
+
+    [RelayCommand]
+    public void SetDashboardCardsView()
+    {
+        IsDashboardTableView = false;
+        Settings.DashboardViewMode = "Cards";
+        DataStore.SaveSettings(Settings);
+    }
+
+    [RelayCommand]
+    public void SetDashboardTableView()
+    {
+        IsDashboardTableView = true;
+        Settings.DashboardViewMode = "Table";
+        DataStore.SaveSettings(Settings);
+    }
+
+    private void ApplyDashboardTabFilter()
+    {
+        FilteredDashboardServers.Clear();
+
+        IEnumerable<ServerCardViewModel> matching = string.Equals(SelectedDashboardGameTab, "ALL", StringComparison.OrdinalIgnoreCase)
+            ? Servers.OrderBy(s => s.Game.DisplayName, StringComparer.OrdinalIgnoreCase).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
+            : Servers.Where(s => string.Equals(s.Game.Id, SelectedDashboardGameTab, StringComparison.OrdinalIgnoreCase))
+                     .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase);
+
+        var query = DashboardSearchText?.Trim();
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            var clusters = ClusterService.GetAll();
+            var matchingClusterServerIds = clusters
+                .Where(c => c.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                            c.ClusterId.Contains(query, StringComparison.OrdinalIgnoreCase))
+                .SelectMany(c => c.ServerIds)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            matching = matching.Where(s =>
+                s.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                s.GameDisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                s.GameShortName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                s.Profile.MapName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                s.Profile.ClusterId.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                matchingClusterServerIds.Contains(s.Id));
+        }
+
+        foreach (var s in matching)
+            FilteredDashboardServers.Add(s);
+
+        OnPropertyChanged(nameof(HasBulkActionsForCurrentTab));
+        OnPropertyChanged(nameof(CanBulkUpdateCurrentTab));
+        OnPropertyChanged(nameof(BulkUpdateButtonLabel));
+    }
+
+    [RelayCommand]
+    public Task DuplicateSelectedServerAsync()
+        => SelectedServer is null ? Task.CompletedTask : DuplicateServerAsync(SelectedServer);
+
+    [RelayCommand]
+    public Task DuplicateServerAsync(ServerCardViewModel? source)
+    {
+        if (source is null)
+            return Task.CompletedTask;
+
+        var dlg = new DuplicateServerDialog(source.Profile, source.Game);
+        if (Application.Current.MainWindow is { IsLoaded: true } owner)
+            dlg.Owner = owner;
+
+        if (dlg.ShowDialog() != true || dlg.ResultOptions is null)
+            return Task.CompletedTask;
+
+        var options = dlg.ResultOptions;
+        var existingProfiles = Servers.Select(s => s.Profile).ToList();
+        var tcs = new TaskCompletionSource();
+
+        BackgroundTasks.StartJob($"Dupliziere: {source.Name}", "Duplizieren", isCancellable: true, async (reporter, ct) =>
+        {
+            try
+            {
+                var prog = new Progress<(double Percent, string Status)>(p => reporter.Report(p.Percent, p.Status));
+                var cloned = await DuplicateService.DuplicateServerAsync(
+                    source.Profile,
+                    source.Game,
+                    existingProfiles,
+                    id => Registry.GetById(id),
+                    options,
+                    checkSystemLocalPorts: true,
+                    progress: prog,
+                    cancellationToken: ct).ConfigureAwait(false);
+
+                await _dispatcher.InvokeAsync(() =>
+                {
+                    var newCard = AddProfile(cloned);
+                    ShowToast($"\"{newCard.Name}\" erstellt (Ports: Game {cloned.GamePort}, Query {cloned.QueryPort}).");
+                });
+            }
+            catch (OperationCanceledException)
+            {
+                await _dispatcher.InvokeAsync(() => ShowToast($"Duplizieren von \"{source.Name}\" abgebrochen."));
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("Duplicate", $"Duplizieren von '{source.Name}' fehlgeschlagen.", ex);
+                await _dispatcher.InvokeAsync(() =>
+                    MessageBox.Show($"Server konnte nicht dupliziert werden:\n{ex.Message}", "Server duplizieren", MessageBoxButton.OK, MessageBoxImage.Error));
+            }
+            finally
+            {
+                tcs.TrySetResult();
+            }
+        });
+
+        return tcs.Task;
+    }
+
+    [RelayCommand]
+    public async Task BackupTabServersAsync()
+    {
+        var targets = FilteredDashboardServers.ToList();
+        if (targets.Count == 0)
+        {
+            ShowToast("Keine Server im aktuellen Tab zum Sichern vorhanden.");
+            return;
+        }
+
+        var tabLabel = GetCurrentTabDisplayShortName();
+        var tcs = new TaskCompletionSource();
+
+        BackgroundTasks.StartJob($"Alle sichern: {tabLabel} ({targets.Count})", "Bulk-Backup", isCancellable: true, async (reporter, ct) =>
+        {
+            int succeeded = 0, failed = 0;
+            try
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var card = targets[i];
+                    var basePct = i * 100.0 / targets.Count;
+                    var slice = 100.0 / targets.Count;
+                    var prefix = $"Backup {i + 1}/{targets.Count}: {card.Name}";
+                    reporter.Report(basePct, prefix);
+
+                    try
+                    {
+                        var prog = new Progress<double>(pct => reporter.Report(basePct + slice * (pct / 100.0), $"{prefix} ({pct:F0}%)"));
+                        await BackupService.CreateBackupAsync(
+                            card.Profile,
+                            card.Game,
+                            trigger: "Manuell",
+                            note: "Bulk-Backup über Dashboard",
+                            isServerRunning: card.IsRunningOrStarting,
+                            progress: prog,
+                            cancellationToken: ct).ConfigureAwait(false);
+
+                        succeeded++;
+                        await _dispatcher.InvokeAsync(card.RefreshBackups);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        failed++;
+                        AppLog.Warn("BulkBackup", $"Backup für '{card.Name}' fehlgeschlagen: {ex.Message}");
+                    }
+                }
+
+                await _dispatcher.InvokeAsync(() =>
+                {
+                    RefreshAllBackups();
+                    ShowToast($"Bulk-Backup abgeschlossen: {succeeded} gesichert, {failed} Fehler.");
+                });
+            }
+            catch (OperationCanceledException)
+            {
+                await _dispatcher.InvokeAsync(() =>
+                {
+                    RefreshAllBackups();
+                    ShowToast($"Bulk-Backup abgebrochen ({succeeded} gesichert, {failed} Fehler).");
+                });
+            }
+            finally
+            {
+                tcs.TrySetResult();
+            }
+        });
+
+        await tcs.Task;
+    }
+
+    [RelayCommand]
+    public Task CheckAppUpdatesManualAsync() => CheckAppUpdatesAsync(showUpToDateToast: true);
+
+    public async Task CheckAppUpdatesAsync(bool showUpToDateToast)
+    {
+        var repo = AppUpdateService.ResolveRepository(Settings.GitHubUpdateRepository);
+
+        try
+        {
+            AppUpdateStatusText = $"Prüfe {repo}...";
+            var info = await AppUpdateService.CheckForUpdateAsync(repo, AppVersion).ConfigureAwait(false);
+            await _dispatcher.InvokeAsync(() =>
+            {
+                Settings.LastUpdateCheckUtc = DateTimeOffset.UtcNow;
+                DataStore.SaveSettings(Settings);
+
+                AvailableUpdateInfo = info;
+                if (info.IsUpdateAvailable)
+                {
+                    IsAppUpdateAvailable = true;
+                    AvailableUpdateBannerText = $"Neue OttenHost-Version verfügbar: {info.TagName} (aktuell {AppVersion})";
+                    var trimmedNotes = info.ReleaseNotes?.Trim() ?? string.Empty;
+                    AvailableUpdateNotesPreview = trimmedNotes.Length > 280
+                        ? trimmedNotes[..277].TrimEnd() + "..."
+                        : trimmedNotes;
+                    AppUpdateStatusText = AvailableUpdateBannerText;
+                }
+                else
+                {
+                    IsAppUpdateAvailable = false;
+                    AvailableUpdateNotesPreview = string.Empty;
+                    AppUpdateStatusText = $"Aktuell ({AppVersion}, letztes Release: {info.TagName} über {repo})";
+                    if (showUpToDateToast)
+                        ShowToast($"OttenHost ist auf dem neuesten Stand ({AppVersion}).");
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("AppUpdate", $"Update-Check gegen '{repo}' fehlgeschlagen: {ex.Message}");
+            await _dispatcher.InvokeAsync(() =>
+            {
+                AppUpdateStatusText = $"Update-Prüfung fehlgeschlagen: {ex.Message}";
+                if (showUpToDateToast)
+                    ShowToast(AppUpdateStatusText);
+            });
+        }
+    }
+
+    [RelayCommand]
+    public void DismissUpdateBanner() => IsAppUpdateAvailable = false;
+
+    [RelayCommand]
+    public void OpenUpdateReleaseNotes()
+    {
+        var url = AvailableUpdateInfo?.ReleaseUrl;
+        if (string.IsNullOrWhiteSpace(url))
+            return;
+
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = url,
+            UseShellExecute = true
+        });
+    }
+
+    [RelayCommand]
+    public async Task ApplyAppUpdateAsync()
+    {
+        if (AvailableUpdateInfo is null || !AvailableUpdateInfo.IsUpdateAvailable)
+            return;
+
+        var currentExe = Environment.ProcessPath;
+        if (string.IsNullOrWhiteSpace(currentExe) || !currentExe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show("Selbst-Update steht nur bei Ausführung über OttenHost.exe zur Verfügung.", "App-Update", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (string.Equals(Path.GetFileNameWithoutExtension(currentExe), "dotnet", StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show("Im Entwicklungsmodus (`dotnet run`) wird das Selbst-Update übersprungen.", "App-Update", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var info = AvailableUpdateInfo;
+        var stagingDir = Path.Combine(Paths.DataRoot, "updates");
+        var tcs = new TaskCompletionSource();
+        AppUpdateDownloadResult? downloadResult = null;
+
+        BackgroundTasks.StartJob($"App-Update {info.TagName}", "App-Update", isCancellable: true, async (reporter, ct) =>
+        {
+            try
+            {
+                var prog = new Progress<(double Percent, string Status)>(p => reporter.Report(p.Percent, p.Status));
+                downloadResult = await AppUpdateService.DownloadAndVerifyUpdateAsync(info, stagingDir, prog, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                await _dispatcher.InvokeAsync(() => ShowToast("App-Update-Download abgebrochen."));
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("AppUpdate", "App-Update Download/Verifikation fehlgeschlagen.", ex);
+                await _dispatcher.InvokeAsync(() =>
+                    MessageBox.Show($"App-Update fehlgeschlagen:\n{ex.Message}", "App-Update", MessageBoxButton.OK, MessageBoxImage.Error));
+            }
+            finally
+            {
+                tcs.TrySetResult();
+            }
+        });
+
+        await tcs.Task;
+        if (downloadResult is not { Verified: true })
+            return;
+
+        var notesSection = string.IsNullOrWhiteSpace(info.ReleaseNotes)
+            ? string.Empty
+            : $"\n\nRelease-Notes ({info.TagName}):\n{info.ReleaseNotes.Trim()}";
+
+        var (confirmed, _) = ConfirmActionDialog.Show(
+            Application.Current.MainWindow,
+            title: "App-Update bereit",
+            header: $"OttenHost {info.TagName} jetzt installieren?",
+            message: $"Die neue Version wurde heruntergeladen und per SHA-256 erfolgreich verifiziert.\n\nSHA-256: {downloadResult.ActualSha256}{notesSection}\n\nOttenHost wird kurz beendet, ersetzt OttenHost.exe und startet anschließend automatisch neu.",
+            confirmButtonText: "Neustarten & aktualisieren",
+            isDanger: false);
+
+        if (!confirmed)
+            return;
+
+        AppUpdateService.LaunchSelfUpdateHelper(currentExe, downloadResult.StagedExePath, Environment.ProcessId);
+        Application.Current.Shutdown();
+    }
+
+    private void RefreshDashboardTabStates()
+    {
+        foreach (var tab in DashboardGameTabs)
+        {
+            if (string.Equals(tab.GameId, "ALL", StringComparison.OrdinalIgnoreCase))
+            {
+                tab.ServerCount = Servers.Count;
+                tab.HasOnlineServer = Servers.Any(s => s.Status == ServerStatus.Online);
+            }
+            else
+            {
+                var matching = Servers.Where(s => string.Equals(s.Game.Id, tab.GameId, StringComparison.OrdinalIgnoreCase)).ToList();
+                tab.ServerCount = matching.Count;
+                tab.HasOnlineServer = matching.Any(s => s.Status == ServerStatus.Online);
+            }
+        }
+    }
+
+    private string GetCurrentTabDisplayShortName()
+    {
+        if (string.Equals(SelectedDashboardGameTab, "ALL", StringComparison.OrdinalIgnoreCase))
+            return "Alle";
+
+        return DashboardGameTabs.FirstOrDefault(t => string.Equals(t.GameId, SelectedDashboardGameTab, StringComparison.OrdinalIgnoreCase))?.ShortName ?? "Server";
+    }
+
+    [RelayCommand]
+    public async Task StartTabServersAsync()
+    {
+        var targets = FilteredDashboardServers.Where(s => s.CanStart).ToList();
+        if (targets.Count == 0)
+        {
+            ShowToast("Alle Server in diesem Tab laufen bereits.");
+            return;
+        }
+
+        RefreshPortConflicts();
+        var targetIds = targets.Select(t => t.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var activeConflicts = PortConflicts
+            .Where(c => targetIds.Contains(c.ServerAId) || targetIds.Contains(c.ServerBId))
+            .ToList();
+
+        if (activeConflicts.Count > 0)
+        {
+            var conflictSummary = string.Join("\n", activeConflicts.Take(5).Select(c => $"• {c.Summary}"));
+            var (confirmed, _) = ConfirmActionDialog.Show(
+                Application.Current.MainWindow,
+                title: "Port-Kollisionen erkannt",
+                header: "Server trotz Port-Konflikt starten?",
+                message: $"Für den aktuellen Tab liegen aktive Port-Konflikte vor:\n\n{conflictSummary}",
+                confirmButtonText: "Trotzdem starten",
+                isDanger: false,
+                cancelButtonText: "Abbrechen",
+                warningText: "Konflikte verhindern meist den parallelen Start auf denselben Ports.");
+
+            if (!confirmed)
+                return;
+        }
+
+        var tabLabel = GetCurrentTabDisplayShortName();
+        var staggerSeconds = Math.Max(0, Settings.AutoStartStaggerSeconds);
+        var tcs = new TaskCompletionSource();
+
+        BackgroundTasks.StartJob($"Starte {tabLabel} ({targets.Count})", "Bulk-Start", isCancellable: true, async (reporter, ct) =>
+        {
+            int started = 0;
+            try
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var card = targets[i];
+                    var pct = i * 100.0 / targets.Count;
+
+                    if (i > 0 && staggerSeconds > 0)
+                    {
+                        for (int s = staggerSeconds; s > 0; s--)
+                        {
+                            ct.ThrowIfCancellationRequested();
+                            reporter.Report(pct, $"Warte {s}s bis zum Start von {card.Name} ({i + 1}/{targets.Count})...");
+                            await Task.Delay(1000, ct).ConfigureAwait(false);
+                        }
+                    }
+
+                    reporter.Report((i + 0.5) * 100.0 / targets.Count, $"Starte {i + 1}/{targets.Count}: {card.Name}...");
+                    await await _dispatcher.InvokeAsync(async () =>
+                    {
+                        if (card.CanStart)
+                        {
+                            await card.StartAsync();
+                            started++;
+                        }
+                    }).Task.ConfigureAwait(false);
+                }
+
+                await _dispatcher.InvokeAsync(() => ShowToast($"{started} Server gestartet."));
+            }
+            catch (OperationCanceledException)
+            {
+                await _dispatcher.InvokeAsync(() => ShowToast($"Bulk-Start abgebrochen ({started} Server gestartet)."));
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("BulkStart", "Fehler beim gestaffelten Starten.", ex);
+                await _dispatcher.InvokeAsync(() => ShowToast($"Fehler beim Bulk-Start: {ex.Message}"));
+            }
+            finally
+            {
+                tcs.TrySetResult();
+            }
+        });
+
+        await tcs.Task;
+    }
+
+    [RelayCommand]
+    public async Task StopTabServersAsync()
+    {
+        var targets = FilteredDashboardServers.Where(s => s.IsRunningOrStarting).ToList();
+        if (targets.Count == 0)
+        {
+            ShowToast("Keine laufenden Server in diesem Tab.");
+            return;
+        }
+
+        var tabLabel = GetCurrentTabDisplayShortName();
+        var msg = string.Equals(SelectedDashboardGameTab, "ALL", StringComparison.OrdinalIgnoreCase)
+            ? $"{targets.Count} laufende Server sauber stoppen?\n\nBetroffene Server: {string.Join(", ", targets.Select(t => t.Name))}"
+            : $"{targets.Count} laufende {tabLabel}-Server sauber stoppen?\n\nBetroffene Server: {string.Join(", ", targets.Select(t => t.Name))}";
+
+        var (confirmed, _) = ConfirmActionDialog.Show(
+            Application.Current.MainWindow,
+            title: "Server sauber stoppen",
+            header: "Alle laufenden Server stoppen?",
+            message: msg,
+            confirmButtonText: "Alle stoppen",
+            isDanger: true,
+            cancelButtonText: "Abbrechen");
+
+        if (!confirmed)
+            return;
+
+        var tcs = new TaskCompletionSource();
+        BackgroundTasks.StartJob($"Stoppe {tabLabel} ({targets.Count})", "Bulk-Stop", isCancellable: true, async (reporter, ct) =>
+        {
+            int stopped = 0;
+            try
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var card = targets[i];
+                    reporter.Report(i * 100.0 / targets.Count, $"Stoppe {i + 1}/{targets.Count}: {card.Name}...");
+                    await ProcessManager.StopServerAsync(card.Profile, force: false, cancellationToken: ct).ConfigureAwait(false);
+                    stopped++;
+                }
+
+                await _dispatcher.InvokeAsync(() => ShowToast($"{stopped} Server sauber gestoppt."));
+            }
+            catch (OperationCanceledException)
+            {
+                await _dispatcher.InvokeAsync(() => ShowToast($"Bulk-Stopp abgebrochen ({stopped} Server gestoppt)."));
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("BulkStop", "Fehler beim Bulk-Stopp.", ex);
+                await _dispatcher.InvokeAsync(() => ShowToast($"Fehler beim Stoppen: {ex.Message}"));
+            }
+            finally
+            {
+                tcs.TrySetResult();
+            }
+        });
+
+        await tcs.Task;
+    }
+
+    [RelayCommand]
+    public async Task UpdateTabServersAsync()
+    {
+        if (!CanBulkUpdateCurrentTab)
+            return;
+
+        var steamCandidates = FilteredDashboardServers
+            .Where(s => s.IsSteamCmdGame && s.Game.SteamAppId > 0)
+            .ToList();
+
+        if (steamCandidates.Count == 0)
+        {
+            ShowToast("Keine SteamCMD-Server in diesem Tab vorhanden.");
+            return;
+        }
+
+        var enabledTargets = steamCandidates.Where(s => s.Profile.AllowSteamCmdUpdates).ToList();
+        var skippedDisabled = steamCandidates.Where(s => !s.Profile.AllowSteamCmdUpdates).ToList();
+
+        if (enabledTargets.Count == 0)
+        {
+            ShowToast($"0 aktualisiert, {skippedDisabled.Count} übersprungen (Update deaktiviert).");
+            return;
+        }
+
+        var runningTargets = enabledTargets.Where(s => s.IsRunningOrStarting).ToList();
+        var restartRunningAfterUpdate = false;
+        var tabLabel = string.Equals(SelectedDashboardGameTab, "ALL", StringComparison.OrdinalIgnoreCase)
+            ? "Steam-Server"
+            : GetCurrentTabDisplayShortName();
+
+        if (runningTargets.Count > 0)
+        {
+            var runningNames = string.Join(", ", runningTargets.Select(r => r.Name));
+            var (confirmed, restartChecked) = ConfirmActionDialog.Show(
+                Application.Current.MainWindow,
+                title: "Bulk-Update bestätigen",
+                header: $"{tabLabel}-Updates starten ({enabledTargets.Count} Server)",
+                message: $"{runningTargets.Count} Ziel-Server laufen aktuell ({runningNames}) und werden vor dem jeweiligen Update sauber gestoppt.\n\nAlle {enabledTargets.Count} Update-Aufträge laufen nacheinander über SteamCMD.",
+                confirmButtonText: "Updates starten",
+                isDanger: false,
+                cancelButtonText: "Abbrechen",
+                warningText: skippedDisabled.Count > 0
+                    ? $"{skippedDisabled.Count} Server mit deaktiviertem SteamCMD-Update werden übersprungen."
+                    : null,
+                checkBoxLabel: "Vorher laufende Server nach dem Update automatisch wieder starten",
+                defaultCheckBoxValue: true);
+
+            if (!confirmed)
+                return;
+
+            restartRunningAfterUpdate = restartChecked;
+        }
+
+        var validate = DashboardBulkValidate;
+        var tcs = new TaskCompletionSource();
+
+        BackgroundTasks.StartJob($"Update {tabLabel} ({enabledTargets.Count})", "Bulk-Update", isCancellable: true, async (reporter, ct) =>
+        {
+            int updated = 0;
+            int failed = 0;
+            var toRestart = new List<ServerCardViewModel>();
+
+            try
+            {
+                for (int i = 0; i < enabledTargets.Count; i++)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var card = enabledTargets[i];
+                    var basePct = i * 100.0 / enabledTargets.Count;
+                    var slice = 100.0 / enabledTargets.Count;
+                    var prefix = $"Update {tabLabel}: {i + 1}/{enabledTargets.Count} – {card.Name}";
+
+                    if (card.IsRunningOrStarting)
+                    {
+                        reporter.Report(basePct, $"{prefix} (stoppe Server...)");
+                        await ProcessManager.StopServerAsync(card.Profile, force: false, cancellationToken: ct).ConfigureAwait(false);
+                        if (restartRunningAfterUpdate)
+                            toRestart.Add(card);
+                    }
+
+                    if (card.Profile.BackupSchedule.BackupBeforeUpdate)
+                    {
+                        try
+                        {
+                            reporter.Report(basePct + slice * 0.08, $"{prefix} (Backup vor Update...)");
+                            await BackupService.CreateBackupAsync(
+                                card.Profile,
+                                card.Game,
+                                trigger: "Vor Update",
+                                note: "Automatisches Backup vor Bulk-Update",
+                                isServerRunning: false,
+                                cancellationToken: ct).ConfigureAwait(false);
+
+                            await _dispatcher.InvokeAsync(card.RefreshBackups);
+                        }
+                        catch (Exception backupEx)
+                        {
+                            ProcessManager.AppendSystemLog(card.Profile.Id, $"Backup vor Bulk-Update übersprungen: {backupEx.Message}", LogSource.System, LogLevel.Warning);
+                        }
+                    }
+
+                    await _dispatcher.InvokeAsync(() => ProcessManager.SetStatus(card.Profile.Id, ServerStatus.Updating));
+
+                    var prog = new Progress<SteamCmdProgress>(p =>
+                    {
+                        var mapped = basePct + slice * (0.15 + (p.Percent / 100.0) * 0.80);
+                        reporter.Report(mapped, $"{prefix} – {p.Message}");
+                    });
+
+                    var ok = false;
+                    try
+                    {
+                        ok = await SteamCmd.InstallOrUpdateServerAsync(
+                            card.Profile,
+                            card.Game,
+                            validate,
+                            prog,
+                            line => ProcessManager.AppendSystemLog(card.Profile.Id, line, LogSource.SteamCmd),
+                            ct).ConfigureAwait(false);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        AppLog.Error("BulkUpdate", $"Update für '{card.Name}' fehlgeschlagen.", ex);
+                        ProcessManager.AppendSystemLog(card.Profile.Id, $"Bulk-Update Fehler: {ex.Message}", LogSource.System, LogLevel.Error);
+                    }
+
+                    await _dispatcher.InvokeAsync(() =>
+                    {
+                        if (ok)
+                        {
+                            card.UpdateAvailable = false;
+                            ProcessManager.SetStatus(card.Profile.Id, ServerStatus.Offline);
+                            updated++;
+                        }
+                        else
+                        {
+                            ProcessManager.SetStatus(card.Profile.Id, ServerStatus.Error, "SteamCMD-Update mit Fehlern beendet");
+                            failed++;
+                        }
+                        SaveProfiles();
+                    });
+                }
+
+                if (restartRunningAfterUpdate && toRestart.Count > 0 && !ct.IsCancellationRequested)
+                {
+                    var staggerSeconds = Math.Max(0, Settings.AutoStartStaggerSeconds);
+                    for (int r = 0; r < toRestart.Count; r++)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        var card = toRestart[r];
+                        if (r > 0 && staggerSeconds > 0)
+                            await Task.Delay(TimeSpan.FromSeconds(staggerSeconds), ct).ConfigureAwait(false);
+
+                        reporter.Report(96, $"Starte {card.Name} nach Update neu ({r + 1}/{toRestart.Count})...");
+                        await await _dispatcher.InvokeAsync(async () =>
+                        {
+                            if (card.CanStart)
+                                await card.StartAsync();
+                        }).Task.ConfigureAwait(false);
+                    }
+                }
+
+                if (skippedDisabled.Count > 0)
+                {
+                    AppLog.Info("BulkUpdate", $"Übersprungen (Update deaktiviert): {string.Join(", ", skippedDisabled.Select(s => s.Name))}");
+                }
+
+                await _dispatcher.InvokeAsync(() =>
+                {
+                    RefreshAllBackups();
+                    ShowToast($"{updated} aktualisiert, {skippedDisabled.Count} übersprungen (Update deaktiviert), {failed} Fehler");
+                });
+            }
+            catch (OperationCanceledException)
+            {
+                await _dispatcher.InvokeAsync(() =>
+                {
+                    foreach (var card in enabledTargets.Where(c => c.Status == ServerStatus.Updating))
+                        ProcessManager.SetStatus(card.Profile.Id, ServerStatus.Offline);
+
+                    RefreshAllBackups();
+                    ShowToast($"Bulk-Update abgebrochen ({updated} aktualisiert, {failed} Fehler).");
+                });
+            }
+            finally
+            {
+                tcs.TrySetResult();
+            }
+        });
+
+        await tcs.Task;
+    }
+
+    partial void OnSidebarFilterChanged(SidebarServerFilter value) => RebuildServerGroups();
+
+    [RelayCommand]
+    public void SetSidebarFilterAll() => SidebarFilter = SidebarServerFilter.All;
+
+    [RelayCommand]
+    public void SetSidebarFilterOnline() => SidebarFilter = SidebarServerFilter.Online;
+
+    [RelayCommand]
+    public void SetSidebarFilterOffline() => SidebarFilter = SidebarServerFilter.Offline;
+
+    private static bool IsOnlineForFilter(ServerCardViewModel s)
+        => s.Status is ServerStatus.Online or ServerStatus.Starting;
+
+    private IEnumerable<ServerCardViewModel> GetFilteredServers() => SidebarFilter switch
+    {
+        SidebarServerFilter.Online => Servers.Where(IsOnlineForFilter),
+        SidebarServerFilter.Offline => Servers.Where(s => !IsOnlineForFilter(s)),
+        _ => Servers
+    };
+
+    private void RebuildServerGroups()
+    {
+        ServerGroups.Clear();
+        var collapsed = Settings.CollapsedSidebarGames ?? [];
+        var grouped = GetFilteredServers().GroupBy(s => s.Game.DisplayName, StringComparer.OrdinalIgnoreCase);
+        foreach (var g in grouped.OrderBy(x => x.Key))
+        {
+            var first = g.First();
+            var gameKey = string.IsNullOrWhiteSpace(first.Game.Id) ? g.Key : first.Game.Id;
+            var isExpanded = !collapsed.Contains(gameKey, StringComparer.OrdinalIgnoreCase);
+            var group = new ServerGameGroup(gameKey, g.Key, first.GameAccentHex, isExpanded, OnSidebarGroupExpandedChanged);
+            foreach (var s in g.OrderBy(x => x.Name))
+                group.Servers.Add(s);
+
+            ServerGroups.Add(group);
+        }
+
+        OnPropertyChanged(nameof(HasNoFilteredServers));
+        OnPropertyChanged(nameof(HasServers));
+        OnPropertyChanged(nameof(FilterAllLabel));
+        OnPropertyChanged(nameof(FilterOnlineLabel));
+        OnPropertyChanged(nameof(FilterOfflineLabel));
+        RefreshDashboardTabStates();
+    }
+
+    private void OnSidebarGroupExpandedChanged(string gameKey, bool isExpanded)
+    {
+        Settings.CollapsedSidebarGames ??= [];
+        Settings.CollapsedSidebarGames.RemoveAll(x => string.Equals(x, gameKey, StringComparison.OrdinalIgnoreCase));
+        if (!isExpanded)
+            Settings.CollapsedSidebarGames.Add(gameKey);
+
+        DataStore.SaveSettings(Settings);
+    }
+
+    private void RefreshServerGroupsIfFilterMembershipChanged()
+    {
+        if (SidebarFilter == SidebarServerFilter.All)
+            return;
+
+        var expectedIds = GetFilteredServers()
+            .OrderBy(s => s.Game.DisplayName)
+            .ThenBy(s => s.Name)
+            .Select(s => s.Id)
+            .ToList();
+
+        var currentIds = ServerGroups
+            .SelectMany(g => g.Servers)
+            .Select(s => s.Id)
+            .ToList();
+
+        if (!expectedIds.SequenceEqual(currentIds, StringComparer.Ordinal))
+            RebuildServerGroups();
+    }
+
+    private void ReloadRegisteredGames()
+    {
+        RegisteredGames.Clear();
+        foreach (var g in Registry.GetAll())
+            RegisteredGames.Add(g);
+    }
+
+    private void RefreshDashboardStats()
+    {
+        TotalServersCount = Servers.Count;
+        OnlineServersCount = Servers.Count(s => s.Status == ServerStatus.Online);
+        TotalPlayersCount = Servers.Sum(s => s.PlayerCount ?? 0);
+        OnPropertyChanged(nameof(HasNoFilteredServers));
+        OnPropertyChanged(nameof(HasServers));
+        OnPropertyChanged(nameof(FilterAllLabel));
+        OnPropertyChanged(nameof(FilterOnlineLabel));
+        OnPropertyChanged(nameof(FilterOfflineLabel));
+        RefreshDashboardTabStates();
+    }
+
+    private void OnProcessStateChanged(string serverId, ServerRuntimeState state)
+    {
+        var card = Servers.FirstOrDefault(s => s.Id == serverId);
+        card?.ApplyRuntimeState(state);
+        _dispatcher.InvokeAsync(() =>
+        {
+            RefreshDashboardStats();
+            RefreshServerGroupsIfFilterMembershipChanged();
+        });
+    }
+
+    private void OnProcessLogAppended(string serverId, LogLine line)
+    {
+        var card = Servers.FirstOrDefault(s => s.Id == serverId);
+        card?.AppendLog(line);
+    }
+
+    private void OnProcessTelemetrySampled(string serverId, TelemetrySample sample)
+    {
+        var card = Servers.FirstOrDefault(s => s.Id == serverId);
+        if (card is null) return;
+        _dispatcher.InvokeAsync(() => card.AppendTelemetrySample(sample));
+    }
+
+    private void OnBackgroundJobUpdated(BackgroundJobInfo info)
+    {
+        _dispatcher.InvokeAsync(() =>
+        {
+            var existing = ActiveBackgroundJobs.FirstOrDefault(j => j.Id == info.Id);
+            if (info.Status is BackgroundJobStatus.Completed or BackgroundJobStatus.Cancelled or BackgroundJobStatus.Failed)
+            {
+                if (existing is not null)
+                {
+                    ActiveBackgroundJobs.Remove(existing);
+                    OnPropertyChanged(nameof(HasActiveBackgroundJobs));
+                }
+                return;
+            }
+
+            if (existing is null)
+            {
+                ActiveBackgroundJobs.Add(new BackgroundJobItemViewModel(info, BackgroundTasks));
+                OnPropertyChanged(nameof(HasActiveBackgroundJobs));
+            }
+            else
+            {
+                existing.Update(info);
+            }
+        });
+    }
+
+    private void OnBackgroundJobCompleted(BackgroundJobInfo info)
+    {
+        _dispatcher.InvokeAsync(() =>
+        {
+            var existing = ActiveBackgroundJobs.FirstOrDefault(j => j.Id == info.Id);
+            if (existing is not null)
+            {
+                ActiveBackgroundJobs.Remove(existing);
+                OnPropertyChanged(nameof(HasActiveBackgroundJobs));
+            }
+        });
+    }
+
+    public void ShowToast(string message)
+    {
+        _dispatcher.InvokeAsync(async () =>
+        {
+            _toastCts?.Cancel();
+            _toastCts = new CancellationTokenSource();
+            var ct = _toastCts.Token;
+
+            ToastMessage = message;
+            IsToastVisible = true;
+
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(6), ct);
+                IsToastVisible = false;
+            }
+            catch (OperationCanceledException)
+            {
+                // Replaced by newer toast or dismissed manually
+            }
+        });
+    }
+
+    [RelayCommand]
+    public void DismissToast()
+    {
+        _toastCts?.Cancel();
+        IsToastVisible = false;
+    }
+
+    // Discord Bot Command Handler
+    public Task<string> HandleStatusCommandAsync()
+    {
+        if (Servers.Count == 0)
+            return Task.FromResult("Keine Server konfiguriert.");
+
+        var lines = Servers.Select(s =>
+            $"• **{s.Name}** ({s.GameShortName}): `{s.Status}` | Spieler: `{s.PlayerCountDisplay}` | RAM: `{s.MemoryDisplay}`");
+        return Task.FromResult("**OttenHost Server-Status:**\n" + string.Join('\n', lines));
+    }
+
+    public async Task<string> HandleStartCommandAsync(string serverQuery)
+    {
+        var card = FindServerByQuery(serverQuery);
+        if (card is null) return $"Server `{serverQuery}` nicht gefunden.";
+        await _dispatcher.InvokeAsync(async () => await card.StartAsync());
+        return $"Startbefehl für **{card.Name}** gesendet.";
+    }
+
+    public async Task<string> HandleStopCommandAsync(string serverQuery)
+    {
+        var card = FindServerByQuery(serverQuery);
+        if (card is null) return $"Server `{serverQuery}` nicht gefunden.";
+        await _dispatcher.InvokeAsync(async () => await card.StopAsync());
+        return $"Stoppbefehl für **{card.Name}** gesendet.";
+    }
+
+    public async Task<string> HandleRestartCommandAsync(string serverQuery)
+    {
+        var card = FindServerByQuery(serverQuery);
+        if (card is null) return $"Server `{serverQuery}` nicht gefunden.";
+        await _dispatcher.InvokeAsync(async () => await card.RestartAsync());
+        return $"Neustart für **{card.Name}** eingeleitet.";
+    }
+
+    public async Task<string> HandleUpdateCommandAsync(string serverQuery)
+    {
+        var card = FindServerByQuery(serverQuery);
+        if (card is null) return $"Server `{serverQuery}` nicht gefunden.";
+        if (card.IsRunningOrStarting) return $"**{card.Name}** läuft aktuell – bitte zuerst stoppen.";
+        _ = _dispatcher.InvokeAsync(async () => await card.UpdateViaSteamCmdAsync());
+        return $"SteamCMD-Update für **{card.Name}** gestartet.";
+    }
+
+    private ServerCardViewModel? FindServerByQuery(string query)
+    {
+        if (string.IsNullOrWhiteSpace(query)) return null;
+        return Servers.FirstOrDefault(s => string.Equals(s.Name, query, StringComparison.OrdinalIgnoreCase))
+               ?? Servers.FirstOrDefault(s => s.Name.Contains(query, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public void Dispose()
+    {
+        _trashSizeCts?.Cancel();
+        _trashSizeCts?.Dispose();
+        Scheduler.Dispose();
+        DiscordBot.Dispose();
+        ProcessManager.Dispose();
+    }
+}

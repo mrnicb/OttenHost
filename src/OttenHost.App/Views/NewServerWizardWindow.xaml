@@ -1,0 +1,260 @@
+<Window x:Class="OttenHost.Views.NewServerWizardWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:OttenHost.Controls"
+        Title="Neuen Server erstellen – OttenHost"
+        Style="{StaticResource OttenWindowStyle}"
+        Background="{StaticResource BgWindowBrush}"
+        Width="780" Height="720"
+        MinWidth="680" MinHeight="600"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResizeWithGrip">
+    <Grid Background="{StaticResource BgWindowBrush}">
+        <Grid Margin="28,24">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <Grid Margin="0,0,0,18">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="Neuen Dedicated Server einrichten" FontSize="22" FontWeight="Bold"
+                               Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="Wähle ein Spiel, passe Ports &amp; Einstellungen an und lade die Serverdateien optional direkt per SteamCMD."
+                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="Bestehenden Server importieren"
+                        Style="{StaticResource SecondaryOutlineButtonStyle}"
+                        Command="{Binding OpenAsamWizardInsteadCommand}"
+                        VerticalAlignment="Center" HorizontalAlignment="Right" />
+            </Grid>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Background="{StaticResource BgWindowBrush}" Padding="0,0,4,0">
+                <StackPanel>
+                    <!-- Step 1: Game -->
+                    <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="1. Spiel auswählen" FontSize="15" FontWeight="Bold"
+                                       Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,10" />
+                            <ComboBox ItemsSource="{Binding AvailableGames}"
+                                      SelectedItem="{Binding SelectedGame}"
+                                      DisplayMemberPath="DisplayName" />
+                            <TextBlock Text="{Binding SelectedGame.Description}" Foreground="{StaticResource TextSecondaryBrush}"
+                                       FontSize="12" Margin="0,8,0,10" TextWrapping="Wrap" />
+
+                            <TextBlock Text="Blueprint anwenden (optional)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                            <ComboBox ItemsSource="{Binding AvailableBlueprints}"
+                                      SelectedItem="{Binding SelectedBlueprint}"
+                                      DisplayMemberPath="Name" />
+                            <TextBlock Text="{Binding BlueprintSummary}" Foreground="{StaticResource AccentBlueBrush}"
+                                       FontSize="12" Margin="0,6,0,0"
+                                       Visibility="{Binding BlueprintSummary, Converter={StaticResource NullToVis}}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Step 2: Profile & Ports -->
+                    <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="2. Profil, Ordner &amp; Ports (automatisch konfliktfrei)" FontSize="15" FontWeight="Bold"
+                                       Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,12" />
+
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="14" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Server-Name" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                    <TextBox Text="{Binding ServerName, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Map / Welt" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                    <ComboBox ItemsSource="{Binding AvailableMaps}" IsEditable="True" Text="{Binding MapName}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock Text="Installationsordner" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding InstallDirectory, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,10,0" />
+                                <Button Grid.Column="1" Content="Durchsuchen..." Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                        Click="BrowseInstallDir_Click" />
+                            </Grid>
+
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Game-Port" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                    <TextBox Text="{Binding GamePort}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Query-Port" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                    <TextBox Text="{Binding QueryPort}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Text="RCON/Telnet Port" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                    <TextBox Text="{Binding RconPort}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="6">
+                                    <TextBlock Text="Max. Spieler" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                    <TextBox Text="{Binding MaxPlayers}" />
+                                </StackPanel>
+                                <Button Grid.Column="8" Content="Freie Ports wählen"
+                                        Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                        Command="{Binding SuggestFreePortsCommand}"
+                                        VerticalAlignment="Bottom"
+                                        ToolTip="Nächste freie Ports ohne Konflikt mit bestehenden Servern wählen" />
+                            </Grid>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="14" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Admin-Passwort (RCON/Telnet/REST)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                    <controls:MaskedPasswordBox Text="{Binding AdminPassword, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Server-Passwort (optional)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                    <TextBox Text="{Binding ServerPassword}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <StackPanel Visibility="{Binding SupportsMods, Converter={StaticResource BoolToVis}}" Margin="0,2,0,10">
+                                <TextBlock Text="Mods (kommagetrennte Mod-IDs)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                <TextBox Text="{Binding Mods}" />
+                            </StackPanel>
+
+                            <Grid Visibility="{Binding SupportsCluster, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="14" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Cluster-ID (optional)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                    <TextBox Text="{Binding ClusterId}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Cluster-Ordner (optional)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                    <TextBox Text="{Binding ClusterDirectory}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid Visibility="{Binding SupportsSatisfactoryApi, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="14" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Reliable-Port (TCP, Standard 8888)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                    <TextBox Text="{Binding ReliablePort}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="SteamCMD-Branch (leer = Release, oder experimental)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                    <ComboBox ItemsSource="{Binding SteamBranchOptions}" SelectedItem="{Binding SteamBetaBranch}" IsEditable="True" />
+                                </StackPanel>
+                            </Grid>
+
+                            <StackPanel Visibility="{Binding SupportsJavaRuntime, Converter={StaticResource BoolToVis}}" Margin="0,2,0,0">
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Java-Version (Temurin 17 / 21 / 25)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                        <ComboBox ItemsSource="{Binding JavaVersionOptions}" DisplayMemberPath="Label" SelectedValuePath="MajorVersion" SelectedValue="{Binding JavaMajorVersion}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Min. RAM (-Xms MB)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                        <TextBox Text="{Binding MinRamMb}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4">
+                                        <TextBlock Text="Max. RAM (-Xmx MB)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                        <TextBox Text="{Binding MaxRamMb}" />
+                                    </StackPanel>
+                                </Grid>
+                                <CheckBox Content="Minecraft EULA akzeptieren (schreibt eula=true beim Start)"
+                                          IsChecked="{Binding EulaAccepted}" Foreground="{StaticResource TextBodyBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Step 3: SteamCMD -->
+                    <Border Style="{StaticResource CardBorderStyle}" Visibility="{Binding IsSteamCmdGame, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="3. Installation per SteamCMD" FontSize="15" FontWeight="Bold"
+                                       Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,10" />
+                            <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                <CheckBox Content="Serverdateien jetzt per SteamCMD herunterladen / installieren"
+                                          IsChecked="{Binding InstallViaSteamCmdNow}"
+                                          Foreground="{StaticResource TextBodyBrush}" Margin="0,0,20,4" />
+                                <CheckBox Content="Validate ausführen"
+                                          IsChecked="{Binding ValidateFiles}"
+                                          Foreground="{StaticResource TextBodyBrush}" Margin="0,0,0,4" />
+                            </WrapPanel>
+
+                            <StackPanel Visibility="{Binding IsInstalling, Converter={StaticResource BoolToVis}}" Margin="0,4,0,0">
+                                <TextBlock Text="{Binding InstallStatusText}" Foreground="{StaticResource AccentBlueBrush}"
+                                           FontWeight="SemiBold" Margin="0,0,0,6" />
+                                <ProgressBar Value="{Binding InstallProgress}" Maximum="100" Margin="0,0,0,10" />
+                                <Border Background="{StaticResource BgInputBrush}"
+                                        BorderBrush="{StaticResource BorderSubtleBrush}"
+                                        BorderThickness="1" CornerRadius="8" Padding="6">
+                                    <ListBox ItemsSource="{Binding InstallLogs}" Height="140"
+                                             Background="Transparent" BorderThickness="0"
+                                             Foreground="{StaticResource TextBodyBrush}"
+                                             FontFamily="Consolas" FontSize="11" />
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Footer -->
+            <Border Grid.Row="2" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0"
+                    Padding="0,16,0,0" Margin="0,16,0,0">
+                <DockPanel>
+                    <Button Content="Abbrechen" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                            Click="Close_Click" HorizontalAlignment="Left" />
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Download abbrechen" Style="{StaticResource DangerButtonStyle}"
+                                Command="{Binding CancelInstallCommand}"
+                                Visibility="{Binding IsInstalling, Converter={StaticResource BoolToVis}}" Margin="0,0,10,0" />
+                        <Button Content="Server erstellen" Style="{StaticResource PrimaryButtonStyle}"
+                                Command="{Binding CreateServerCommand}"
+                                IsEnabled="{Binding IsInstalling, Converter={StaticResource InvBool}}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

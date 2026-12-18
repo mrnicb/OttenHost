@@ -1,0 +1,22 @@
+# Build outputs
+bin/
+obj/
+publish/
+TestResults/
+*.user
+*.suo
+*.cache
+
+# IDE & Editor
+.vs/
+.vscode/
+.idea/
+
+# Runtime & Local Data
+data/
+portable.flag
+*.bak
+*.bak[0-9]
+*.tmp
+*.log
+*.old

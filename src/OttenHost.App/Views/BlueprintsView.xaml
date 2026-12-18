@@ -1,0 +1,130 @@
+<UserControl x:Class="OttenHost.Views.BlueprintsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{StaticResource BgWindowBrush}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Background="{StaticResource BgWindowBrush}" Padding="28,24">
+        <Grid MaxWidth="1440" HorizontalAlignment="Stretch">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <Grid Grid.Row="0" Margin="0,0,0,18">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Blueprints &amp; Vorlagen" FontSize="26" FontWeight="Bold"
+                               Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="Wiederverwendbare Vorlagen für Mods, Server-Raten und Automatisierungs-Regeln – JSON-basiert und teilbar"
+                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Aktualisieren" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                            Command="{Binding RefreshCommand}" Margin="0,0,10,0" />
+                    <Button Content="JSON importieren" Style="{StaticResource PrimaryButtonStyle}"
+                            Command="{Binding ImportBlueprintCommand}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Filter & Search -->
+            <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="14,12" Margin="0,0,0,16">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                        <Button Content="Alle" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                Command="{Binding SetGameFilterCommand}" CommandParameter="ALL" Margin="0,0,6,0" />
+                        <Button Content="ARK: Survival Ascended" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                Command="{Binding SetGameFilterCommand}" CommandParameter="asa" Margin="0,0,6,0" />
+                        <Button Content="Palworld" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                Command="{Binding SetGameFilterCommand}" CommandParameter="palworld" Margin="0,0,6,0" />
+                        <Button Content="7 Days to Die" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                Command="{Binding SetGameFilterCommand}" CommandParameter="7dtd" />
+                    </StackPanel>
+
+                    <TextBox Grid.Column="1" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Nach Blueprint-Name, Beschreibung oder Tags suchen" />
+                </Grid>
+            </Border>
+
+            <!-- Empty State -->
+            <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}" Padding="40"
+                    Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                <StackPanel HorizontalAlignment="Center">
+                    <TextBlock Text="Noch keine Blueprints vorhanden" FontSize="17" FontWeight="Bold"
+                               Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Center" />
+                    <TextBlock Text="Öffne einen bestehenden Server und klicke auf „Als Blueprint speichern“, oder importiere eine vorhandene JSON-Vorlage."
+                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,6,0,16" HorizontalAlignment="Center" TextWrapping="Wrap" />
+                    <Button Content="Blueprint-JSON importieren" Style="{StaticResource PrimaryButtonStyle}"
+                            Command="{Binding ImportBlueprintCommand}" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Border>
+
+            <!-- Blueprint Cards -->
+            <ItemsControl Grid.Row="2" ItemsSource="{Binding Blueprints}"
+                          Visibility="{Binding IsEmpty, Converter={StaticResource InvBoolToVis}}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,12">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Margin="0,0,18,0">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="Bold"
+                                                   Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                        <Border Background="{StaticResource BgInputBrush}" BorderBrush="{Binding GameAccentHex, Converter={StaticResource HexToBrush}}"
+                                                BorderThickness="1" CornerRadius="6" Padding="8,2" Margin="0,0,8,0">
+                                            <TextBlock Text="{Binding GameDisplayName}" FontSize="11" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                                        </Border>
+                                        <Border Background="{StaticResource BgElevatedBrush}" CornerRadius="6" Padding="8,2">
+                                            <TextBlock Text="{Binding TagsDisplay}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+                                        </Border>
+                                    </StackPanel>
+
+                                    <TextBlock Text="{Binding Description}" Foreground="{StaticResource TextSecondaryBrush}"
+                                               TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                                    <TextBlock FontSize="12" Foreground="{StaticResource TextMutedBrush}">
+                                        <Run Text="{Binding ModsSummary, Mode=OneWay}" Foreground="{StaticResource TextBodyBrush}" />
+                                        <Run Text="  ·  " />
+                                        <Run Text="{Binding ConfigSummary, Mode=OneWay}" Foreground="{StaticResource TextBodyBrush}" />
+                                    </TextBlock>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Content="Auf Server anwenden" Style="{StaticResource PrimaryButtonStyle}"
+                                            Command="{Binding DataContext.ApplyToServerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" Margin="0,0,8,0" />
+                                    <Button Content="Bearbeiten" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                            Command="{Binding DataContext.EditBlueprintCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" Margin="0,0,6,0" />
+                                    <Button Content="Duplizieren" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                            Command="{Binding DataContext.DuplicateBlueprintCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" Margin="0,0,6,0" />
+                                    <Button Content="Exportieren" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                            Command="{Binding DataContext.ExportBlueprintCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" Margin="0,0,6,0" />
+                                    <Button Content="Löschen" Style="{StaticResource DangerOutlineButtonStyle}"
+                                            Command="{Binding DataContext.DeleteBlueprintCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

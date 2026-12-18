@@ -1,0 +1,24 @@
+<Application x:Class="OttenHost.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:OttenHost.Converters">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/DarkTheme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <conv:BoolToVisibilityConverter x:Key="BoolToVis" />
+            <conv:BoolToVisibilityConverter x:Key="InvBoolToVis" Invert="True" />
+            <conv:InverseBoolConverter x:Key="InvBool" />
+            <conv:IntZeroToVisibilityConverter x:Key="ZeroToVis" />
+            <conv:NullToVisibilityConverter x:Key="NullToVis" />
+            <conv:StatusToBrushConverter x:Key="StatusToBrush" />
+            <conv:StatusToTextConverter x:Key="StatusToText" />
+            <conv:HexToBrushConverter x:Key="HexToBrush" />
+            <conv:BytesToReadableSizeConverter x:Key="BytesToSize" />
+            <conv:StringEqualsConverter x:Key="StringEquals" />
+            <conv:LogLineToBrushConverter x:Key="LogLineToBrush" />
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

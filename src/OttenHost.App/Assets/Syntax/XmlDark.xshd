@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SyntaxDefinition name="XmlDark" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="Comment" foreground="#64748B" fontStyle="italic" />
+  <Color name="Tag" foreground="#60A5FA" />
+  <Color name="AttributeName" foreground="#93C5FD" />
+  <Color name="AttributeValue" foreground="#34D399" />
+  <Color name="Declaration" foreground="#A78BFA" />
+
+  <RuleSet>
+    <Span color="Comment" multiline="true" begin="&lt;!--" end="--&gt;" />
+    <Span color="Declaration" begin="&lt;\?" end="\?&gt;" />
+    <Span color="Tag" multiline="true" begin="&lt;" end="&gt;">
+      <RuleSet>
+        <Span color="AttributeValue" begin="&quot;" end="&quot;" />
+        <Span color="AttributeValue" begin="'" end="'" />
+        <Rule color="AttributeName">[A-Za-z_:][A-Za-z0-9_.:-]*(?=\s*=)</Rule>
+      </RuleSet>
+    </Span>
+  </RuleSet>
+</SyntaxDefinition>

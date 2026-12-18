@@ -1,0 +1,46 @@
+# OttenHost
+
+**OttenHost** ist ein moderner Multi-Game Dedicated Server Manager für Windows (`.NET 10` / WPF) mit Dark-Theme-UI, Zero-Setup für SteamCMD & Java, verlustfreiem Server-Import und erweiterbarer Spiel-Architektur.
+
+## Unterstützte Spiele
+- **ARK: Survival Ascended (ASA)** – SteamCMD `2430930`, `GameUserSettings.ini` & `Game.ini`, Cross-ARK-Cluster-Manager, Hybrid Mod-Manager, Source RCON
+- **Palworld Dedicated Server** – SteamCMD `2394010`, `PalWorldSettings.ini`, REST-API & Source RCON
+- **7 Days to Die Dedicated Server** – SteamCMD `294420`, `serverconfig.xml`, Telnet & Web-Admin
+- **Minecraft (CurseForge / Modpacks / Vanilla)** – Temurin LTS Java 17/21/25 Auto-Download, Forge/NeoForge/Fabric/Paper/FTB-Bootstrap, `server.properties`, `mods/`-Toggle (`.jar` ↔ `.jar.disabled`), Welt-Migration & Source RCON
+- **Satisfactory Dedicated Server** – SteamCMD `1690800` (Release / Experimental), `7777` (UDP+TCP) & `8888` (TCP), `Game.ini`/`Engine.ini`, HTTPS-API
+- **Erweiterbar:** Eigene Spiele per JSON-Manifest unter `%LocalAppData%\OttenHost\games\` (Vorlage: [`games/example-valheim.json.sample`](games/example-valheim.json.sample)) oder als C#-`IGameDefinition`
+
+## Highlights
+- **Dashboard Power-Tools:** Spiel-Reiter, Live-Suche (Name, Spiel, Map, Cluster), Karten- ↔ Tabellen-Ansicht, gestaffelte Bulk-Aktionen (*Alle starten / stoppen / sichern / updaten*) & 1-Klick **Server duplizieren**
+- **Universeller Server-Import:** ASAM-Ordner, Steam-Client-Installationen (`steamapps\common`) & CurseForge-`.zip`s (wählbar *In-Place* oder *Kopie*)
+- **Dual-Config-Editor & Blueprints:** GUI + Raw-Syntax-Editor mit `.bak`-Sicherung, Alt→Neu-Diff, Zwei-Wege-Profil-Sync & JSON-Vorlagen
+- **ASA-Cluster & Mod-Manager:** Cross-ARK-Zuordnung, gestaffelter Cluster-Betrieb, Mod-/Blueprint-Sync, ASA Load-Order & Offline-/CurseForge-Metadaten
+- **Backups & Papierkorb:** Isolierte Backup-Ordner pro `ServerId`, Restore-Mismatch-Warnung, Intervall-/Uhrzeit-/Wochentags-Zeitpläne & sicherer Soft-Delete-Papierkorb
+- **Live-Monitoring & Spieler-Admin:** 60-Minuten CPU/RAM/Spieler-Verlaufscharts, Live-Spielerliste (Nachricht/Kick/Ban), Konsolen-Historie (`↑`/`↓`), farbliche Log-Level & `.txt`-Export
+- **Automatisierung & Windows-Integration:** „Nur bei 0 Spielern neu starten“, Single-Instance-Mutex, System-Tray, Process-Re-Attach, Windows-Firewall (UDP/TCP) & Discord Webhook/Bot
+
+## Installation & Auslieferung
+1. **Portable Single-File EXE:** `OttenHost.exe` aus den [GitHub Releases](https://github.com/mrnicb/OttenHost/releases) herunterladen und starten (keine manuelle .NET-Installation nötig).
+   - Standard-Datenpfad: `%LocalAppData%\OttenHost`
+   - Portabler Modus: Leeren Ordner `data` oder Datei `portable.flag` neben `OttenHost.exe` anlegen (oder `--portable` übergeben)
+2. **Windows-Installer (`OttenHost-Setup.exe`):** Per-User-Installation über [Inno Setup](installer/OttenHost.iss) nach `%LocalAppData%\Programs\OttenHost` – damit funktioniert der eingebaute GitHub-Auto-Updater (SHA-256-verifiziert) ohne Admin-/UAC-Prompt.
+
+> **Hinweis zu Windows SmartScreen:** Unsignierte Community-Builds können beim ersten Start eine SmartScreen-Meldung (*„Der Computer wurde durch Windows geschützt“*) auslösen. Über *„Weitere Informationen → Trotzdem ausführen“* lässt sich die Datei nach Prüfung der `SHA256SUMS.txt` aus dem GitHub-Release sicher starten.
+
+## Entwicklung, Build & Tests
+
+Voraussetzung: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (Windows x64).
+
+```powershell
+# Solution im Release-Modus bauen
+dotnet build OttenHost.sln -c Release
+
+# Unit-Tests ausführen
+dotnet test OttenHost.sln -c Release --no-build
+
+# Single-File Executable erstellen -> publish\win-x64\OttenHost.exe
+dotnet publish src\OttenHost.App\OttenHost.App.csproj -p:PublishProfile=win-x64-singlefile
+```
+
+## Lizenz
+Veröffentlicht unter der [MIT-Lizenz](LICENSE).

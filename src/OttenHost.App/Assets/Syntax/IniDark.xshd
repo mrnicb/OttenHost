@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SyntaxDefinition name="IniDark" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+  <Color name="Comment" foreground="#64748B" fontStyle="italic" />
+  <Color name="Section" foreground="#60A5FA" fontWeight="bold" />
+  <Color name="Key" foreground="#E2E8F0" />
+  <Color name="Equals" foreground="#94A3B8" />
+  <Color name="String" foreground="#34D399" />
+  <Color name="Number" foreground="#FBBF24" />
+  <Color name="Bool" foreground="#A78BFA" fontWeight="bold" />
+
+  <RuleSet ignoreCase="true">
+    <Span color="Comment" begin=";" />
+    <Span color="Comment" begin="#" />
+    <Span color="Section" begin="\[" end="\]" />
+    <Span color="String" begin="&quot;" end="&quot;" />
+    <Keywords color="Bool">
+      <Word>True</Word>
+      <Word>False</Word>
+    </Keywords>
+    <Rule color="Key">^[A-Za-z0-9_./-]+(?=\s*=)</Rule>
+    <Rule color="Equals">=</Rule>
+    <Rule color="Number">\b\d+(?:\.\d+)?\b</Rule>
+  </RuleSet>
+</SyntaxDefinition>

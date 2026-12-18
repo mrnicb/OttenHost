@@ -1,0 +1,248 @@
+<UserControl x:Class="OttenHost.Views.ClustersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{StaticResource BgWindowBrush}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Background="{StaticResource BgWindowBrush}" Padding="28,24">
+        <Grid MaxWidth="1440" HorizontalAlignment="Stretch">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <Grid Grid.Row="0" Margin="0,0,0,20">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="ASA Cross-ARK Cluster" FontSize="26" FontWeight="Bold"
+                               Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="Cluster verwalten, Cross-ARK-Verzeichnisse synchronisieren, gestaffelt starten/updaten und Mods oder Blueprints ausrollen"
+                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="+ Neuer Cluster"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        Command="{Binding CreateNewClusterCommand}"
+                        VerticalAlignment="Center" />
+            </Grid>
+
+            <!-- Main Two-Column Content -->
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="290" />
+                    <ColumnDefinition Width="18" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left: Cluster List -->
+                <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="14">
+                    <StackPanel>
+                        <TextBlock Text="KONFIGURIERTE CLUSTER" FontSize="11" FontWeight="Bold"
+                                   Foreground="{StaticResource TextMutedBrush}" Margin="4,0,0,10" />
+
+                        <TextBlock Text="Noch kein Cluster angelegt. Klicke oben auf „+ Neuer Cluster“."
+                                   Foreground="{StaticResource TextMutedBrush}" FontSize="12.5"
+                                   TextWrapping="Wrap" Margin="4,6,4,0"
+                                   Visibility="{Binding HasNoClusters, Converter={StaticResource BoolToVis}}" />
+
+                        <ListBox ItemsSource="{Binding Clusters}"
+                                 SelectedItem="{Binding SelectedCluster}"
+                                 Background="Transparent" BorderThickness="0"
+                                 HorizontalContentAlignment="Stretch">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{StaticResource BgInputBrush}"
+                                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                                            BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,6">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="14"
+                                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                                            <TextBlock FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0">
+                                                <Run Text="Cluster-ID: " Foreground="{StaticResource TextMutedBrush}" />
+                                                <Run Text="{Binding ClusterId, Mode=OneWay}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </StackPanel>
+                </Border>
+
+                <!-- Right: Cluster Detail -->
+                <StackPanel Grid.Column="2" Visibility="{Binding HasSelectedCluster, Converter={StaticResource BoolToVis}}">
+                    <!-- Actions Bar -->
+                    <Border Style="{StaticResource CardBorderStyle}" Padding="16,14" Margin="0,0,0,14">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="Cluster starten" Style="{StaticResource SuccessButtonStyle}"
+                                        Command="{Binding StartClusterCommand}" Margin="0,0,8,0"
+                                        ToolTip="Startet alle Offline-Server im Cluster gestaffelt nach konfigurierter Verzögerung" />
+                                <Button Content="Cluster sauber stoppen" Style="{StaticResource DangerOutlineButtonStyle}"
+                                        Command="{Binding StopClusterCommand}" Margin="0,0,8,0" />
+                                <Button Content="Cluster updaten" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                        Command="{Binding UpdateClusterCommand}" Margin="0,0,10,0" />
+                                <CheckBox Content="Validate" IsChecked="{Binding ValidateClusterUpdate}"
+                                          Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                            </WrapPanel>
+
+                            <Button Grid.Column="1" Content="Cluster löschen"
+                                    Style="{StaticResource DangerOutlineButtonStyle}"
+                                    Command="{Binding DeleteClusterCommand}" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Cluster Settings -->
+                    <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <TextBlock Text="Cluster-Einstellungen &amp; Config-Sync" FontSize="16" FontWeight="Bold"
+                                           Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                <Button DockPanel.Dock="Right" Content="Speichern &amp; Sync (.bak)"
+                                        Style="{StaticResource PrimaryButtonStyle}"
+                                        Command="{Binding SaveClusterCommand}" HorizontalAlignment="Right" />
+                            </DockPanel>
+
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="14" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="14" />
+                                    <ColumnDefinition Width="170" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Anzeigename" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                    <TextBox Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Cross-ARK Cluster-ID" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                    <TextBox Text="{Binding EditClusterId, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Text="Start-Verzögerung (Sek.)" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                    <TextBox Text="{Binding EditStartStaggerSeconds, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock Text="Gemeinsames Cluster-Verzeichnis (-ClusterDirOverride)" FontSize="11.5"
+                                       Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                            <TextBox Text="{Binding EditClusterDirectory, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Cluster Members -->
+                    <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="260" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Zugeordnete ASA-Server" FontSize="16" FontWeight="Bold"
+                                           Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding AvailableAsaServers}"
+                                          SelectedItem="{Binding SelectedServerToAdd}"
+                                          DisplayMemberPath="Name"
+                                          IsEnabled="{Binding HasAvailableServersToAdd}"
+                                          Margin="0,0,8,0" />
+                                <Button Grid.Column="2" Content="+ Zuordnen"
+                                        Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                        Command="{Binding AssignSelectedServerCommand}"
+                                        IsEnabled="{Binding HasAvailableServersToAdd}" />
+                            </Grid>
+
+                            <ItemsControl ItemsSource="{Binding ClusterMembers}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{StaticResource BgInputBrush}"
+                                                BorderBrush="{StaticResource BorderSubtleBrush}"
+                                                BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,6">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="Bold"
+                                                               Foreground="{StaticResource TextPrimaryBrush}" />
+                                                    <TextBlock FontSize="12" Foreground="{StaticResource TextSecondaryBrush}">
+                                                        <Run Text="Map: " Foreground="{StaticResource TextMutedBrush}" /><Run Text="{Binding Profile.MapName, Mode=OneWay}" />
+                                                        <Run Text="  ·  Status: " Foreground="{StaticResource TextMutedBrush}" /><Run Text="{Binding Status, Converter={StaticResource StatusToText}, Mode=OneWay}" />
+                                                        <Run Text="  ·  Port: " Foreground="{StaticResource TextMutedBrush}" /><Run Text="{Binding Profile.GamePort, Mode=OneWay}" />
+                                                    </TextBlock>
+                                                </StackPanel>
+                                                <Button Grid.Column="1" Content="Mods laden"
+                                                        Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                                        Padding="10,4" FontSize="11.5" Margin="0,0,8,0"
+                                                        Command="{Binding DataContext.CopyModsFromMemberCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}" />
+                                                <Button Grid.Column="2" Content="Trennen"
+                                                        Style="{StaticResource DangerOutlineButtonStyle}"
+                                                        Padding="10,4" FontSize="11.5"
+                                                        Command="{Binding DataContext.UnassignServerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Cluster Sync: Mods & Blueprints -->
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel>
+                            <TextBlock Text="Cluster-Sync (Mods &amp; Blueprints auf alle Cluster-Server)" FontSize="16" FontWeight="Bold"
+                                       Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,12" />
+
+                            <TextBlock Text="Mod-IDs kommagetrennt auf alle aktiven Server im Cluster ausrollen" FontSize="11.5"
+                                       Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                            <Grid Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding SyncModsInput, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,10,0" />
+                                <Button Grid.Column="1" Content="Mods auf Cluster ausrollen (.bak)"
+                                        Style="{StaticResource PrimaryButtonStyle}"
+                                        Command="{Binding SyncModsToClusterCommand}" />
+                            </Grid>
+
+                            <TextBlock Text="ASA-Blueprint auf alle aktiven Server im Cluster anwenden" FontSize="11.5"
+                                       Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox ItemsSource="{Binding AvailableAsaBlueprints}"
+                                          SelectedItem="{Binding SelectedBlueprintToSync}"
+                                          DisplayMemberPath="Name" Margin="0,0,10,0" />
+                                <Button Grid.Column="1" Content="Blueprint auf Cluster anwenden (.bak)"
+                                        Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                        Command="{Binding SyncBlueprintToClusterCommand}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Empty Right Selection -->
+                <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}" Padding="36"
+                        Visibility="{Binding HasSelectedCluster, Converter={StaticResource InvBoolToVis}}">
+                    <TextBlock Text="Wähle links einen Cluster aus oder erstelle einen neuen ASA-Cluster."
+                               Foreground="{StaticResource TextSecondaryBrush}" FontSize="14"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+            </Grid>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

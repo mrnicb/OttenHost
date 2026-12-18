@@ -1,0 +1,70 @@
+<Window x:Class="OttenHost.Views.ConfirmActionDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Bestätigung – OttenHost"
+        Style="{StaticResource OttenWindowStyle}"
+        Background="{StaticResource BgWindowBrush}"
+        Width="520" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize">
+    <Grid Margin="24,22" Background="{StaticResource BgWindowBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="0,0,0,14">
+            <TextBlock x:Name="HeaderText"
+                       FontSize="19"
+                       FontWeight="Bold"
+                       Foreground="{StaticResource TextPrimaryBrush}"
+                       TextWrapping="Wrap" />
+            <TextBlock x:Name="MessageText"
+                       Foreground="{StaticResource TextBodyBrush}"
+                       FontSize="13"
+                       TextWrapping="Wrap"
+                       Margin="0,8,0,0" />
+        </StackPanel>
+
+        <Border x:Name="WarningBanner"
+                Grid.Row="1"
+                Background="#2A1B0A"
+                BorderBrush="{StaticResource WarningAmberBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="12,10"
+                Margin="0,0,0,14"
+                Visibility="Collapsed">
+            <TextBlock x:Name="WarningTextBlock"
+                       Foreground="#FEF3C7"
+                       FontSize="12.5"
+                       TextWrapping="Wrap" />
+        </Border>
+
+        <Border x:Name="OptionContainer"
+                Grid.Row="2"
+                Style="{StaticResource CardBorderStyle}"
+                Padding="14,12"
+                Margin="0,0,0,18"
+                Visibility="Collapsed">
+            <CheckBox x:Name="OptionCheckBox"
+                      Foreground="{StaticResource TextPrimaryBrush}"
+                      FontSize="13"
+                      Content="" />
+        </Border>
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0">
+            <Button x:Name="CancelButton"
+                    Content="Abbrechen"
+                    Style="{StaticResource SecondaryOutlineButtonStyle}"
+                    Click="Cancel_Click"
+                    Margin="0,0,10,0" />
+            <Button x:Name="ConfirmButton"
+                    Content="Bestätigen"
+                    Style="{StaticResource PrimaryButtonStyle}"
+                    Click="Confirm_Click" />
+        </StackPanel>
+    </Grid>
+</Window>

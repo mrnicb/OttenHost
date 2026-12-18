@@ -1,0 +1,1347 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using OttenHost.Core.Config;
+using OttenHost.Core.Games;
+using OttenHost.Core.Models;
+using OttenHost.GameDefinitions;
+using OttenHost.Services.Backup;
+using OttenHost.Services.Diagnostics;
+using OttenHost.Services.Discord;
+using OttenHost.Services.Java;
+using OttenHost.Services.RemoteAdmin;
+using OttenHost.Services.SteamCmd;
+using OttenHost.Services.Storage;
+using OttenHost.Services.Tasks;
+using OttenHost.Services.Telemetry;
+using SystemProcess = System.Diagnostics.Process;
+
+namespace OttenHost.Services.Process;
+
+public sealed class ServerProcessManager : IDisposable
+{
+    private const int MaxLogLinesPerServer = 2000;
+
+    private sealed class ManagedServer
+    {
+        public required ServerProfile Profile { get; set; }
+        public required IGameDefinition Game { get; set; }
+        public required ServerRuntimeState State { get; set; }
+        public SystemProcess? Process { get; set; }
+        public List<LogFileTailer> Tailers { get; } = [];
+        public Queue<LogLine> Logs { get; } = new();
+        public object LogLock { get; } = new();
+        public bool IntentionalStop { get; set; }
+        public DateTimeOffset? LastCrashRestart { get; set; }
+        public int CrashRestartCountWindow { get; set; }
+        public TimeSpan LastTotalProcessorTime { get; set; }
+        public DateTime LastCpuSampleUtc { get; set; }
+        public DateTime LastPlayerPollUtc { get; set; }
+        public DateTime LastTelemetrySampleUtc { get; set; }
+    }
+
+    private readonly GameDefinitionRegistry _registry;
+    private readonly RemoteAdminRouter _remoteAdmin;
+    private readonly SteamCmdService _steamCmd;
+    private readonly DiscordWebhookService _discordWebhook;
+    private readonly Func<AppSettings> _getSettings;
+    private readonly BackupService? _backupService;
+    private readonly JsonDataStore? _dataStore;
+    private readonly AppLogService? _appLog;
+    private readonly JavaRuntimeService? _javaRuntime;
+    private readonly BackgroundTaskService? _backgroundTasks;
+    private readonly TelemetryHistoryService? _telemetry;
+    private readonly ConcurrentDictionary<string, ManagedServer> _servers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly CancellationTokenSource _monitorCts = new();
+    private readonly Task _monitorTask;
+
+    public event Action<string, ServerRuntimeState>? StateChanged;
+    public event Action<string, LogLine>? LogAppended;
+    public event Action<string>? BackupCreated;
+    public event Action<string, TelemetrySample>? TelemetrySampled;
+
+    public ServerProcessManager(
+        GameDefinitionRegistry registry,
+        RemoteAdminRouter remoteAdmin,
+        SteamCmdService steamCmd,
+        DiscordWebhookService discordWebhook,
+        Func<AppSettings> getSettings,
+        BackupService? backupService = null,
+        JsonDataStore? dataStore = null,
+        AppLogService? appLog = null,
+        JavaRuntimeService? javaRuntime = null,
+        BackgroundTaskService? backgroundTasks = null,
+        TelemetryHistoryService? telemetry = null)
+    {
+        _registry = registry;
+        _remoteAdmin = remoteAdmin;
+        _steamCmd = steamCmd;
+        _discordWebhook = discordWebhook;
+        _getSettings = getSettings;
+        _backupService = backupService;
+        _dataStore = dataStore;
+        _appLog = appLog;
+        _javaRuntime = javaRuntime;
+        _backgroundTasks = backgroundTasks;
+        _telemetry = telemetry;
+        _monitorTask = Task.Run(() => MonitorLoopAsync(_monitorCts.Token));
+    }
+
+    public ServerRuntimeState GetState(ServerProfile profile)
+    {
+        var managed = GetOrCreateManaged(profile);
+        return CloneState(managed.State);
+    }
+
+    public IReadOnlyList<LogLine> GetLogs(string serverId)
+    {
+        if (!_servers.TryGetValue(serverId, out var managed))
+            return [];
+
+        lock (managed.LogLock)
+        {
+            return managed.Logs.ToList();
+        }
+    }
+
+    public void ClearLogs(string serverId)
+    {
+        if (_servers.TryGetValue(serverId, out var managed))
+        {
+            lock (managed.LogLock)
+                managed.Logs.Clear();
+        }
+    }
+
+    public void AppendSystemLog(string serverId, string message, LogSource source = LogSource.System, LogLevel level = LogLevel.Info)
+    {
+        if (!_servers.TryGetValue(serverId, out var managed))
+            return;
+
+        AppendLog(managed, new LogLine
+        {
+            Timestamp = DateTimeOffset.Now,
+            Source = source,
+            Level = level,
+            Message = message
+        });
+    }
+
+    public void SyncProfile(ServerProfile profile)
+    {
+        var managed = GetOrCreateManaged(profile);
+        managed.Profile = profile;
+        managed.State.MaxPlayers = profile.MaxPlayers;
+        if (_registry.GetById(profile.GameId) is { } game)
+            managed.Game = game;
+    }
+
+    public void SetStatus(string serverId, ServerStatus status, string? error = null)
+    {
+        if (!_servers.TryGetValue(serverId, out var managed))
+            return;
+
+        managed.State.Status = status;
+        managed.State.LastError = error;
+        NotifyState(managed);
+    }
+
+    public string ResolveExecutablePath(ServerProfile profile, IGameDefinition game)
+    {
+        if (!string.IsNullOrWhiteSpace(profile.ExecutableOverride) && File.Exists(profile.ExecutableOverride))
+            return profile.ExecutableOverride;
+
+        var primary = Path.Combine(profile.InstallDirectory, game.ServerExecutableRelativePath);
+        if (File.Exists(primary))
+            return primary;
+
+        if (!string.IsNullOrWhiteSpace(game.FallbackExecutableRelativePath))
+        {
+            var fallback = Path.Combine(profile.InstallDirectory, game.FallbackExecutableRelativePath);
+            if (File.Exists(fallback))
+                return fallback;
+        }
+
+        return primary;
+    }
+
+    public async Task StartServerAsync(ServerProfile profile, CancellationToken cancellationToken = default)
+    {
+        await Task.Run(async () =>
+        {
+            var game = _registry.GetById(profile.GameId)
+                ?? throw new InvalidOperationException($"Unbekannte Game-ID: {profile.GameId}");
+
+            var managed = GetOrCreateManaged(profile);
+            managed.Profile = profile;
+            managed.Game = game;
+
+            if (managed.State.Status is ServerStatus.Online or ServerStatus.Starting or ServerStatus.Updating)
+                return;
+
+            try
+            {
+                if (profile.AutoUpdateOnStart && game.UsesSteamCmd)
+                {
+                    if (!profile.AllowSteamCmdUpdates)
+                    {
+                        AppendSystemLog(profile.Id, "Auto-Update vor Start übersprungen (SteamCMD-Updates für diese verknüpfte Installation deaktiviert).", LogSource.SteamCmd);
+                    }
+                    else
+                    {
+                        managed.State.Status = ServerStatus.Updating;
+                        NotifyState(managed);
+                        AppendSystemLog(profile.Id, "Auto-Update vor Start wird ausgeführt...", LogSource.SteamCmd);
+                        var prog = new Progress<SteamCmdProgress>(p =>
+                            AppendSystemLog(profile.Id, $"[{p.Percent:F0}%] {p.Message}", LogSource.SteamCmd));
+                        await _steamCmd.InstallOrUpdateServerAsync(profile, game, profile.ValidateOnUpdate, prog,
+                            line => AppendSystemLog(profile.Id, line, LogSource.SteamCmd), cancellationToken).ConfigureAwait(false);
+                    }
+                }
+
+                managed.IntentionalStop = false;
+                managed.State.Status = ServerStatus.Starting;
+                managed.State.LastError = null;
+                managed.State.MaxPlayers = profile.MaxPlayers;
+                managed.State.PlayerCount = 0;
+                NotifyState(managed);
+
+                string exePath;
+                string workingDir;
+
+                if (game.SupportsJavaRuntime)
+                {
+                    var inspection = MinecraftLoaderInspector.InspectDirectory(profile.InstallDirectory);
+
+                    var eulaPath = Path.Combine(profile.InstallDirectory, "eula.txt");
+                    if (profile.EulaAccepted)
+                    {
+                        Directory.CreateDirectory(profile.InstallDirectory);
+                        await File.WriteAllTextAsync(eulaPath, "# Akzeptiert über OttenHost\neula=true\n", cancellationToken).ConfigureAwait(false);
+                    }
+                    else if (!File.Exists(eulaPath) || !(await File.ReadAllTextAsync(eulaPath, cancellationToken).ConfigureAwait(false)).Contains("eula=true", StringComparison.OrdinalIgnoreCase))
+                    {
+                        const string eulaMsg = "Minecraft EULA nicht akzeptiert. Bitte aktiviere 'Minecraft EULA akzeptieren (eula.txt)' in den Server-Einstellungen.";
+                        managed.State.Status = ServerStatus.Error;
+                        managed.State.LastError = eulaMsg;
+                        AppendSystemLog(profile.Id, eulaMsg, LogSource.System, LogLevel.Error);
+                        _appLog?.Warn("MinecraftStart", $"Abbruch bei '{profile.Name}': EULA nicht akzeptiert.");
+                        NotifyState(managed);
+                        throw new InvalidOperationException(eulaMsg);
+                    }
+
+                    if (inspection.NeedsFirstTimeInstall)
+                    {
+                        AppendSystemLog(profile.Id, $"FTB-Erstinstallation erkannt ({inspection.BootstrapScriptPath}) – richte Server automatisch ein...", LogSource.System);
+                        _appLog?.Info("MinecraftBootstrap", $"Starte automatische Erstinstallation für '{profile.Name}' über '{inspection.BootstrapScriptPath}'.");
+                        inspection = await RunMinecraftBootstrapAsync(profile, cancellationToken).ConfigureAwait(false);
+
+                        if (inspection.NeedsFirstTimeInstall)
+                        {
+                            const string bootstrapFailedMsg = "Erstinstallation abgeschlossen, aber es wurden noch keine Server-Dateien (run.bat / win_args.txt / Server-JAR) gefunden. Bitte prüfe die Konsole.";
+                            managed.State.Status = ServerStatus.Error;
+                            managed.State.LastError = bootstrapFailedMsg;
+                            AppendSystemLog(profile.Id, bootstrapFailedMsg, LogSource.System, LogLevel.Error);
+                            NotifyState(managed);
+                            throw new InvalidOperationException(bootstrapFailedMsg);
+                        }
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(inspection.Loader) && string.IsNullOrWhiteSpace(profile.MinecraftLoader))
+                        profile.MinecraftLoader = inspection.Loader;
+                    if (!string.IsNullOrWhiteSpace(inspection.MinecraftVersion) && string.IsNullOrWhiteSpace(profile.MinecraftVersion))
+                        profile.MinecraftVersion = inspection.MinecraftVersion;
+
+                    var requiresJava25 = inspection.RequiresJava25 || MinecraftLoaderInspector.RequiresJava25FromDirectory(profile.InstallDirectory);
+                    var recommendedJava = requiresJava25
+                        ? 25
+                        : JavaRuntimeService.RecommendJavaMajorVersion(profile.MinecraftVersion, profile.MinecraftLoader, profile.InstallDirectory, profile.Name);
+
+                    var targetJava = profile.JavaMajorVersion > 0
+                        ? profile.JavaMajorVersion
+                        : recommendedJava;
+
+                    if (requiresJava25 && targetJava < 25)
+                    {
+                        var overrideMsg = $"Flag 'UseCompactObjectHeaders' oder Minecraft 26.1+/ATM11 erkannt: erzwinge Java 25 statt Java {targetJava}.";
+                        AppendSystemLog(profile.Id, overrideMsg, LogSource.System, LogLevel.Warning);
+                        _appLog?.Warn("MinecraftStart", overrideMsg);
+                        targetJava = 25;
+                    }
+
+                    _appLog?.Info("MinecraftStart",
+                        $"Vorbereitung '{profile.Name}': Loader={inspection.Loader}, MC={profile.MinecraftVersion}, Ziel-Java={targetJava}, RequiresJava25={requiresJava25}, Modus={inspection.LaunchMode}, Ziel={inspection.LaunchTarget}");
+
+                    exePath = await ResolveJavaWithProgressAsync(profile, targetJava, cancellationToken).ConfigureAwait(false);
+                    var actualJava = JavaRuntimeService.GetJavaMajorVersion(exePath) ?? targetJava;
+                    var resolvedJavaMsg = $"Verwende Java {actualJava} (Ziel: Java {targetJava}) -> {exePath}";
+                    AppendSystemLog(profile.Id, resolvedJavaMsg, LogSource.System);
+                    _appLog?.Info("MinecraftStart", resolvedJavaMsg);
+
+                    workingDir = profile.InstallDirectory;
+                }
+                else
+                {
+                    exePath = ResolveExecutablePath(profile, game);
+                    if (!File.Exists(exePath))
+                    {
+                        var msg = $"Server-Executable nicht gefunden: {exePath}";
+                        managed.State.Status = ServerStatus.Error;
+                        managed.State.LastError = msg;
+                        AppendSystemLog(profile.Id, msg, LogSource.System, LogLevel.Error);
+                        NotifyState(managed);
+                        throw new FileNotFoundException(msg, exePath);
+                    }
+
+                    workingDir = Path.GetDirectoryName(exePath) ?? profile.InstallDirectory;
+                }
+
+                var args = game.BuildLaunchArguments(profile);
+                AppendSystemLog(profile.Id, $"Starte {exePath} {args}", LogSource.System);
+                if (game.SupportsJavaRuntime)
+                {
+                    _appLog?.Info("MinecraftStart", $"Starte '{profile.Name}': Exe='{exePath}', WorkingDir='{workingDir}', Args='{args}'");
+                }
+
+                var psi = new ProcessStartInfo
+                {
+                    FileName = exePath,
+                    Arguments = args,
+                    WorkingDirectory = workingDir,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardInput = game.SupportsJavaRuntime,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                };
+
+                var process = new SystemProcess { StartInfo = psi, EnableRaisingEvents = true };
+                var fatalJvmErrorReported = false;
+                void HandleServerLine(string line, LogSource src, LogLevel defaultLevel)
+                {
+                    var isJvmFatal = line.Contains("Could not create the Java Virtual Machine", StringComparison.OrdinalIgnoreCase) ||
+                                     line.Contains("Unrecognized VM option", StringComparison.OrdinalIgnoreCase);
+                    if (isJvmFatal && !fatalJvmErrorReported)
+                    {
+                        fatalJvmErrorReported = true;
+                        const string fatalHint = "JVM-Startfehler erkannt (z. B. UseCompactObjectHeaders mit Java < 25). Stelle sicher, dass Java 25 verwendet wird.";
+                        managed.State.LastError = fatalHint;
+                        AppendSystemLog(profile.Id, fatalHint, LogSource.System, LogLevel.Error);
+                        _appLog?.Error("MinecraftStart", $"{fatalHint} Zeile: {line}");
+                    }
+
+                    AppendLog(managed, new LogLine
+                    {
+                        Source = src,
+                        Level = isJvmFatal ? LogLevel.Error : defaultLevel,
+                        Message = line
+                    });
+                }
+
+                process.OutputDataReceived += (_, e) =>
+                {
+                    if (e.Data is not null)
+                        HandleServerLine(e.Data, LogSource.Stdout, LogLevel.Info);
+                };
+                process.ErrorDataReceived += (_, e) =>
+                {
+                    if (e.Data is not null)
+                        HandleServerLine(e.Data, LogSource.Stderr, LogLevel.Warning);
+                };
+                process.Exited += (sender, e) => _ = HandleProcessExitedAsync(managed, sender as SystemProcess);
+
+                if (!process.Start())
+                    throw new InvalidOperationException("Serverprozess konnte nicht gestartet werden.");
+
+                process.BeginOutputReadLine();
+                process.BeginErrorReadLine();
+
+                managed.Process = process;
+                managed.State.ProcessId = process.Id;
+                managed.State.StartedAt = DateTimeOffset.UtcNow;
+                managed.LastTotalProcessorTime = TimeSpan.Zero;
+                managed.LastCpuSampleUtc = DateTime.UtcNow;
+
+                // Java/Minecraft already streams its full console output over stdout/stderr pipes;
+                // only tail latest.log on re-attach after an app restart to avoid duplicate bursts.
+                if (!game.SupportsJavaRuntime)
+                    StartLogTailers(managed);
+
+                PersistRuntimeState();
+                _appLog?.Info("Process", $"Server gestartet: {profile.Name} (PID {process.Id})");
+
+                // Transition Starting -> Online once process survives initial boot check (and handle wrapper-EXE child handoff)
+                _ = Task.Run(async () =>
+                {
+                    await Task.Delay(3500, CancellationToken.None).ConfigureAwait(false);
+                    TryPromoteWrapperChild(managed);
+
+                    var activeProc = managed.Process;
+                    if (activeProc is not null && !activeProc.HasExited && managed.State.Status == ServerStatus.Starting)
+                    {
+                        managed.State.Status = ServerStatus.Online;
+                        NotifyState(managed);
+                        await _discordWebhook.SendEventAsync(_getSettings().DiscordWebhook, "Server gestartet",
+                            $"**{profile.Name}** ({game.DisplayName}) ist jetzt online auf Port `{profile.GamePort}`.", 0x22C55E).ConfigureAwait(false);
+                    }
+                }, CancellationToken.None);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                if (managed.State.Status is ServerStatus.Starting or ServerStatus.Updating)
+                {
+                    managed.State.Status = ServerStatus.Error;
+                    managed.State.LastError = ex.Message;
+                    NotifyState(managed);
+                }
+
+                _appLog?.Error("Process", $"Fehler beim Starten von '{profile.Name}'.", ex);
+                throw;
+            }
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<string> ResolveJavaWithProgressAsync(ServerProfile profile, int targetJava, CancellationToken cancellationToken)
+    {
+        if (_javaRuntime is null)
+            return "java.exe";
+
+        var existing = await _javaRuntime.FindJavaExecutableAsync(targetJava, cancellationToken).ConfigureAwait(false);
+        if (!string.IsNullOrWhiteSpace(existing))
+        {
+            AppendSystemLog(profile.Id, $"Verwende Java {targetJava}: {existing}", LogSource.System);
+            return existing;
+        }
+
+        if (_backgroundTasks is not null)
+        {
+            var tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _backgroundTasks.StartJob($"Java {targetJava} für {profile.Name} laden", "Java", isCancellable: true, async (reporter, jobCt) =>
+            {
+                using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, jobCt);
+                try
+                {
+                    var prog = new Progress<(double Percent, string Message)>(p =>
+                    {
+                        reporter.Report(p.Percent, p.Message);
+                        AppendSystemLog(profile.Id, $"[Java {targetJava}] [{p.Percent:F0}%] {p.Message}", LogSource.System);
+                    });
+                    var path = await _javaRuntime.EnsureJavaRuntimeAsync(
+                        targetJava,
+                        prog,
+                        msg => AppendSystemLog(profile.Id, msg, LogSource.System),
+                        linkedCts.Token).ConfigureAwait(false);
+                    tcs.TrySetResult(path);
+                }
+                catch (OperationCanceledException oce)
+                {
+                    tcs.TrySetCanceled(oce.CancellationToken);
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    tcs.TrySetException(ex);
+                    throw;
+                }
+            });
+
+            return await tcs.Task.ConfigureAwait(false);
+        }
+
+        var directProg = new Progress<(double Percent, string Message)>(p =>
+            AppendSystemLog(profile.Id, $"[Java {targetJava}] [{p.Percent:F0}%] {p.Message}", LogSource.System));
+        return await _javaRuntime.EnsureJavaRuntimeAsync(
+            targetJava,
+            directProg,
+            msg => AppendSystemLog(profile.Id, msg, LogSource.System),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<MinecraftServerInspection> RunMinecraftBootstrapAsync(
+        ServerProfile profile,
+        CancellationToken cancellationToken = default)
+    {
+        return await Task.Run(async () =>
+        {
+            var managed = GetOrCreateManaged(profile);
+            var inspection = MinecraftLoaderInspector.InspectDirectory(profile.InstallDirectory);
+            if (string.IsNullOrWhiteSpace(inspection.BootstrapScriptPath))
+                throw new InvalidOperationException("Kein Bootstrap-Skript (startserver.bat / start.bat / serverinstall_*.exe) im Serverordner gefunden.");
+
+            var scriptPath = Path.Combine(profile.InstallDirectory, inspection.BootstrapScriptPath);
+            if (!File.Exists(scriptPath))
+                throw new FileNotFoundException($"Bootstrap-Skript nicht gefunden: {scriptPath}", scriptPath);
+
+            var targetJava = MinecraftLoaderInspector.RequiresJava25FromDirectory(profile.InstallDirectory)
+                ? 25
+                : (profile.JavaMajorVersion > 0
+                    ? profile.JavaMajorVersion
+                    : JavaRuntimeService.RecommendJavaMajorVersion(profile.MinecraftVersion, profile.MinecraftLoader, profile.InstallDirectory, profile.Name));
+
+            string? javaExe = null;
+            if (_javaRuntime is not null)
+            {
+                javaExe = await ResolveJavaWithProgressAsync(profile, targetJava, cancellationToken).ConfigureAwait(false);
+                var actualJava = JavaRuntimeService.GetJavaMajorVersion(javaExe) ?? targetJava;
+                _appLog?.Info("MinecraftBootstrap", $"Bootstrap nutzt Java {actualJava}: {javaExe}");
+            }
+
+            async Task ExecuteBootstrapProcessAsync(IBackgroundJobReporter? reporter, CancellationToken ct)
+            {
+                reporter?.Report(10, $"FTB-Server wird eingerichtet ({inspection.BootstrapScriptPath})...", isIndeterminate: true);
+                AppendSystemLog(profile.Id, $"Starte FTB-Erstinstallation: {inspection.BootstrapScriptPath}", LogSource.System);
+
+                var isExe = scriptPath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+                var psi = new ProcessStartInfo
+                {
+                    FileName = isExe ? scriptPath : "cmd.exe",
+                    Arguments = isExe ? "--auto" : $"/c \"\"{scriptPath}\"\"",
+                    WorkingDirectory = profile.InstallDirectory,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    RedirectStandardInput = true
+                };
+
+                if (!string.IsNullOrWhiteSpace(javaExe))
+                {
+                    var javaBin = Path.GetDirectoryName(javaExe);
+                    var javaHome = javaBin is not null ? Directory.GetParent(javaBin)?.FullName : null;
+                    if (!string.IsNullOrWhiteSpace(javaBin))
+                    {
+                        var existingPath = psi.Environment.TryGetValue("PATH", out var p) ? p : Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+                        psi.Environment["PATH"] = $"{javaBin}{Path.PathSeparator}{existingPath}";
+                    }
+                    if (!string.IsNullOrWhiteSpace(javaHome))
+                        psi.Environment["JAVA_HOME"] = javaHome;
+                }
+
+                using var proc = new SystemProcess { StartInfo = psi };
+                var redirectionErrors = 0;
+                var jvmFatalError = false;
+                var abortedReason = string.Empty;
+
+                void InspectBootstrapLine(string line, LogSource src, LogLevel defaultLevel)
+                {
+                    AppendLog(managed, new LogLine { Source = src, Level = defaultLevel, Message = line });
+                    if (src == LogSource.Stdout)
+                        reporter?.Report(50, $"FTB-Server wird eingerichtet: {line}", isIndeterminate: true);
+
+                    if (line.Contains("Die Eingabeumleitung wird nicht unterstützt", StringComparison.OrdinalIgnoreCase) ||
+                        line.Contains("Input redirection is not supported", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (Interlocked.Increment(ref redirectionErrors) >= 2 && string.IsNullOrEmpty(abortedReason))
+                        {
+                            abortedReason = "Batch-Endlosschleife erkannt ('TIMEOUT / Eingabeumleitung wird nicht unterstützt').";
+                            try { proc.Kill(entireProcessTree: true); } catch { }
+                        }
+                    }
+                    else if (line.Contains("Could not create the Java Virtual Machine", StringComparison.OrdinalIgnoreCase) ||
+                             line.Contains("Unrecognized VM option", StringComparison.OrdinalIgnoreCase))
+                    {
+                        jvmFatalError = true;
+                        abortedReason = "JVM-Startfehler im Bootstrap-Skript (vermutlich falsche Java-Version für UseCompactObjectHeaders / 26.1+).";
+                        try { proc.Kill(entireProcessTree: true); } catch { }
+                    }
+                }
+
+                proc.OutputDataReceived += (_, e) =>
+                {
+                    if (!string.IsNullOrEmpty(e.Data))
+                        InspectBootstrapLine(e.Data, LogSource.Stdout, LogLevel.Info);
+                };
+                proc.ErrorDataReceived += (_, e) =>
+                {
+                    if (!string.IsNullOrEmpty(e.Data))
+                        InspectBootstrapLine(e.Data, LogSource.Stderr, LogLevel.Warning);
+                };
+
+                if (!proc.Start())
+                    throw new InvalidOperationException($"Bootstrap-Prozess konnte nicht gestartet werden: {scriptPath}");
+
+                proc.BeginOutputReadLine();
+                proc.BeginErrorReadLine();
+
+                try
+                {
+                    // Unblock potential trailing "pause" / key prompts cleanly
+                    await proc.StandardInput.WriteLineAsync().ConfigureAwait(false);
+                    proc.StandardInput.Close();
+                }
+                catch { }
+
+                try
+                {
+                    await proc.WaitForExitAsync(ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    try { proc.Kill(entireProcessTree: true); } catch { }
+                    throw;
+                }
+
+                if (jvmFatalError || !string.IsNullOrEmpty(abortedReason))
+                {
+                    _appLog?.Error("MinecraftBootstrap", $"Bootstrap abgebrochen: {abortedReason}");
+                    AppendSystemLog(profile.Id, abortedReason, LogSource.System, LogLevel.Error);
+                    throw new InvalidOperationException(abortedReason);
+                }
+
+                if (proc.ExitCode != 0)
+                {
+                    _appLog?.Warn("MinecraftBootstrap", $"Bootstrap '{inspection.BootstrapScriptPath}' beendet mit ExitCode {proc.ExitCode}.");
+                    AppendSystemLog(profile.Id, $"Bootstrap beendet mit ExitCode {proc.ExitCode}.", LogSource.System, LogLevel.Warning);
+                }
+                else
+                {
+                    AppendSystemLog(profile.Id, "FTB-Erstinstallation abgeschlossen.", LogSource.System);
+                }
+            }
+
+            if (_backgroundTasks is not null)
+            {
+                var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                _backgroundTasks.StartJob($"FTB-Erstinstallation: {profile.Name}", "Minecraft", isCancellable: true, async (reporter, jobCt) =>
+                {
+                    using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, jobCt);
+                    try
+                    {
+                        await ExecuteBootstrapProcessAsync(reporter, linked.Token).ConfigureAwait(false);
+                        tcs.TrySetResult();
+                    }
+                    catch (OperationCanceledException oce)
+                    {
+                        tcs.TrySetCanceled(oce.CancellationToken);
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        tcs.TrySetException(ex);
+                        throw;
+                    }
+                });
+
+                await tcs.Task.ConfigureAwait(false);
+            }
+            else
+            {
+                await ExecuteBootstrapProcessAsync(null, cancellationToken).ConfigureAwait(false);
+            }
+
+            var refreshed = MinecraftLoaderInspector.InspectDirectory(profile.InstallDirectory);
+            profile.MinecraftLoader = refreshed.Loader;
+            if (!string.IsNullOrWhiteSpace(refreshed.MinecraftVersion))
+                profile.MinecraftVersion = refreshed.MinecraftVersion;
+            if (refreshed.SuggestedMinRamMb.HasValue && profile.MinRamMb == 2048)
+                profile.MinRamMb = refreshed.SuggestedMinRamMb.Value;
+            if (refreshed.SuggestedMaxRamMb.HasValue && profile.MaxRamMb == 6144)
+                profile.MaxRamMb = refreshed.SuggestedMaxRamMb.Value;
+
+            _appLog?.Info("MinecraftBootstrap",
+                $"Erneute Inspektion nach Bootstrap für '{profile.Name}': Loader={refreshed.Loader}, MC={refreshed.MinecraftVersion}, NeedsFirstTimeInstall={refreshed.NeedsFirstTimeInstall}");
+
+            return refreshed;
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task StopServerAsync(ServerProfile profile, bool force = false, CancellationToken cancellationToken = default)
+    {
+        if (!_servers.TryGetValue(profile.Id, out var managed) || managed.Process is null || managed.Process.HasExited)
+        {
+            SetStatus(profile.Id, ServerStatus.Offline);
+            return;
+        }
+
+        managed.IntentionalStop = true;
+        managed.State.Status = ServerStatus.Stopping;
+        NotifyState(managed);
+
+        var process = managed.Process;
+        if (!force)
+        {
+            var gracefulInitiated = false;
+            var tryRemoteAdmin = _remoteAdmin.IsConfigured(profile, managed.Game) &&
+                                 (!managed.Game.SupportsJavaRuntime || IsMinecraftRconEnabledInProperties(profile));
+
+            if (tryRemoteAdmin)
+            {
+                AppendSystemLog(profile.Id, "Sende Save-/Shutdown-Sequenz über Remote-Admin...", LogSource.Rcon);
+                gracefulInitiated = await _remoteAdmin.SendGracefulShutdownSequenceAsync(
+                    profile,
+                    managed.Game,
+                    "Server wird in Kürze durch OttenHost heruntergefahren. Fortschritt wird gespeichert.",
+                    cancellationToken).ConfigureAwait(false);
+
+                if (!gracefulInitiated && managed.Game.SupportsJavaRuntime)
+                {
+                    AppendSystemLog(profile.Id, "RCON nicht erreichbar – weiche auf direkte Java-Konsoleneingabe (StandardInput) aus.", LogSource.System, LogLevel.Warning);
+                }
+            }
+
+            if (!gracefulInitiated && managed.Game.SupportsJavaRuntime && !process.HasExited && process.StartInfo.RedirectStandardInput)
+            {
+                try
+                {
+                    AppendSystemLog(profile.Id, "Sende 'save-all' & 'stop' an Minecraft-Konsole (StandardInput)...", LogSource.System);
+                    await process.StandardInput.WriteLineAsync("save-all").ConfigureAwait(false);
+                    await process.StandardInput.FlushAsync(cancellationToken).ConfigureAwait(false);
+
+                    // Wait briefly for save-all to flush before issuing stop
+                    for (var i = 0; i < 6 && !process.HasExited; i++)
+                        await Task.Delay(200, cancellationToken).ConfigureAwait(false);
+
+                    if (!process.HasExited)
+                    {
+                        await process.StandardInput.WriteLineAsync("stop").ConfigureAwait(false);
+                        await process.StandardInput.FlushAsync(cancellationToken).ConfigureAwait(false);
+                    }
+
+                    gracefulInitiated = true;
+                }
+                catch (Exception ex)
+                {
+                    AppendSystemLog(profile.Id, $"Konnte 'stop' nicht über StandardInput senden: {ex.Message}", LogSource.System, LogLevel.Warning);
+                }
+            }
+
+            if (gracefulInitiated && !process.HasExited)
+            {
+                var timeoutSeconds = Math.Max(managed.Game.SupportsJavaRuntime ? 15 : 5, _getSettings().GracefulShutdownTimeoutSeconds);
+                using var waitCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                waitCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+                try
+                {
+                    await process.WaitForExitAsync(waitCts.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    AppendSystemLog(profile.Id, "Graceful Shutdown Timeout erreicht – beende gesamten Prozessbaum.", LogSource.System, LogLevel.Warning);
+                }
+            }
+        }
+
+        if (!process.HasExited)
+        {
+            try
+            {
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+            catch
+            {
+                // Process already exited
+            }
+        }
+
+        CleanupProcessResources(managed);
+        managed.State.Status = ServerStatus.Offline;
+        managed.State.ProcessId = null;
+        managed.State.CpuPercent = 0;
+        managed.State.MemoryMb = 0;
+        managed.State.PlayerCount = null;
+        managed.State.StartedAt = null;
+        PersistRuntimeState();
+        NotifyState(managed);
+
+        AppendSystemLog(profile.Id, "Server gestoppt.", LogSource.System);
+        await _discordWebhook.SendEventAsync(_getSettings().DiscordWebhook, "Server gestoppt",
+            $"**{profile.Name}** wurde sauber gestoppt.", 0x94A3B8);
+
+        if (profile.BackupSchedule.BackupOnStop && _backupService is not null)
+        {
+            try
+            {
+                var entry = await _backupService.CreateBackupAsync(profile, managed.Game, trigger: "Beim Stoppen", isServerRunning: false, cancellationToken: cancellationToken);
+                AppendSystemLog(profile.Id, $"Backup beim Stoppen erstellt: {entry.FileName}", LogSource.System);
+                BackupCreated?.Invoke(profile.Id);
+            }
+            catch (Exception ex)
+            {
+                AppendSystemLog(profile.Id, $"Backup beim Stoppen fehlgeschlagen: {ex.Message}", LogSource.System, LogLevel.Warning);
+            }
+        }
+    }
+
+    private static bool IsMinecraftRconEnabledInProperties(ServerProfile profile)
+    {
+        try
+        {
+            var propsPath = Path.Combine(profile.InstallDirectory, "server.properties");
+            if (!File.Exists(propsPath))
+                return profile.RconEnabled;
+
+            var parsed = new JavaPropertiesConfigAdapter().Parse(File.ReadAllText(propsPath));
+            if (parsed.TryGetValue("enable-rcon", out var val) && bool.TryParse(val, out var enabled))
+                return enabled;
+        }
+        catch { }
+
+        return profile.RconEnabled;
+    }
+
+    public async Task RestartServerAsync(ServerProfile profile, CancellationToken cancellationToken = default)
+    {
+        await StopServerAsync(profile, force: false, cancellationToken);
+        await Task.Delay(1500, cancellationToken);
+        await StartServerAsync(profile, cancellationToken);
+    }
+
+    public async Task StopAllRunningAsync()
+    {
+        var running = _servers.Values
+            .Where(m => m.Process is { HasExited: false })
+            .Select(m => StopServerAsync(m.Profile, force: false))
+            .ToList();
+
+        await Task.WhenAll(running);
+    }
+
+    public bool HasAnyRunningServer()
+        => _servers.Values.Any(m => m.State.Status is ServerStatus.Online or ServerStatus.Starting or ServerStatus.Stopping);
+
+    public int ReattachRunningServers(IEnumerable<ServerProfile> profiles)
+    {
+        var savedEntries = _dataStore?.LoadRuntimeState() ?? [];
+        var savedByServer = savedEntries
+            .Where(e => !string.IsNullOrWhiteSpace(e.ServerId))
+            .ToDictionary(e => e.ServerId, StringComparer.OrdinalIgnoreCase);
+
+        var claimedPids = new HashSet<int>();
+        foreach (var existing in _servers.Values)
+        {
+            if (existing.Process is { HasExited: false } ep)
+                claimedPids.Add(ep.Id);
+        }
+
+        int reattachedCount = 0;
+        foreach (var profile in profiles)
+        {
+            var managed = GetOrCreateManaged(profile);
+            if (managed.Process is { HasExited: false })
+                continue;
+
+            SystemProcess? matchedProc = null;
+
+            if (savedByServer.TryGetValue(profile.Id, out var saved) && !claimedPids.Contains(saved.Pid))
+            {
+                matchedProc = TryVerifyProcessByPid(saved, profile.InstallDirectory);
+            }
+
+            // Fallback: find child/real server executable directly inside this server's InstallDirectory (handles wrapper EXEs)
+            if (matchedProc is null)
+            {
+                matchedProc = TryFindServerProcessUnderInstallDir(profile.InstallDirectory, managed.Game, claimedPids);
+            }
+
+            if (matchedProc is null)
+                continue;
+
+            AttachExistingProcess(managed, matchedProc);
+            claimedPids.Add(matchedProc.Id);
+            reattachedCount++;
+        }
+
+        PersistRuntimeState();
+        return reattachedCount;
+    }
+
+    public static bool IsTrackedProcessMatch(
+        TrackedProcessEntry saved,
+        int candidatePid,
+        string? candidateExecutablePath,
+        long? candidateStartTimeUtcTicks,
+        string expectedInstallDir)
+    {
+        if (saved.Pid <= 0 || candidatePid != saved.Pid)
+            return false;
+
+        if (saved.StartTimeUtcTicks > 0)
+        {
+            if (!candidateStartTimeUtcTicks.HasValue)
+                return false;
+
+            var deltaTicks = Math.Abs(candidateStartTimeUtcTicks.Value - saved.StartTimeUtcTicks);
+            if (deltaTicks > TimeSpan.FromSeconds(5).Ticks)
+                return false;
+        }
+
+        return IsPathMatchingServer(candidateExecutablePath, saved.ExecutablePath, expectedInstallDir);
+    }
+
+    public static bool IsPathMatchingServer(string? candidateExecutablePath, string? savedExecutablePath, string expectedInstallDir)
+    {
+        if (string.IsNullOrWhiteSpace(candidateExecutablePath))
+            return false;
+
+        var normalizedCandidate = NormalizePathSafe(candidateExecutablePath);
+        if (!string.IsNullOrWhiteSpace(savedExecutablePath))
+        {
+            var normalizedSaved = NormalizePathSafe(savedExecutablePath);
+            if (string.Equals(normalizedCandidate, normalizedSaved, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        if (!string.IsNullOrWhiteSpace(expectedInstallDir))
+        {
+            var normalizedDir = NormalizePathSafe(expectedInstallDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            if (normalizedCandidate.StartsWith(normalizedDir, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
+    }
+
+    private void AttachExistingProcess(ManagedServer managed, SystemProcess proc)
+    {
+        try
+        {
+            proc.EnableRaisingEvents = true;
+            proc.Exited += (sender, e) => _ = HandleProcessExitedAsync(managed, sender as SystemProcess);
+        }
+        catch
+        {
+            // Ignore if process exited during subscription
+        }
+
+        managed.IntentionalStop = false;
+        managed.Process = proc;
+        managed.State.Status = ServerStatus.Online;
+        managed.State.ProcessId = proc.Id;
+        managed.State.LastError = null;
+        managed.State.MaxPlayers = managed.Profile.MaxPlayers;
+        var startTicks = TryGetStartTimeUtcTicks(proc);
+        managed.State.StartedAt = startTicks.HasValue ? new DateTimeOffset(startTicks.Value, TimeSpan.Zero) : DateTimeOffset.UtcNow;
+        managed.LastTotalProcessorTime = TimeSpan.Zero;
+        managed.LastCpuSampleUtc = DateTime.UtcNow;
+
+        StartLogTailers(managed);
+        AppendSystemLog(managed.Profile.Id, $"Laufenden Server-Prozess nach App-Neustart wieder eingebunden (PID {proc.Id}).", LogSource.System);
+        _appLog?.Info("Process", $"Re-attached running server '{managed.Profile.Name}' (PID {proc.Id}).");
+        NotifyState(managed);
+    }
+
+    private bool TryPromoteWrapperChild(ManagedServer managed)
+    {
+        var current = managed.Process;
+        var currentPid = current?.Id;
+        var currentExe = current is not null ? TryGetExecutablePath(current) : null;
+        var currentExited = current is null || SafeHasExited(current);
+
+        // Only promote if wrapper exited OR if a distinct real server process (game.ProcessName) is running under InstallDirectory
+        var gameProcName = managed.Game.ProcessName;
+        var currentName = currentExe is not null ? Path.GetFileNameWithoutExtension(currentExe) : null;
+        if (!currentExited &&
+            !string.IsNullOrWhiteSpace(currentName) &&
+            string.Equals(currentName, gameProcName, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var claimed = GetClaimedPidsExcluding(managed.Profile.Id);
+        if (currentPid.HasValue)
+            claimed.Add(currentPid.Value);
+
+        var child = TryFindServerProcessUnderInstallDir(managed.Profile.InstallDirectory, managed.Game, claimed);
+        if (child is null)
+            return false;
+
+        try { current?.Dispose(); } catch { }
+
+        AttachExistingProcess(managed, child);
+        PersistRuntimeState();
+        return true;
+    }
+
+    private HashSet<int> GetClaimedPidsExcluding(string excludedServerId)
+    {
+        var set = new HashSet<int>();
+        foreach (var kv in _servers)
+        {
+            if (string.Equals(kv.Key, excludedServerId, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            if (kv.Value.Process is { HasExited: false } p)
+                set.Add(p.Id);
+        }
+
+        return set;
+    }
+
+    private static SystemProcess? TryVerifyProcessByPid(TrackedProcessEntry saved, string expectedInstallDir)
+    {
+        SystemProcess? proc = null;
+        try
+        {
+            proc = SystemProcess.GetProcessById(saved.Pid);
+            if (proc.HasExited)
+            {
+                proc.Dispose();
+                return null;
+            }
+
+            var exePath = TryGetExecutablePath(proc);
+            var startTicks = TryGetStartTimeUtcTicks(proc);
+            if (IsTrackedProcessMatch(saved, proc.Id, exePath, startTicks, expectedInstallDir))
+                return proc;
+
+            proc.Dispose();
+            return null;
+        }
+        catch
+        {
+            proc?.Dispose();
+            return null;
+        }
+    }
+
+    private static SystemProcess? TryFindServerProcessUnderInstallDir(
+        string installDir,
+        IGameDefinition game,
+        HashSet<int> claimedPids)
+    {
+        if (string.IsNullOrWhiteSpace(installDir) || !Directory.Exists(installDir))
+            return null;
+
+        var candidateNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(game.ProcessName))
+            candidateNames.Add(game.ProcessName);
+        if (!string.IsNullOrWhiteSpace(game.ServerExecutableRelativePath))
+            candidateNames.Add(Path.GetFileNameWithoutExtension(game.ServerExecutableRelativePath));
+        if (!string.IsNullOrWhiteSpace(game.FallbackExecutableRelativePath))
+            candidateNames.Add(Path.GetFileNameWithoutExtension(game.FallbackExecutableRelativePath));
+
+        SystemProcess? matched = null;
+        foreach (var procName in candidateNames)
+        {
+            SystemProcess[] procs;
+            try
+            {
+                procs = SystemProcess.GetProcessesByName(procName);
+            }
+            catch
+            {
+                continue;
+            }
+
+            foreach (var p in procs)
+            {
+                if (matched is not null || claimedPids.Contains(p.Id) || SafeHasExited(p))
+                {
+                    p.Dispose();
+                    continue;
+                }
+
+                var exePath = TryGetExecutablePath(p);
+                if (IsPathMatchingServer(exePath, savedExecutablePath: null, installDir))
+                {
+                    matched = p;
+                }
+                else
+                {
+                    p.Dispose();
+                }
+            }
+
+            if (matched is not null)
+                break;
+        }
+
+        return matched;
+    }
+
+    private void PersistRuntimeState()
+    {
+        if (_dataStore is null)
+            return;
+
+        try
+        {
+            var entries = new List<TrackedProcessEntry>();
+            foreach (var m in _servers.Values)
+            {
+                var proc = m.Process;
+                if (proc is null || SafeHasExited(proc))
+                    continue;
+
+                entries.Add(new TrackedProcessEntry
+                {
+                    ServerId = m.Profile.Id,
+                    Pid = proc.Id,
+                    ExecutablePath = TryGetExecutablePath(proc) ?? ResolveExecutablePath(m.Profile, m.Game),
+                    InstallDirectory = m.Profile.InstallDirectory,
+                    ProcessName = TryGetProcessName(proc) ?? m.Game.ProcessName,
+                    StartTimeUtcTicks = TryGetStartTimeUtcTicks(proc) ?? 0
+                });
+            }
+
+            _dataStore.SaveRuntimeState(entries);
+        }
+        catch (Exception ex)
+        {
+            _appLog?.Warn("Process", $"Konnte runtime-state.json nicht speichern: {ex.Message}");
+        }
+    }
+
+    private static string? TryGetExecutablePath(SystemProcess proc)
+    {
+        try { return proc.MainModule?.FileName; }
+        catch { return null; }
+    }
+
+    private static string? TryGetProcessName(SystemProcess proc)
+    {
+        try { return proc.ProcessName; }
+        catch { return null; }
+    }
+
+    private static long? TryGetStartTimeUtcTicks(SystemProcess proc)
+    {
+        try { return proc.StartTime.ToUniversalTime().Ticks; }
+        catch { return null; }
+    }
+
+    private static bool SafeHasExited(SystemProcess proc)
+    {
+        try { return proc.HasExited; }
+        catch { return true; }
+    }
+
+    private static string NormalizePathSafe(string path)
+    {
+        try { return Path.GetFullPath(path.Trim()); }
+        catch { return path.Trim(); }
+    }
+
+    private async Task HandleProcessExitedAsync(ManagedServer managed, SystemProcess? senderProcess = null)
+    {
+        if (senderProcess is not null && managed.Process is not null && !ReferenceEquals(managed.Process, senderProcess))
+            return;
+
+        // Before flagging a crash, verify whether a wrapper launcher (e.g. PalServer.exe) handed off to its real server child process
+        if (!managed.IntentionalStop)
+        {
+            await Task.Delay(750);
+            if (TryPromoteWrapperChild(managed))
+                return;
+        }
+
+        var exitCode = 0;
+        try { exitCode = managed.Process?.ExitCode ?? 0; } catch { }
+
+        CleanupProcessResources(managed);
+        var wasIntentional = managed.IntentionalStop;
+
+        managed.State.ProcessId = null;
+        managed.State.CpuPercent = 0;
+        managed.State.MemoryMb = 0;
+        managed.State.PlayerCount = null;
+        managed.State.StartedAt = null;
+        PersistRuntimeState();
+
+        if (wasIntentional)
+        {
+            managed.State.Status = ServerStatus.Offline;
+            NotifyState(managed);
+            return;
+        }
+
+        managed.State.Status = ServerStatus.Error;
+        managed.State.LastError = $"Unerwartet beendet (ExitCode {exitCode}).";
+        AppendSystemLog(managed.Profile.Id, managed.State.LastError, LogSource.System, LogLevel.Error);
+        _appLog?.Warn("Process", $"Server '{managed.Profile.Name}' exited unexpectedly (ExitCode {exitCode}).");
+        NotifyState(managed);
+
+        await _discordWebhook.SendEventAsync(_getSettings().DiscordWebhook, "Server abgestürzt!",
+            $"**{managed.Profile.Name}** ist unerwartet abgestürzt (ExitCode `{exitCode}`).", 0xEF4444);
+
+        if (managed.Profile.AutoRestartOnCrash)
+        {
+            var now = DateTimeOffset.UtcNow;
+            if (managed.LastCrashRestart is null || now - managed.LastCrashRestart.Value > TimeSpan.FromMinutes(10))
+            {
+                managed.CrashRestartCountWindow = 0;
+            }
+
+            if (managed.CrashRestartCountWindow < 5)
+            {
+                managed.CrashRestartCountWindow++;
+                managed.LastCrashRestart = now;
+                AppendSystemLog(managed.Profile.Id, $"Auto-Restart nach Absturz in 5 Sekunden ({managed.CrashRestartCountWindow}/5)...", LogSource.System, LogLevel.Warning);
+                await Task.Delay(5000);
+                try
+                {
+                    await StartServerAsync(managed.Profile);
+                }
+                catch (Exception ex)
+                {
+                    AppendSystemLog(managed.Profile.Id, $"Auto-Restart fehlgeschlagen: {ex.Message}", LogSource.System, LogLevel.Error);
+                }
+            }
+            else
+            {
+                AppendSystemLog(managed.Profile.Id, "Auto-Restart pausiert: Zu viele Abstürze innerhalb von 10 Minuten.", LogSource.System, LogLevel.Error);
+            }
+        }
+    }
+
+    private async Task MonitorLoopAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+        while (await timer.WaitForNextTickAsync(ct))
+        {
+            foreach (var managed in _servers.Values)
+            {
+                var proc = managed.Process;
+                if (proc is null || proc.HasExited)
+                    continue;
+
+                try
+                {
+                    proc.Refresh();
+                    var nowUtc = DateTime.UtcNow;
+                    var totalCpu = proc.TotalProcessorTime;
+                    var elapsedMs = (nowUtc - managed.LastCpuSampleUtc).TotalMilliseconds;
+
+                    if (elapsedMs > 200 && managed.LastTotalProcessorTime != TimeSpan.Zero)
+                    {
+                        var cpuUsedMs = (totalCpu - managed.LastTotalProcessorTime).TotalMilliseconds;
+                        var cpuPct = cpuUsedMs / (Environment.ProcessorCount * elapsedMs) * 100.0;
+                        managed.State.CpuPercent = Math.Clamp(Math.Round(cpuPct, 1), 0, 100);
+                    }
+
+                    managed.LastTotalProcessorTime = totalCpu;
+                    managed.LastCpuSampleUtc = nowUtc;
+                    managed.State.MemoryMb = Math.Round(proc.WorkingSet64 / (1024.0 * 1024.0), 1);
+
+                    if ((nowUtc - managed.LastPlayerPollUtc).TotalSeconds >= 15 && managed.State.Status == ServerStatus.Online)
+                    {
+                        managed.LastPlayerPollUtc = nowUtc;
+                        _ = PollPlayersAsync(managed);
+                    }
+
+                    if ((nowUtc - managed.LastTelemetrySampleUtc).TotalSeconds >= 15 && managed.State.Status == ServerStatus.Online)
+                    {
+                        managed.LastTelemetrySampleUtc = nowUtc;
+                        var sample = new TelemetrySample
+                        {
+                            TimestampUtc = new DateTimeOffset(nowUtc, TimeSpan.Zero),
+                            CpuPercent = managed.State.CpuPercent,
+                            MemoryMb = managed.State.MemoryMb,
+                            PlayerCount = managed.State.PlayerCount ?? 0
+                        };
+                        _telemetry?.RecordSample(managed.Profile.Id, sample);
+                        TelemetrySampled?.Invoke(managed.Profile.Id, sample);
+                    }
+
+                    NotifyState(managed);
+                }
+                catch
+                {
+                    // Process exited mid-refresh
+                }
+            }
+        }
+    }
+
+    private async Task PollPlayersAsync(ManagedServer managed)
+    {
+        var count = await _remoteAdmin.GetPlayerCountAsync(managed.Profile, managed.Game);
+        if (count.HasValue)
+        {
+            managed.State.PlayerCount = count.Value;
+            NotifyState(managed);
+        }
+    }
+
+    private void StartLogTailers(ManagedServer managed)
+    {
+        StopLogTailers(managed);
+        foreach (var logPath in managed.Game.GetLogFilePaths(managed.Profile))
+        {
+            var tailer = new LogFileTailer(logPath, line =>
+            {
+                var level = line.Contains("error", StringComparison.OrdinalIgnoreCase)
+                    ? LogLevel.Error
+                    : line.Contains("warn", StringComparison.OrdinalIgnoreCase)
+                        ? LogLevel.Warning
+                        : LogLevel.Info;
+                AppendLog(managed, new LogLine { Source = LogSource.LogFile, Level = level, Message = line });
+            });
+            tailer.Start(startFromEnd: true);
+            managed.Tailers.Add(tailer);
+        }
+    }
+
+    private static void StopLogTailers(ManagedServer managed)
+    {
+        foreach (var t in managed.Tailers)
+            t.Dispose();
+        managed.Tailers.Clear();
+    }
+
+    private static void CleanupProcessResources(ManagedServer managed)
+    {
+        StopLogTailers(managed);
+        try { managed.Process?.Dispose(); } catch { }
+        managed.Process = null;
+    }
+
+    private ManagedServer GetOrCreateManaged(ServerProfile profile)
+    {
+        return _servers.GetOrAdd(profile.Id, _ =>
+        {
+            var game = _registry.GetById(profile.GameId) ?? new ArkAscendedGameDefinition();
+            return new ManagedServer
+            {
+                Profile = profile,
+                Game = game,
+                State = new ServerRuntimeState
+                {
+                    ServerId = profile.Id,
+                    Status = ServerStatus.Offline,
+                    MaxPlayers = profile.MaxPlayers
+                }
+            };
+        });
+    }
+
+    private void AppendLog(ManagedServer managed, LogLine line)
+    {
+        lock (managed.LogLock)
+        {
+            managed.Logs.Enqueue(line);
+            while (managed.Logs.Count > MaxLogLinesPerServer)
+                managed.Logs.Dequeue();
+        }
+
+        LogAppended?.Invoke(managed.Profile.Id, line);
+    }
+
+    private void NotifyState(ManagedServer managed)
+    {
+        StateChanged?.Invoke(managed.Profile.Id, CloneState(managed.State));
+    }
+
+    private static ServerRuntimeState CloneState(ServerRuntimeState s) => new()
+    {
+        ServerId = s.ServerId,
+        Status = s.Status,
+        ProcessId = s.ProcessId,
+        CpuPercent = s.CpuPercent,
+        MemoryMb = s.MemoryMb,
+        PlayerCount = s.PlayerCount,
+        MaxPlayers = s.MaxPlayers,
+        UpdateAvailable = s.UpdateAvailable,
+        LatestBuildId = s.LatestBuildId,
+        LastError = s.LastError,
+        StartedAt = s.StartedAt
+    };
+
+    public void Dispose()
+    {
+        _monitorCts.Cancel();
+        foreach (var m in _servers.Values)
+            StopLogTailers(m);
+        _monitorCts.Dispose();
+    }
+}
