@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
@@ -180,6 +181,17 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     private bool _recoveredProfilesFromBackup;
     private CancellationTokenSource? _toastCts;
     private CancellationTokenSource? _trashSizeCts;
+    private readonly ConcurrentDictionary<string, ServerCardViewModel> _serverIndex = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, (ServerStatus Status, int? Players)> _lastStateSnapshot = new(StringComparer.OrdinalIgnoreCase);
+
+    public sealed record DashboardSortOption(string Key, string Label);
+    public IReadOnlyList<DashboardSortOption> DashboardSortOptions { get; } =
+    [
+        new("OnlineFirst", "Online zuerst"),
+        new("NameAsc", "Name (A–Z)"),
+        new("GameAsc", "Spiel"),
+        new("PlayersDesc", "Spielerzahl")
+    ];
 
     [ObservableProperty] private AppSettings _settings;
     [ObservableProperty] private NavSection _currentSection = NavSection.Dashboard;
@@ -229,11 +241,18 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     public ObservableCollection<IGameDefinition> RegisteredGames { get; } = [];
 
     [ObservableProperty] private string _selectedDashboardGameTab = "ALL";
+    [ObservableProperty] private string _selectedDashboardSortMode = "OnlineFirst";
     [ObservableProperty] private bool _dashboardBulkValidate;
     [ObservableProperty] private string _dashboardSearchText = string.Empty;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDashboardCardView))]
     private bool _isDashboardTableView;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SidebarExpandToolTip))]
+    private bool _isSidebarCollapsed;
+    [ObservableProperty] private double _sidebarWidth = 264;
+    public string SidebarExpandToolTip => IsSidebarCollapsed ? "Sidebar ausklappen" : "Sidebar einklappen";
 
     [ObservableProperty] private bool _isAppUpdateAvailable;
     [ObservableProperty] private string _availableUpdateBannerText = string.Empty;
@@ -286,7 +305,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         get
         {
             var v = typeof(MainViewModel).Assembly.GetName().Version;
-            return v is null ? "v0.2.1" : $"v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
+            return v is null ? "v0.3.0" : $"v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
         }
     }
 
@@ -326,8 +345,13 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         _selectedDashboardGameTab = string.IsNullOrWhiteSpace(_settings.SelectedDashboardGameTab)
             ? "ALL"
             : _settings.SelectedDashboardGameTab;
+        _selectedDashboardSortMode = string.IsNullOrWhiteSpace(_settings.DashboardSortMode)
+            ? "OnlineFirst"
+            : _settings.DashboardSortMode;
         _dashboardBulkValidate = _settings.DefaultValidateOnUpdate;
         _isDashboardTableView = string.Equals(_settings.DashboardViewMode, "Table", StringComparison.OrdinalIgnoreCase);
+        _isSidebarCollapsed = _settings.SidebarCollapsed;
+        _sidebarWidth = Math.Clamp(_settings.SidebarWidth, 210, 420);
 
         SteamCmd = new SteamCmdService(Paths);
         BlueprintService = new BlueprintService(Paths, ConfigService, ProfileConfigSync);
@@ -398,6 +422,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
 
         ProcessManager.StateChanged += OnProcessStateChanged;
         ProcessManager.LogAppended += OnProcessLogAppended;
+        ProcessManager.CrashLoopPaused += (_, msg) => _dispatcher.InvokeAsync(() => ShowToast(msg));
         BackgroundTasks.JobUpdated += OnBackgroundJobUpdated;
         BackgroundTasks.JobCompleted += OnBackgroundJobCompleted;
         DiscordBot.StatusChanged += status => _dispatcher.InvokeAsync(() => DiscordBotStatus = status);
@@ -430,13 +455,16 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
 
     public async Task InitializeAsync()
     {
-        var reattached = ProcessManager.ReattachRunningServers(Servers.Select(s => s.Profile));
+        var profilesSnapshot = Servers.Select(s => s.Profile).ToList();
+        var reattached = await Task.Run(() => ProcessManager.ReattachRunningServers(profilesSnapshot));
+
         if (reattached > 0)
         {
             foreach (var card in Servers)
                 card.ApplyRuntimeState(ProcessManager.GetState(card.Profile));
             RefreshDashboardStats();
             RebuildServerGroups();
+            ApplyDashboardTabFilter();
             ShowToast($"{reattached} laufende(r) Server automatisch wieder eingebunden.");
         }
         else if (_recoveredSettingsFromBackup || _recoveredProfilesFromBackup)
@@ -444,6 +472,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
             ShowToast("Beschädigte Konfigurationsdatei wurde aus Backup wiederhergestellt.");
         }
 
+        _ = RefreshAllBackupsAsync();
         Scheduler.Start();
 
         if (Settings.DiscordBot.Enabled)
@@ -590,9 +619,56 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     public void NavigateSettings() => CurrentSection = NavSection.Settings;
 
     [RelayCommand]
+    public void ToggleSidebar()
+    {
+        IsSidebarCollapsed = !IsSidebarCollapsed;
+        Settings.SidebarCollapsed = IsSidebarCollapsed;
+        DataStore.SaveSettings(Settings);
+    }
+
+    public void UpdateSidebarWidth(double width)
+    {
+        if (IsSidebarCollapsed)
+            return;
+
+        var clamped = Math.Clamp(width, 210, 420);
+        SidebarWidth = clamped;
+        Settings.SidebarWidth = clamped;
+        DataStore.SaveSettings(Settings);
+    }
+
+    [RelayCommand]
     public void SelectServer(ServerCardViewModel? server)
     {
-        if (server is null) return;
+        if (server is null || ReferenceEquals(SelectedServer, server))
+        {
+            if (server is not null)
+                CurrentSection = NavSection.ServerDetail;
+            return;
+        }
+
+        if (SelectedServer is { ConfigEditor.HasUnsavedChanges: true } current)
+        {
+            var res = DarkMessageDialog.Show(
+                $"In \"{current.Name}\" liegen ungespeicherte Konfigurationsänderungen vor.\n\nVor dem Wechsel zu \"{server.Name}\" speichern?",
+                "Ungespeicherte Änderungen",
+                MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Warning);
+
+            if (res == MessageBoxResult.Cancel)
+                return;
+
+            if (res == MessageBoxResult.Yes)
+            {
+                if (!current.ConfigEditor.TrySaveConfigDirect())
+                    return;
+            }
+            else
+            {
+                current.ConfigEditor.LoadSelectedFile();
+            }
+        }
+
         SelectedServer = server;
         CurrentSection = NavSection.ServerDetail;
     }
@@ -828,6 +904,8 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         TrashService.MoveToTrash(server.Profile, Settings, backupDir);
 
         Servers.Remove(server);
+        _serverIndex.TryRemove(server.Id, out _);
+        _lastStateSnapshot.TryRemove(server.Id, out _);
         if (SelectedServer == server)
         {
             SelectedServer = null;
@@ -1056,6 +1134,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     {
         var card = CreateServerCard(profile);
         Servers.Add(card);
+        _serverIndex[card.Id] = card;
         SaveProfiles();
         RebuildServerGroups();
         RebuildDashboardTabs();
@@ -1066,7 +1145,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         return card;
     }
 
-    private ServerCardViewModel CreateServerCard(ServerProfile profile)
+    private ServerCardViewModel CreateServerCard(ServerProfile profile, bool skipInitialBackupLoad = false)
     {
         var game = Registry.GetById(profile.GameId) ?? new ArkAscendedGameDefinition();
         ServerCardViewModel? cardRef = null;
@@ -1106,7 +1185,13 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
             ModManager,
             TelemetryHistory,
             PlayerAdmin,
-            () => Settings);
+            () => Settings,
+            skipInitialBackupLoad: skipInitialBackupLoad,
+            onPinChanged: () =>
+            {
+                ApplyDashboardTabFilter();
+                RebuildServerGroups();
+            });
 
         return cardRef;
     }
@@ -1302,7 +1387,40 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         ShowToast($"{plan.Count} Server-Port-Konfiguration(en) angepasst.");
     }
 
+    public async Task RefreshAllBackupsAsync()
+    {
+        var cardsSnapshot = Servers.ToList();
+        var profilesSnapshot = cardsSnapshot.Select(s => s.Profile).ToList();
+
+        var results = await Task.Run(() =>
+        {
+            var perServer = new Dictionary<string, IReadOnlyList<BackupEntry>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var profile in profilesSnapshot)
+                perServer[profile.Id] = BackupService.ListBackups(profile, profilesSnapshot);
+            return perServer;
+        }).ConfigureAwait(false);
+
+        await _dispatcher.InvokeAsync(() =>
+        {
+            foreach (var card in cardsSnapshot)
+            {
+                if (results.TryGetValue(card.Id, out var list))
+                    card.ApplyBackupsList(list);
+            }
+
+            RebuildAllBackupsFromCards();
+        });
+    }
+
     public void RefreshAllBackups()
+    {
+        foreach (var s in Servers)
+            s.RefreshBackups();
+
+        RebuildAllBackupsFromCards();
+    }
+
+    private void RebuildAllBackupsFromCards()
     {
         AllBackups.Clear();
         OnPropertyChanged(nameof(CanBackupFilteredServer));
@@ -1312,7 +1430,6 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
 
         foreach (var s in Servers)
         {
-            s.RefreshBackups();
             if (!string.Equals(BackupFilterServerId, "ALL", StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(s.Id, BackupFilterServerId, StringComparison.OrdinalIgnoreCase))
                 continue;
@@ -1339,14 +1456,19 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         if (_recoveredProfilesFromBackup)
             AppLog.Warn("Storage", "profiles.json war beschädigt und wurde aus einer automatischen .bak-Sicherung wiederhergestellt.");
 
+        _serverIndex.Clear();
+        _lastStateSnapshot.Clear();
         foreach (var p in saved)
-            Servers.Add(CreateServerCard(p));
+        {
+            var card = CreateServerCard(p, skipInitialBackupLoad: true);
+            Servers.Add(card);
+            _serverIndex[card.Id] = card;
+        }
 
         RebuildServerGroups();
         RebuildDashboardTabs();
         RefreshPortConflicts();
         RefreshDashboardStats();
-        RefreshAllBackups();
     }
 
     [RelayCommand]
@@ -1424,6 +1546,18 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
 
     partial void OnDashboardSearchTextChanged(string value) => ApplyDashboardTabFilter();
 
+    partial void OnSelectedDashboardSortModeChanged(string value)
+    {
+        var normalized = string.IsNullOrWhiteSpace(value) ? "OnlineFirst" : value;
+        if (!string.Equals(Settings.DashboardSortMode, normalized, StringComparison.Ordinal))
+        {
+            Settings.DashboardSortMode = normalized;
+            DataStore.SaveSettings(Settings);
+        }
+
+        ApplyDashboardTabFilter();
+    }
+
     [RelayCommand]
     public void SetDashboardCardsView()
     {
@@ -1445,9 +1579,23 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         FilteredDashboardServers.Clear();
 
         IEnumerable<ServerCardViewModel> matching = string.Equals(SelectedDashboardGameTab, "ALL", StringComparison.OrdinalIgnoreCase)
-            ? Servers.OrderBy(s => s.Game.DisplayName, StringComparer.OrdinalIgnoreCase).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
-            : Servers.Where(s => string.Equals(s.Game.Id, SelectedDashboardGameTab, StringComparison.OrdinalIgnoreCase))
-                     .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase);
+            ? Servers
+            : Servers.Where(s => string.Equals(s.Game.Id, SelectedDashboardGameTab, StringComparison.OrdinalIgnoreCase));
+
+        var ordered = matching.OrderByDescending(s => s.IsPinned);
+        matching = SelectedDashboardSortMode switch
+        {
+            "NameAsc" => ordered.ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase),
+            "GameAsc" => ordered.ThenBy(s => s.Game.DisplayName, StringComparer.OrdinalIgnoreCase)
+                                .ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase),
+            "PlayersDesc" => ordered.ThenByDescending(s => s.PlayerCount ?? -1)
+                                    .ThenByDescending(s => s.Status == ServerStatus.Online)
+                                    .ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase),
+            _ => ordered.ThenByDescending(s => s.Status == ServerStatus.Online)
+                        .ThenByDescending(s => s.Status == ServerStatus.Starting)
+                        .ThenBy(s => s.Game.DisplayName, StringComparer.OrdinalIgnoreCase)
+                        .ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
+        };
 
         var query = DashboardSearchText?.Trim();
         if (!string.IsNullOrWhiteSpace(query))
@@ -1628,6 +1776,21 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
                 AvailableUpdateInfo = info;
                 if (info.IsUpdateAvailable)
                 {
+                    if (!showUpToDateToast && !AppUpdateService.ShouldNotifyUpdate(info, Settings.SkippedUpdateVersion))
+                    {
+                        IsAppUpdateAvailable = false;
+                        AppUpdateStatusText = $"Update {info.TagName} übersprungen (manuelle Prüfung möglich).";
+                        return;
+                    }
+
+                    if (showUpToDateToast &&
+                        !string.IsNullOrWhiteSpace(Settings.SkippedUpdateVersion) &&
+                        !AppUpdateService.ShouldNotifyUpdate(info, Settings.SkippedUpdateVersion))
+                    {
+                        Settings.SkippedUpdateVersion = string.Empty;
+                        DataStore.SaveSettings(Settings);
+                    }
+
                     IsAppUpdateAvailable = true;
                     AvailableUpdateBannerText = $"Neue OttenHost-Version verfügbar: {info.TagName} (aktuell {AppVersion})";
                     var trimmedNotes = info.ReleaseNotes?.Trim() ?? string.Empty;
@@ -1662,17 +1825,44 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     public void DismissUpdateBanner() => IsAppUpdateAvailable = false;
 
     [RelayCommand]
-    public void OpenUpdateReleaseNotes()
+    public void SkipAvailableUpdate()
     {
-        var url = AvailableUpdateInfo?.ReleaseUrl;
-        if (string.IsNullOrWhiteSpace(url))
+        if (AvailableUpdateInfo is null)
             return;
 
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        Settings.SkippedUpdateVersion = !string.IsNullOrWhiteSpace(AvailableUpdateInfo.TagName)
+            ? AvailableUpdateInfo.TagName
+            : AvailableUpdateInfo.LatestVersion;
+        DataStore.SaveSettings(Settings);
+        IsAppUpdateAvailable = false;
+        ShowToast($"Update {Settings.SkippedUpdateVersion} wird bei automatischen Prüfungen übersprungen.");
+    }
+
+    [RelayCommand]
+    public void OpenUpdateReleaseNotes()
+    {
+        var info = AvailableUpdateInfo;
+        if (info is null)
+            return;
+
+        var notes = string.IsNullOrWhiteSpace(info.ReleaseNotes)
+            ? "Keine Release-Notes im GitHub-Release hinterlegt."
+            : info.ReleaseNotes.Trim();
+
+        var res = DarkMessageDialog.Show(
+            $"{notes}\n\nMöchtest du das Release auch im Browser auf GitHub öffnen?",
+            $"Release Notes – {info.TagName}",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Information);
+
+        if (res == MessageBoxResult.Yes && !string.IsNullOrWhiteSpace(info.ReleaseUrl))
         {
-            FileName = url,
-            UseShellExecute = true
-        });
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = info.ReleaseUrl,
+                UseShellExecute = true
+            });
+        }
     }
 
     [RelayCommand]
@@ -1730,11 +1920,15 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
             ? string.Empty
             : $"\n\nRelease-Notes ({info.TagName}):\n{info.ReleaseNotes.Trim()}";
 
+        var runningNote = ProcessManager.HasAnyRunningServer()
+            ? "\n\nHinweis: Laufende Game-Server laufen während des kurzen OttenHost-Neustarts unterbrechungsfrei weiter und werden danach automatisch wieder eingebunden."
+            : string.Empty;
+
         var (confirmed, _) = ConfirmActionDialog.Show(
             Application.Current.MainWindow,
             title: "App-Update bereit",
             header: $"OttenHost {info.TagName} jetzt installieren?",
-            message: $"Die neue Version wurde heruntergeladen und per SHA-256 erfolgreich verifiziert.\n\nSHA-256: {downloadResult.ActualSha256}{notesSection}\n\nOttenHost wird kurz beendet, ersetzt OttenHost.exe und startet anschließend automatisch neu.",
+            message: $"Die neue Version wurde heruntergeladen und per SHA-256 erfolgreich verifiziert.\n\nSHA-256: {downloadResult.ActualSha256}{notesSection}{runningNote}\n\nOttenHost wird kurz beendet, ersetzt OttenHost.exe und startet anschließend automatisch neu.",
             confirmButtonText: "Neustarten & aktualisieren",
             isDanger: false);
 
@@ -2214,25 +2408,39 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
 
     private void OnProcessStateChanged(string serverId, ServerRuntimeState state)
     {
-        var card = Servers.FirstOrDefault(s => s.Id == serverId);
-        card?.ApplyRuntimeState(state);
+        if (!_serverIndex.TryGetValue(serverId, out var card))
+            return;
+
+        card.ApplyRuntimeState(state);
+
+        var nextSnapshot = (state.Status, state.PlayerCount);
+        var changedSignificant = true;
+        if (_lastStateSnapshot.TryGetValue(serverId, out var prev) && prev == nextSnapshot)
+            changedSignificant = false;
+        _lastStateSnapshot[serverId] = nextSnapshot;
+
+        if (!changedSignificant)
+            return;
+
         _dispatcher.InvokeAsync(() =>
         {
             RefreshDashboardStats();
             RefreshServerGroupsIfFilterMembershipChanged();
+            if (SelectedDashboardSortMode is "OnlineFirst" or "PlayersDesc")
+                ApplyDashboardTabFilter();
         });
     }
 
     private void OnProcessLogAppended(string serverId, LogLine line)
     {
-        var card = Servers.FirstOrDefault(s => s.Id == serverId);
-        card?.AppendLog(line);
+        if (_serverIndex.TryGetValue(serverId, out var card))
+            card.AppendLog(line);
     }
 
     private void OnProcessTelemetrySampled(string serverId, TelemetrySample sample)
     {
-        var card = Servers.FirstOrDefault(s => s.Id == serverId);
-        if (card is null) return;
+        if (!_serverIndex.TryGetValue(serverId, out var card))
+            return;
         _dispatcher.InvokeAsync(() => card.AppendTelemetrySample(sample));
     }
 

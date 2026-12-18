@@ -1,8 +1,10 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using OttenHost.Core;
 using OttenHost.Services;
 using OttenHost.Services.Diagnostics;
+using OttenHost.Services.Updates;
 using OttenHost.ViewModels;
 using OttenHost.Views;
 
@@ -18,6 +20,7 @@ public partial class App : Application
         var paths = new AppPaths(args: e.Args);
         paths.EnsureDirectoriesExist();
         _appLog = new AppLogService(paths);
+        AppUpdateService.CleanupOldExecutable(Environment.ProcessPath, Path.Combine(paths.DataRoot, "updates"));
 
         RegisterGlobalExceptionHandlers();
 
@@ -34,7 +37,9 @@ public partial class App : Application
 
         base.OnStartup(e);
 
-        var startMinimized = e.Args.Any(a => string.Equals(a, "--minimized", StringComparison.OrdinalIgnoreCase));
+        var startMinimized = e.Args.Any(a =>
+            string.Equals(a, "--minimized", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(a, "--tray", StringComparison.OrdinalIgnoreCase));
         var mainVm = new MainViewModel(e.Args, _appLog);
         var window = new MainWindow(mainVm, startMinimized);
         MainWindow = window;

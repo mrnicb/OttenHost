@@ -418,6 +418,15 @@ public sealed partial class ModManagerService
         return copied;
     }
 
+    public static void DeleteMinecraftMod(MinecraftModFile mod)
+    {
+        ArgumentNullException.ThrowIfNull(mod);
+        if (string.IsNullOrWhiteSpace(mod.FullPath) || !File.Exists(mod.FullPath))
+            return;
+
+        File.Delete(mod.FullPath);
+    }
+
     private static AsaModMetadata? ResolveOfflineMetadata(string modId, Dictionary<string, AsaModMetadata> cache)
     {
         if (cache.TryGetValue(modId, out var cached))

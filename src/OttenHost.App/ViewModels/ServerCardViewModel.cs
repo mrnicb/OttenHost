@@ -39,6 +39,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
     private readonly WindowsFirewallService? _firewallService;
     private readonly JavaRuntimeService? _javaRuntime;
     private readonly Action<ServerCardViewModel>? _openMinecraftMigration;
+    private readonly Action? _onPinChanged;
     private readonly ConcurrentQueue<LogLine> _pendingLogs = new();
     private int _logFlushScheduled;
     private bool _isStartInProgress;
@@ -143,6 +144,27 @@ public sealed partial class ServerCardViewModel : ObservableObject
         }
     }
 
+    public bool IsPinned
+    {
+        get => Profile.IsPinned;
+        set
+        {
+            if (Profile.IsPinned != value)
+            {
+                Profile.IsPinned = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(PinButtonToolTip));
+                _saveProfiles();
+                _onPinChanged?.Invoke();
+            }
+        }
+    }
+
+    public string PinButtonToolTip => IsPinned ? "Anpinnen lösen" : "Server oben anpinnen";
+
+    [RelayCommand]
+    public void TogglePin() => IsPinned = !IsPinned;
+
     public string GameDisplayName => Game.DisplayName;
     public string GameShortName => Game.ShortName;
     public string GameAccentHex => Game.AccentHex;
@@ -217,7 +239,9 @@ public sealed partial class ServerCardViewModel : ObservableObject
         Services.Mods.ModManagerService? modManager = null,
         Services.Telemetry.TelemetryHistoryService? telemetryHistory = null,
         PlayerAdminService? playerAdmin = null,
-        Func<AppSettings>? getSettings = null)
+        Func<AppSettings>? getSettings = null,
+        bool skipInitialBackupLoad = false,
+        Action? onPinChanged = null)
     {
         Profile = profile;
         Game = game;
@@ -239,9 +263,11 @@ public sealed partial class ServerCardViewModel : ObservableObject
         _firewallService = firewallService;
         _javaRuntime = javaRuntime;
         _openMinecraftMigration = openMinecraftMigration;
+        _onPinChanged = onPinChanged;
 
         _validateNextUpdate = profile.ValidateOnUpdate;
-        RefreshBackups();
+        if (!skipInitialBackupLoad)
+            RefreshBackups();
         ApplyRuntimeState(_processManager.GetState(profile));
 
         foreach (var existing in _processManager.GetLogs(profile.Id))
@@ -677,9 +703,14 @@ public sealed partial class ServerCardViewModel : ObservableObject
 
     public void RefreshBackups()
     {
-        Backups.Clear();
         var allProfiles = _getAllProfiles();
-        foreach (var b in _backupService.ListBackups(Profile, allProfiles))
+        ApplyBackupsList(_backupService.ListBackups(Profile, allProfiles));
+    }
+
+    public void ApplyBackupsList(IReadOnlyList<BackupEntry> entries)
+    {
+        Backups.Clear();
+        foreach (var b in entries)
             Backups.Add(b);
     }
 

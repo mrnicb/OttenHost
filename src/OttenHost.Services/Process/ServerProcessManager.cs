@@ -31,8 +31,7 @@ public sealed class ServerProcessManager : IDisposable
         public Queue<LogLine> Logs { get; } = new();
         public object LogLock { get; } = new();
         public bool IntentionalStop { get; set; }
-        public DateTimeOffset? LastCrashRestart { get; set; }
-        public int CrashRestartCountWindow { get; set; }
+        public List<DateTimeOffset> RecentCrashTimestampsUtc { get; } = [];
         public TimeSpan LastTotalProcessorTime { get; set; }
         public DateTime LastCpuSampleUtc { get; set; }
         public DateTime LastPlayerPollUtc { get; set; }
@@ -58,6 +57,7 @@ public sealed class ServerProcessManager : IDisposable
     public event Action<string, LogLine>? LogAppended;
     public event Action<string>? BackupCreated;
     public event Action<string, TelemetrySample>? TelemetrySampled;
+    public event Action<string, string>? CrashLoopPaused;
 
     public ServerProcessManager(
         GameDefinitionRegistry registry,
@@ -1140,6 +1140,7 @@ public sealed class ServerProcessManager : IDisposable
 
         if (wasIntentional)
         {
+            managed.RecentCrashTimestampsUtc.Clear();
             managed.State.Status = ServerStatus.Offline;
             NotifyState(managed);
             return;
@@ -1157,16 +1158,20 @@ public sealed class ServerProcessManager : IDisposable
         if (managed.Profile.AutoRestartOnCrash)
         {
             var now = DateTimeOffset.UtcNow;
-            if (managed.LastCrashRestart is null || now - managed.LastCrashRestart.Value > TimeSpan.FromMinutes(10))
+            if (ShouldPauseForCrashLoop(managed.RecentCrashTimestampsUtc, now))
             {
-                managed.CrashRestartCountWindow = 0;
+                const string pauseReason = "Auto-Restart pausiert: 3 Abstürze innerhalb von 5 Minuten (Crash-Loop-Schutz).";
+                managed.State.LastError = pauseReason;
+                AppendSystemLog(managed.Profile.Id, pauseReason, LogSource.System, LogLevel.Error);
+                _appLog?.Error("Process", $"Crash-loop protection paused Auto-Restart for '{managed.Profile.Name}'.");
+                NotifyState(managed);
+                CrashLoopPaused?.Invoke(managed.Profile.Id, $"Auto-Restart für \"{managed.Profile.Name}\" wegen Crash-Loop pausiert (3× in 5 Min.).");
+                await _discordWebhook.SendEventAsync(_getSettings().DiscordWebhook, "Auto-Restart pausiert (Crash-Loop)",
+                    $"**{managed.Profile.Name}** ist innerhalb von 5 Minuten 3× abgestürzt. Auto-Restart wurde zum Schutz pausiert.", 0xF59E0B);
             }
-
-            if (managed.CrashRestartCountWindow < 5)
+            else
             {
-                managed.CrashRestartCountWindow++;
-                managed.LastCrashRestart = now;
-                AppendSystemLog(managed.Profile.Id, $"Auto-Restart nach Absturz in 5 Sekunden ({managed.CrashRestartCountWindow}/5)...", LogSource.System, LogLevel.Warning);
+                AppendSystemLog(managed.Profile.Id, $"Auto-Restart nach Absturz in 5 Sekunden ({managed.RecentCrashTimestampsUtc.Count}/3 im 5-Minuten-Fenster)...", LogSource.System, LogLevel.Warning);
                 await Task.Delay(5000);
                 try
                 {
@@ -1177,11 +1182,19 @@ public sealed class ServerProcessManager : IDisposable
                     AppendSystemLog(managed.Profile.Id, $"Auto-Restart fehlgeschlagen: {ex.Message}", LogSource.System, LogLevel.Error);
                 }
             }
-            else
-            {
-                AppendSystemLog(managed.Profile.Id, "Auto-Restart pausiert: Zu viele Abstürze innerhalb von 10 Minuten.", LogSource.System, LogLevel.Error);
-            }
         }
+    }
+
+    public static bool ShouldPauseForCrashLoop(
+        List<DateTimeOffset> recentCrashTimestampsUtc,
+        DateTimeOffset nowUtc,
+        int maxCrashesInWindow = 3,
+        TimeSpan? window = null)
+    {
+        var effectiveWindow = window ?? TimeSpan.FromMinutes(5);
+        recentCrashTimestampsUtc.RemoveAll(ts => (nowUtc - ts) > effectiveWindow);
+        recentCrashTimestampsUtc.Add(nowUtc);
+        return recentCrashTimestampsUtc.Count >= maxCrashesInWindow;
     }
 
     private async Task MonitorLoopAsync(CancellationToken ct)
@@ -1231,6 +1244,14 @@ public sealed class ServerProcessManager : IDisposable
                         };
                         _telemetry?.RecordSample(managed.Profile.Id, sample);
                         TelemetrySampled?.Invoke(managed.Profile.Id, sample);
+                    }
+
+                    if (managed.RecentCrashTimestampsUtc.Count > 0 &&
+                        managed.State.Status == ServerStatus.Online &&
+                        managed.State.StartedAt.HasValue &&
+                        (DateTimeOffset.UtcNow - managed.State.StartedAt.Value) >= TimeSpan.FromMinutes(2))
+                    {
+                        managed.RecentCrashTimestampsUtc.Clear();
                     }
 
                     NotifyState(managed);

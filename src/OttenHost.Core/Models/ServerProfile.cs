@@ -58,6 +58,7 @@ public sealed class ServerProfile
     public bool ImportedFromAsam { get; set; }
     public string ImportSource { get; set; } = string.Empty;
     public bool AllowSteamCmdUpdates { get; set; } = true;
+    public bool IsPinned { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public Dictionary<string, string> ExtraProperties { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }

@@ -34,4 +34,52 @@ public partial class ServerDetailView : UserControl
             vm.RefreshBackups();
         }
     }
+
+    private void ClearAsaModSearch_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ServerCardViewModel vm)
+            vm.AsaModSearch = string.Empty;
+    }
+
+    private void ClearMinecraftModSearch_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ServerCardViewModel vm)
+            vm.MinecraftModSearch = string.Empty;
+    }
+
+    private void MinecraftMods_DragOver(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(DataFormats.FileDrop))
+        {
+            var files = e.Data.GetData(DataFormats.FileDrop) as string[];
+            var hasModFile = files?.Any(f =>
+                f.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) ||
+                f.EndsWith(".jar.disabled", StringComparison.OrdinalIgnoreCase)) == true;
+            e.Effects = hasModFile ? DragDropEffects.Copy : DragDropEffects.None;
+        }
+        else
+        {
+            e.Effects = DragDropEffects.None;
+        }
+        e.Handled = true;
+    }
+
+    private void MinecraftMods_Drop(object sender, DragEventArgs e)
+    {
+        if (DataContext is not ServerCardViewModel vm || !e.Data.GetDataPresent(DataFormats.FileDrop))
+            return;
+
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0)
+        {
+            try
+            {
+                vm.AddMinecraftModFilesFromPaths(files);
+            }
+            catch (Exception ex)
+            {
+                DarkMessageDialog.Show($"Mod-Dateien konnten nicht kopiert werden:\n{ex.Message}", "Minecraft-Mods", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+        e.Handled = true;
+    }
 }

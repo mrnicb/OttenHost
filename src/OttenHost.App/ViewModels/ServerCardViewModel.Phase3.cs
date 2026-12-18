@@ -26,6 +26,7 @@ public sealed partial class AsaModEntryViewModel : ObservableObject
             {
                 Model.Name = value;
                 OnPropertyChanged();
+                _onChanged?.Invoke();
             }
         }
     }
@@ -39,6 +40,7 @@ public sealed partial class AsaModEntryViewModel : ObservableObject
             {
                 Model.Note = value;
                 OnPropertyChanged();
+                _onChanged?.Invoke();
             }
         }
     }
@@ -84,13 +86,17 @@ public sealed partial class ServerCardViewModel
 
     // Hybrid Mod-Manager state
     public ObservableCollection<AsaModEntryViewModel> AsaModItems { get; } = [];
+    public ObservableCollection<AsaModEntryViewModel> FilteredAsaMods { get; } = [];
     public ObservableCollection<MinecraftModFile> MinecraftMods { get; } = [];
     public ObservableCollection<MinecraftModFile> FilteredMinecraftMods { get; } = [];
 
     [ObservableProperty] private string _bulkModIdsInput = string.Empty;
+    [ObservableProperty] private string _asaModSearch = string.Empty;
     [ObservableProperty] private string _minecraftModSearch = string.Empty;
     [ObservableProperty] private bool _hasUnsavedModChanges;
     [ObservableProperty] private string _modStatusMessage = string.Empty;
+
+    partial void OnAsaModSearchChanged(string value) => RebuildFilteredAsaMods();
 
     // Telemetry Charts state (latest 240 samples = 60 min @ 15s)
     [ObservableProperty] private IReadOnlyList<double> _cpuHistoryValues = [];
@@ -221,7 +227,53 @@ public sealed partial class ServerCardViewModel
         }
 
         HasUnsavedModChanges = false;
+        RebuildFilteredAsaMods();
         ModStatusMessage = $"{AsaModItems.Count} Mod(s) ({AsaModItems.Count(m => m.Enabled)} aktiv)";
+    }
+
+    private void RebuildFilteredAsaMods()
+    {
+        FilteredAsaMods.Clear();
+        var q = AsaModSearch?.Trim();
+        var matching = string.IsNullOrWhiteSpace(q)
+            ? AsaModItems
+            : AsaModItems.Where(m =>
+                m.ModId.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                m.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                m.Note.Contains(q, StringComparison.OrdinalIgnoreCase));
+
+        foreach (var item in matching)
+            FilteredAsaMods.Add(item);
+    }
+
+    [RelayCommand]
+    public void EnableAllAsaMods()
+    {
+        foreach (var item in AsaModItems)
+            item.Enabled = true;
+        HasUnsavedModChanges = true;
+    }
+
+    [RelayCommand]
+    public void DisableAllAsaMods()
+    {
+        foreach (var item in AsaModItems)
+            item.Enabled = false;
+        HasUnsavedModChanges = true;
+    }
+
+    [RelayCommand]
+    public void CopyAsaModIds()
+    {
+        var ids = string.Join(",", AsaModItems.Where(m => m.Enabled).Select(m => m.ModId));
+        if (string.IsNullOrWhiteSpace(ids))
+        {
+            _showToast("Keine aktiven ASA Mod-IDs zum Kopieren.");
+            return;
+        }
+
+        Clipboard.SetText(ids);
+        _showToast($"{AsaModItems.Count(m => m.Enabled)} aktive Mod-ID(s) in Zwischenablage kopiert.");
     }
 
     [RelayCommand]
@@ -270,6 +322,7 @@ public sealed partial class ServerCardViewModel
         BulkModIdsInput = string.Empty;
         if (added > 0)
         {
+            RebuildFilteredAsaMods();
             HasUnsavedModChanges = true;
             ModStatusMessage = $"{added} Mod(s) hinzugefügt – Speichern nicht vergessen.";
             _showToast($"{added} Mod-ID(s) hinzugefügt.");
@@ -288,6 +341,7 @@ public sealed partial class ServerCardViewModel
         if (idx <= 0) return;
 
         AsaModItems.Move(idx, idx - 1);
+        RebuildFilteredAsaMods();
         HasUnsavedModChanges = true;
     }
 
@@ -299,6 +353,7 @@ public sealed partial class ServerCardViewModel
         if (idx < 0 || idx >= AsaModItems.Count - 1) return;
 
         AsaModItems.Move(idx, idx + 1);
+        RebuildFilteredAsaMods();
         HasUnsavedModChanges = true;
     }
 
@@ -307,7 +362,10 @@ public sealed partial class ServerCardViewModel
     {
         if (item is null) return;
         if (AsaModItems.Remove(item))
+        {
+            RebuildFilteredAsaMods();
             HasUnsavedModChanges = true;
+        }
     }
 
     [RelayCommand]
@@ -430,13 +488,51 @@ public sealed partial class ServerCardViewModel
 
         try
         {
-            var copied = ModManagerService.AddMinecraftModFiles(Profile.InstallDirectory, dlg.FileNames);
-            RefreshMinecraftMods();
-            _showToast($"{copied} Mod-Datei(en) in mods/ kopiert.");
+            AddMinecraftModFilesFromPaths(dlg.FileNames);
         }
         catch (Exception ex)
         {
             DarkMessageDialog.Show($"Mod-Dateien konnten nicht kopiert werden:\n{ex.Message}", "Minecraft-Mods", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    public void AddMinecraftModFilesFromPaths(IEnumerable<string> paths)
+    {
+        if (string.IsNullOrWhiteSpace(Profile.InstallDirectory))
+            return;
+
+        var copied = ModManagerService.AddMinecraftModFiles(Profile.InstallDirectory, paths);
+        RefreshMinecraftMods();
+        if (copied > 0)
+            _showToast($"{copied} Mod-Datei(en) in mods/ kopiert.");
+        else
+            _showToast("Keine gültigen .jar-Dateien gefunden.");
+    }
+
+    [RelayCommand]
+    public void DeleteMinecraftMod(MinecraftModFile? mod)
+    {
+        if (mod is null)
+            return;
+
+        var confirm = DarkMessageDialog.Show(
+            $"Mod-Datei \"{mod.FileName}\" wirklich endgültig aus mods/ löschen?",
+            "Minecraft-Mod entfernen",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (confirm != MessageBoxResult.Yes)
+            return;
+
+        try
+        {
+            ModManagerService.DeleteMinecraftMod(mod);
+            RefreshMinecraftMods();
+            _showToast($"\"{mod.FileName}\" entfernt.");
+        }
+        catch (Exception ex)
+        {
+            DarkMessageDialog.Show($"Mod konnte nicht gelöscht werden:\n{ex.Message}", "Minecraft-Mods", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 

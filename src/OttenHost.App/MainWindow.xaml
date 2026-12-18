@@ -123,12 +123,14 @@
 
     <Grid Background="{StaticResource BgWindowBrush}">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="264" />
+            <ColumnDefinition x:Name="SidebarColumn" Width="264" MinWidth="64" MaxWidth="420" />
+            <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- Left Sidebar -->
-        <Border Background="{StaticResource BgSidebarBrush}"
+        <Border Grid.Column="0"
+                Background="{StaticResource BgSidebarBrush}"
                 BorderBrush="{StaticResource BorderSubtleBrush}"
                 BorderThickness="0,0,1,0">
             <Grid>
@@ -139,10 +141,16 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <!-- Brand Header -->
-                <StackPanel Margin="18,20,18,16">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Width="36" Height="36" CornerRadius="9" Margin="0,0,11,0">
+                <!-- Brand Header + Collapse Toggle -->
+                <Grid Margin="14,18,12,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InvBoolToVis}}">
+                        <Border Width="34" Height="34" CornerRadius="9" Margin="0,0,10,0">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                                     <GradientStop Color="#3B82F6" Offset="0" />
@@ -158,21 +166,44 @@
                         </Border>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="OttenHost"
-                                       FontSize="17"
+                                       FontSize="16.5"
                                        FontWeight="Bold"
                                        Foreground="{StaticResource TextPrimaryBrush}" />
                             <TextBlock Text="Server Manager"
-                                       FontSize="11.5"
+                                       FontSize="11"
                                        Foreground="{StaticResource TextMutedBrush}"
                                        Margin="0,-1,0,0" />
                         </StackPanel>
                     </StackPanel>
-                </StackPanel>
+
+                    <Button Grid.Column="1"
+                            Style="{StaticResource SecondaryOutlineButtonStyle}"
+                            Command="{Binding ToggleSidebarCommand}"
+                            ToolTip="{Binding SidebarExpandToolTip}"
+                            Width="30" Height="30"
+                            Padding="0"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                        <TextBlock FontSize="14" FontWeight="Bold" Foreground="{StaticResource TextSecondaryBrush}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="‹" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSidebarCollapsed}" Value="True">
+                                            <Setter Property="Text" Value="›" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Button>
+                </Grid>
 
                 <!-- Main Navigation -->
-                <StackPanel Grid.Row="1" Margin="12,0,12,12">
+                <StackPanel Grid.Row="1" Margin="10,0,10,12">
                     <Button Style="{StaticResource DashboardNavItemStyle}"
-                            Command="{Binding NavigateDashboardCommand}">
+                            Command="{Binding NavigateDashboardCommand}"
+                            ToolTip="Dashboard (Server-Übersicht)">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Canvas Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,11,0">
                                 <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -183,12 +214,14 @@
                             <TextBlock Text="Dashboard"
                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                        FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=Button}}"
+                                       Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InvBoolToVis}}"
                                        VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
                     <Button Style="{StaticResource BackupsNavItemStyle}"
-                            Command="{Binding NavigateBackupsCommand}">
+                            Command="{Binding NavigateBackupsCommand}"
+                            ToolTip="Backups &amp; Restore">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Canvas Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,11,0">
                                 <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -199,12 +232,14 @@
                             <TextBlock Text="Backups &amp; Restore"
                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                        FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=Button}}"
+                                       Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InvBoolToVis}}"
                                        VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
                     <Button Style="{StaticResource ClustersNavItemStyle}"
-                            Command="{Binding NavigateClustersCommand}">
+                            Command="{Binding NavigateClustersCommand}"
+                            ToolTip="Cluster-Verwaltung">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Canvas Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,11,0">
                                 <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -215,6 +250,7 @@
                             <TextBlock Text="Cluster"
                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                        FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=Button}}"
+                                       Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InvBoolToVis}}"
                                        VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
@@ -239,6 +275,7 @@
                                 <TextBlock Text="Papierkorb"
                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                            FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=Button}}"
+                                           Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InvBoolToVis}}"
                                            VerticalAlignment="Center" />
                             </StackPanel>
                             <Border Grid.Column="1"
@@ -258,7 +295,8 @@
                     </Button>
 
                     <Button Style="{StaticResource BlueprintsNavItemStyle}"
-                            Command="{Binding NavigateBlueprintsCommand}">
+                            Command="{Binding NavigateBlueprintsCommand}"
+                            ToolTip="Blueprints &amp; Vorlagen">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Canvas Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,11,0">
                                 <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -269,12 +307,14 @@
                             <TextBlock Text="Blueprints"
                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                        FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=Button}}"
+                                       Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InvBoolToVis}}"
                                        VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
                     <Button Style="{StaticResource SettingsNavItemStyle}"
-                            Command="{Binding NavigateSettingsCommand}">
+                            Command="{Binding NavigateSettingsCommand}"
+                            ToolTip="Globale Einstellungen">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Canvas Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,11,0">
                                 <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -286,13 +326,14 @@
                             <TextBlock Text="Globale Einstellungen"
                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                        FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=Button}}"
+                                       Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InvBoolToVis}}"
                                        VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
 
-                <!-- Grouped Server List -->
-                <Grid Grid.Row="2">
+                <!-- Grouped Server List (hidden when sidebar is collapsed) -->
+                <Grid Grid.Row="2" Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InvBoolToVis}}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
@@ -554,6 +595,7 @@
                             <TextBlock Text="{Binding SteamCmdStatusText}"
                                        FontSize="12"
                                        Foreground="{StaticResource TextSecondaryBrush}"
+                                       Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InvBoolToVis}}"
                                        VerticalAlignment="Center" />
                         </StackPanel>
 
@@ -563,6 +605,7 @@
                                 BorderThickness="1"
                                 CornerRadius="5"
                                 Padding="7,2"
+                                Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InvBoolToVis}}"
                                 VerticalAlignment="Center">
                             <TextBlock Text="{Binding AppVersion}"
                                        FontSize="11"
@@ -574,8 +617,19 @@
             </Grid>
         </Border>
 
+        <!-- Resizable Sidebar Splitter -->
+        <GridSplitter Grid.Column="1"
+                      x:Name="SidebarSplitter"
+                      Width="4"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Stretch"
+                      Background="Transparent"
+                      ShowsPreview="False"
+                      Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InvBoolToVis}}"
+                      DragCompleted="SidebarSplitter_DragCompleted" />
+
         <!-- Main Content + Update Banner + Toast + Persistent Background Jobs Bar -->
-        <Grid Grid.Column="1" Background="{StaticResource BgWindowBrush}">
+        <Grid Grid.Column="2" Background="{StaticResource BgWindowBrush}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -613,6 +667,9 @@
                                 Command="{Binding ApplyAppUpdateCommand}" Padding="11,5" FontSize="12" Margin="0,0,8,0" />
                         <Button Content="Release Notes" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                 Command="{Binding OpenUpdateReleaseNotesCommand}" Padding="11,5" FontSize="12" Margin="0,0,8,0" />
+                        <Button Content="Überspringen" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                Command="{Binding SkipAvailableUpdateCommand}" Padding="10,5" FontSize="12" Margin="0,0,8,0"
+                                ToolTip="Diese Version bei automatischen Prüfungen überspringen" />
                         <Button Content="✕" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                 Command="{Binding DismissUpdateBannerCommand}" Padding="8,4" FontSize="12" />
                     </StackPanel>

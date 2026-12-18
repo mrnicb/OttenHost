@@ -49,8 +49,8 @@
                                 Command="{Binding SetGameFilterCommand}" CommandParameter="7dtd" />
                     </StackPanel>
 
-                    <TextBox Grid.Column="1" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                             ToolTip="Nach Blueprint-Name, Beschreibung oder Tags suchen" />
+                    <TextBox x:Name="BlueprintSearchBox" Grid.Column="1" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Nach Blueprint-Name, Beschreibung oder Tags suchen (Ctrl+F)" />
                 </Grid>
             </Border>
 

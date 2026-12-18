@@ -3,6 +3,26 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-18
+
+### Hinzugefügt
+- **Dashboard & Navigation:**
+  - Persistenter Fensterzustand (Größe, Position, Maximiert) inkl. Multi-Monitor-Schutz beim Abtrennen eines Zweitbildschirms.
+  - Globale Tastenkürzel (`Ctrl+S` Speichern, `Ctrl+F` Suche fokussieren, `F5` Aktualisieren, `Esc` Suche/Overlay schließen).
+  - Server anpinnen (`★`) sowie auswählbare Dashboard-Sortierung (*Online zuerst*, *Name A–Z*, *Spiel*, *Spielerzahl*).
+  - Frei ziehbare (`GridSplitter`) und auf Icon-Breite einklappbare Sidebar.
+- **Config-Editor & Mod-Manager:**
+  - UI-Virtualisierung (`VirtualizingStackPanel`) + 180-ms-Such-Debounce, Suchfeld-Placeholder mit `×`-Clear-Button sowie Rückfrage bei ungespeicherten Änderungen beim Datei- oder Serverwechsel.
+  - Live-Validierung für Ganzzahlen, Ports (`0–65535`), Dezimalpunkte statt deutschem Komma sowie XML-/INI-/Palworld-Syntaxprüfung vor dem Speichern.
+  - ASA Mod-Manager mit Live-Filter, *Alle an / Alle aus*, *IDs kopieren* und „Ungespeichert“-Indikator; Minecraft Mod-Manager mit Drag & Drop für `.jar`-Dateien und Löschen-Button.
+- **Auto-Updater & Installer-Pipeline:**
+  - GitHub Actions baut ab sofort automatisch auch `OttenHost-Setup.exe` (Inno Setup) und nimmt `OttenHost.exe` + `OttenHost-Setup.exe` gemeinsam in `SHA256SUMS.txt` und das Release auf.
+  - Update-Banner mit Release-Notes-Dialog, *Version überspringen*, automatischem Aufräumen von `OttenHost.exe.old`, begrenztem Retry-Schutz im Update-Skript sowie optionalem Autostart-Task (`--minimized`) und `CloseApplications` im Installer.
+
+### Verbessert & Gehärtet
+- **Nicht-blockierender App-Start & Thread-Safety:** Process-Re-Attach und initiale Backup-Indexierung laufen asynchron nach dem Fensterstart; `MainViewModel` nutzt thread-sichere Server-Lookups und aktualisiert Dashboard-Statistiken nur noch bei tatsächlichen Status-/Spieleränderungen.
+- **Backup, SteamCMD & Crash-Loop-Schutz:** Vorab-Speicherplatzprüfung (`DriveInfo`) und atomares `.zip.tmp`-Schreiben bei Backups, automatischer 1× Retry bei temporären SteamCMD-Fehlern sowie Crash-Loop-Schutz (pausiert Auto-Restart nach 3 Abstürzen innerhalb von 5 Minuten inkl. Toast & Webhook).
+
 ## [0.2.1] - 2026-12-18
 
 ### Geändert

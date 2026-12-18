@@ -61,9 +61,56 @@ public sealed partial class AppUpdateService
     public static string BuildUserAgent(string? currentVersion)
     {
         var ver = string.IsNullOrWhiteSpace(currentVersion)
-            ? "0.2.0"
+            ? "0.3.0"
             : currentVersion.Trim().TrimStart('v', 'V');
         return $"OttenHost/{ver}";
+    }
+
+    public static bool ShouldNotifyUpdate(AppUpdateInfo? info, string? skippedVersion)
+    {
+        if (info is null || !info.IsUpdateAvailable)
+            return false;
+
+        if (string.IsNullOrWhiteSpace(skippedVersion))
+            return true;
+
+        var normSkipped = skippedVersion.Trim().TrimStart('v', 'V');
+        var normTag = info.TagName.Trim().TrimStart('v', 'V');
+        var normLatest = info.LatestVersion.Trim().TrimStart('v', 'V');
+
+        return !string.Equals(normSkipped, normTag, StringComparison.OrdinalIgnoreCase) &&
+               !string.Equals(normSkipped, normLatest, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static void CleanupOldExecutable(string? currentExePath, string? updatesStagingDir = null)
+    {
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(currentExePath))
+            {
+                var oldPath = currentExePath + ".old";
+                if (File.Exists(oldPath))
+                    File.Delete(oldPath);
+            }
+        }
+        catch
+        {
+            // Ignore locked .old cleanup errors
+        }
+
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(updatesStagingDir))
+            {
+                var scriptPath = Path.Combine(updatesStagingDir, "apply-update.cmd");
+                if (File.Exists(scriptPath))
+                    File.Delete(scriptPath);
+            }
+        }
+        catch
+        {
+            // Ignore staging cleanup errors
+        }
     }
 
     public static bool TryParseVersion(string? raw, out Version version)
@@ -145,20 +192,32 @@ public sealed partial class AppUpdateService
         sb.AppendLine($"set \"TARGET={currentExePath}\"");
         sb.AppendLine($"set \"STAGED={stagedExePath}\"");
         sb.AppendLine($"set \"BACKUP={currentExePath}.old\"");
+        sb.AppendLine("set /a WAIT_RETRIES=0");
         sb.AppendLine(":waitloop");
         sb.AppendLine($"tasklist /FI \"PID eq {currentPid}\" 2>NUL | find /I \"{currentPid}\" >NUL");
         sb.AppendLine("if \"%ERRORLEVEL%\"==\"0\" (");
+        sb.AppendLine("    set /a WAIT_RETRIES+=1");
+        sb.AppendLine("    if %WAIT_RETRIES% GEQ 30 goto replacephase");
         sb.AppendLine("    timeout /t 1 /nobreak >NUL");
         sb.AppendLine("    goto waitloop");
         sb.AppendLine(")");
+        sb.AppendLine(":replacephase");
         sb.AppendLine("if exist \"%BACKUP%\" del /F /Q \"%BACKUP%\" >NUL 2>&1");
+        sb.AppendLine("set /a MOVE_RETRIES=0");
+        sb.AppendLine(":movetarget");
         sb.AppendLine("if exist \"%TARGET%\" move /Y \"%TARGET%\" \"%BACKUP%\" >NUL 2>&1");
         sb.AppendLine("move /Y \"%STAGED%\" \"%TARGET%\" >NUL 2>&1");
         sb.AppendLine("if \"%ERRORLEVEL%\"==\"0\" (");
         sb.AppendLine("    start \"\" \"%TARGET%\"");
-        sb.AppendLine(") else (");
-        sb.AppendLine("    if exist \"%BACKUP%\" move /Y \"%BACKUP%\" \"%TARGET%\" >NUL 2>&1");
+        sb.AppendLine("    goto cleanup");
         sb.AppendLine(")");
+        sb.AppendLine("set /a MOVE_RETRIES+=1");
+        sb.AppendLine("if %MOVE_RETRIES% LSS 5 (");
+        sb.AppendLine("    timeout /t 1 /nobreak >NUL");
+        sb.AppendLine("    goto movetarget");
+        sb.AppendLine(")");
+        sb.AppendLine("if exist \"%BACKUP%\" move /Y \"%BACKUP%\" \"%TARGET%\" >NUL 2>&1");
+        sb.AppendLine(":cleanup");
         sb.AppendLine("del /F /Q \"%~f0\" >NUL 2>&1");
         return sb.ToString();
     }

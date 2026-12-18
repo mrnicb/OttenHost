@@ -52,6 +52,11 @@ public sealed partial class ConfigFieldItemViewModel : ObservableObject
     [ObservableProperty] private bool _isPresentInFile;
     [ObservableProperty] private bool _isMultiValue;
     [ObservableProperty] private int _repeatedCount;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationError))]
+    private string? _validationMessage;
+
+    public bool HasValidationError => !string.IsNullOrWhiteSpace(ValidationMessage);
 
     private string _value;
     public string Value
@@ -62,6 +67,7 @@ public sealed partial class ConfigFieldItemViewModel : ObservableObject
             if (SetProperty(ref _value, value))
             {
                 IsPresentInFile = true;
+                ValidationMessage = ConfigValidationHelper.ValidateFieldValue(Schema, value);
                 OnPropertyChanged(nameof(BoolValue));
                 OnPropertyChanged(nameof(NumericValue));
                 OnPropertyChanged(nameof(IsModifiedFromDefault));
@@ -157,6 +163,7 @@ public sealed partial class ConfigFieldItemViewModel : ObservableObject
         _repeatedCount = repeatedCount;
         IsUnknownKey = isUnknownKey;
         _onChanged = onChanged;
+        _validationMessage = isMultiValue ? null : ConfigValidationHelper.ValidateFieldValue(schema, initialValue);
     }
 
     public void SetSilently(string newValue, bool presentInFile)
@@ -165,6 +172,7 @@ public sealed partial class ConfigFieldItemViewModel : ObservableObject
         IsPresentInFile = presentInFile;
         if (IsMultiValue)
             RepeatedCount = GetMultiValues().Count;
+        ValidationMessage = IsMultiValue ? null : ConfigValidationHelper.ValidateFieldValue(Schema, newValue);
 
         OnPropertyChanged(nameof(Value));
         OnPropertyChanged(nameof(MultiLineText));
@@ -201,6 +209,8 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
     private readonly Action? _onProfileSynced;
     private readonly Action? _onSaveAsBlueprintRequested;
     private bool _suppressSync;
+    private bool _suppressFileSwitch;
+    private CancellationTokenSource? _searchDebounceCts;
     private string _loadedRawText = string.Empty;
 
     public ObservableCollection<ConfigFileDefinition> AvailableFiles { get; } = [];
@@ -275,10 +285,86 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
         OnPropertyChanged(nameof(IsServerRunning));
     }
 
-    partial void OnSelectedFileChanged(ConfigFileDefinition? value) => LoadSelectedFile();
+    partial void OnSelectedFileChanged(ConfigFileDefinition? oldValue, ConfigFileDefinition? newValue)
+    {
+        if (_suppressFileSwitch)
+            return;
+
+        if (oldValue is not null && HasUnsavedChanges && !ReferenceEquals(oldValue, newValue))
+        {
+            var res = DarkMessageDialog.Show(
+                $"In \"{oldValue.DisplayName}\" liegen ungespeicherte Änderungen vor.\n\nVor dem Dateiwechsel speichern?",
+                "Ungespeicherte Änderungen",
+                MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Warning);
+
+            if (res == MessageBoxResult.Cancel)
+            {
+                Application.Current?.Dispatcher?.BeginInvoke(() =>
+                {
+                    _suppressFileSwitch = true;
+                    SelectedFile = oldValue;
+                    _suppressFileSwitch = false;
+                });
+                return;
+            }
+
+            if (res == MessageBoxResult.Yes)
+            {
+                _suppressFileSwitch = true;
+                var targetFile = newValue;
+                SelectedFile = oldValue;
+                var saved = SaveConfigInternal();
+                if (!saved)
+                {
+                    _suppressFileSwitch = false;
+                    return;
+                }
+                SelectedFile = targetFile;
+                _suppressFileSwitch = false;
+            }
+        }
+
+        LoadSelectedFile();
+    }
+
     partial void OnSelectedCategoryChanged(string value) => RebuildFilteredFields();
-    partial void OnSearchTextChanged(string value) => RebuildFilteredFields();
+
+    partial void OnSearchTextChanged(string value)
+    {
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        _searchDebounceCts = null;
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            RebuildFilteredFields();
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _searchDebounceCts = cts;
+        _ = DebounceSearchAsync(cts.Token);
+    }
+
+    private async Task DebounceSearchAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(180, ct);
+            if (!ct.IsCancellationRequested)
+                RebuildFilteredFields();
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by newer keystroke
+        }
+    }
+
     partial void OnShowModifiedOnlyChanged(bool value) => RebuildFilteredFields();
+
+    [RelayCommand]
+    public void ClearSearch() => SearchText = string.Empty;
 
     partial void OnViewModeChanged(ConfigViewMode value)
     {
@@ -298,6 +384,13 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
             return;
 
         HasUnsavedChanges = !string.Equals(value, _loadedRawText, StringComparison.Ordinal);
+        var syntaxErr = ConfigValidationHelper.ValidateRawDocument(SelectedFile.Format, value);
+        if (!string.IsNullOrWhiteSpace(syntaxErr))
+        {
+            ValidationError = syntaxErr;
+            return;
+        }
+
         var adapter = ConfigFileService.GetAdapter(SelectedFile.Format);
         if (!adapter.TryValidate(value, out var error))
         {
@@ -523,7 +616,10 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
                 ? ini.ApplyChanges(RawText, singleChanges, multiChanges)
                 : adapter.ApplyChanges(RawText, singleChanges);
 
-            ValidationError = null;
+            var fieldError = _allFields.FirstOrDefault(f => f.HasValidationError);
+            ValidationError = fieldError is not null
+                ? $"{fieldError.Schema.DisplayName}: {fieldError.ValidationMessage}"
+                : null;
             HasUnsavedChanges = !string.Equals(RawText, _loadedRawText, StringComparison.Ordinal);
             RefreshDiffEntries();
         }
@@ -705,9 +801,31 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
         SaveConfigInternal();
     }
 
+    public bool TrySaveConfigDirect() => SaveConfigInternal();
+
     private bool SaveConfigInternal()
     {
         if (SelectedFile is null) return false;
+
+        var rawErr = ConfigValidationHelper.ValidateRawDocument(SelectedFile.Format, RawText);
+        if (!string.IsNullOrWhiteSpace(rawErr))
+        {
+            ValidationError = rawErr;
+            DarkMessageDialog.Show($"Syntaxfehler in \"{SelectedFile.DisplayName}\":\n{rawErr}", "Validierung fehlgeschlagen", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
+
+        var invalidField = _allFields.FirstOrDefault(f => f.HasValidationError);
+        if (invalidField is not null)
+        {
+            var confirm = DarkMessageDialog.Show(
+                $"Mindestens ein Feld enthält einen ungültigen Wert:\n• {invalidField.Schema.DisplayName}: {invalidField.ValidationMessage}\n\nTrotzdem speichern?",
+                "Validierungshinweis",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (confirm != MessageBoxResult.Yes)
+                return false;
+        }
 
         try
         {

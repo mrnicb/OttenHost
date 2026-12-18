@@ -122,23 +122,52 @@ public sealed partial class SteamCmdService
             var validateFlag = validate ? " validate" : string.Empty;
             var args = $"+force_install_dir \"{profile.InstallDirectory}\" +login anonymous +app_update {game.SteamAppId}{betaBranch}{validateFlag} +quit";
 
-            onLog?.Invoke($"Starte SteamCMD: {args}");
-            progress?.Report(new SteamCmdProgress(0, "SteamCMD", $"Installiere/Aktualisiere {game.DisplayName} (App-ID {game.SteamAppId})..."));
+            const int maxAttempts = 2;
+            var exitCode = -1;
 
-            var exitCode = await RunSteamCmdProcessAsync(args, line =>
+            for (var attempt = 1; attempt <= maxAttempts; attempt++)
             {
-                onLog?.Invoke(line);
-                var pctMatch = ProgressPercentRegex().Match(line);
-                if (pctMatch.Success && double.TryParse(pctMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var pct))
+                cancellationToken.ThrowIfCancellationRequested();
+                var attemptLines = new List<string>();
+
+                if (attempt == 1)
                 {
-                    var stage = line.Contains("verifying", StringComparison.OrdinalIgnoreCase)
-                        ? "Verifiziere"
-                        : line.Contains("downloading", StringComparison.OrdinalIgnoreCase)
-                            ? "Download"
-                            : "Update";
-                    progress?.Report(new SteamCmdProgress(Math.Clamp(pct, 0, 100), stage, line.Trim()));
+                    onLog?.Invoke($"Starte SteamCMD: {args}");
+                    progress?.Report(new SteamCmdProgress(0, "SteamCMD", $"Installiere/Aktualisiere {game.DisplayName} (App-ID {game.SteamAppId})..."));
                 }
-            }, cancellationToken);
+                else
+                {
+                    onLog?.Invoke($"Temporärer SteamCMD-Fehler erkannt – starte automatischen Wiederholungsversuch ({attempt}/{maxAttempts})...");
+                    progress?.Report(new SteamCmdProgress(0, "Wiederholung", $"SteamCMD-Wiederholung ({attempt}/{maxAttempts}) für {game.DisplayName}..."));
+                }
+
+                exitCode = await RunSteamCmdProcessAsync(args, line =>
+                {
+                    attemptLines.Add(line);
+                    onLog?.Invoke(line);
+                    var pctMatch = ProgressPercentRegex().Match(line);
+                    if (pctMatch.Success && double.TryParse(pctMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var pct))
+                    {
+                        var stage = line.Contains("verifying", StringComparison.OrdinalIgnoreCase)
+                            ? "Verifiziere"
+                            : line.Contains("downloading", StringComparison.OrdinalIgnoreCase)
+                                ? "Download"
+                                : "Update";
+                        progress?.Report(new SteamCmdProgress(Math.Clamp(pct, 0, 100), stage, line.Trim()));
+                    }
+                }, cancellationToken);
+
+                if (exitCode == 0)
+                    break;
+
+                if (attempt < maxAttempts && IsTransientSteamCmdFailure(exitCode, attemptLines))
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken);
+                    continue;
+                }
+
+                break;
+            }
 
             var buildId = GetInstalledBuildId(profile.InstallDirectory, game.SteamAppId);
             if (!string.IsNullOrWhiteSpace(buildId))
@@ -248,6 +277,37 @@ public sealed partial class SteamCmdService
 
         await process.WaitForExitAsync(cancellationToken);
         return process.ExitCode;
+    }
+
+    public static bool IsTransientSteamCmdFailure(int exitCode, IReadOnlyList<string> outputLines)
+    {
+        if (exitCode == 0)
+            return false;
+
+        if (outputLines is not null && outputLines.Count > 0)
+        {
+            var joined = string.Join('\n', outputLines);
+            if (joined.Contains("Invalid Password", StringComparison.OrdinalIgnoreCase) ||
+                joined.Contains("Account Logon Denied", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (joined.Contains("0x202", StringComparison.OrdinalIgnoreCase) ||
+                joined.Contains("0x602", StringComparison.OrdinalIgnoreCase) ||
+                joined.Contains("0x212", StringComparison.OrdinalIgnoreCase) ||
+                joined.Contains("0x402", StringComparison.OrdinalIgnoreCase) ||
+                joined.Contains("No Connection", StringComparison.OrdinalIgnoreCase) ||
+                joined.Contains("Failed to request App info", StringComparison.OrdinalIgnoreCase) ||
+                joined.Contains("Timed out", StringComparison.OrdinalIgnoreCase) ||
+                joined.Contains("Timeout", StringComparison.OrdinalIgnoreCase) ||
+                joined.Contains("connection reset", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return exitCode is 7 or 8 or 10;
     }
 
     private static string? ExtractPublicBuildId(string appInfoOutput)

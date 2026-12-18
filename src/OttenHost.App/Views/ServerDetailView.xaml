@@ -746,31 +746,86 @@
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,10">
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="ASA Hybrid Mod-Manager" FontSize="15" FontWeight="Bold"
-                                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="ASA Hybrid Mod-Manager" FontSize="15" FontWeight="Bold"
+                                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                                            <Border Background="#451A03" BorderBrush="{StaticResource WarningAmberBrush}" BorderThickness="1"
+                                                    CornerRadius="4" Padding="6,1" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                    Visibility="{Binding HasUnsavedModChanges, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="Ungespeichert" FontSize="10.5" FontWeight="SemiBold" Foreground="#FDE68A" />
+                                            </Border>
+                                        </StackPanel>
                                         <TextBlock Text="{Binding ModStatusMessage}" FontSize="12"
                                                    Foreground="{StaticResource TextSecondaryBrush}" />
                                     </StackPanel>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
-                                        <Button Content="Metadaten laden (Offline / CurseForge)"
+                                        <Button Content="Alle an"
+                                                Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                                Command="{Binding EnableAllAsaModsCommand}"
+                                                Padding="10,5" Margin="0,0,6,0" />
+                                        <Button Content="Alle aus"
+                                                Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                                Command="{Binding DisableAllAsaModsCommand}"
+                                                Padding="10,5" Margin="0,0,6,0" />
+                                        <Button Content="IDs kopieren"
+                                                Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                                Command="{Binding CopyAsaModIdsCommand}"
+                                                Padding="10,5" Margin="0,0,6,0" />
+                                        <Button Content="Metadaten laden"
                                                 Style="{StaticResource SecondaryOutlineButtonStyle}"
                                                 Command="{Binding RefreshAsaModMetadataCommand}"
-                                                Margin="0,0,8,0" />
+                                                Margin="0,0,8,0"
+                                                ToolTip="Offline-Katalog oder CurseForge-API-Key verwenden" />
                                         <Button Content="Mods speichern &amp; syncen (.bak)"
                                                 Style="{StaticResource PrimaryButtonStyle}"
                                                 Command="{Binding SaveAsaModsCommand}" />
                                     </StackPanel>
                                 </DockPanel>
 
-                                <Grid>
+                                <Grid Margin="0,0,0,8">
                                     <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="260" />
+                                        <ColumnDefinition Width="10" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBox Text="{Binding BulkModIdsInput, UpdateSourceTrigger=PropertyChanged}"
+                                    <Grid Grid.Column="0">
+                                        <TextBox x:Name="AsaModSearchBox"
+                                                 Text="{Binding AsaModSearch, UpdateSourceTrigger=PropertyChanged}"
+                                                 Padding="10,7,28,7"
+                                                 ToolTip="Mod-Liste nach ID, Name oder Notiz filtern (Ctrl+F)" />
+                                        <TextBlock Text="Mods filtern..." Foreground="{StaticResource TextMutedBrush}" FontSize="12"
+                                                   IsHitTestVisible="False" VerticalAlignment="Center" Margin="11,0,28,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Text, ElementName=AsaModSearchBox}" Value="">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <Button Content="✕" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                Margin="0,0,6,0" Padding="5,2" FontSize="11" Background="Transparent" BorderThickness="0"
+                                                Foreground="{StaticResource TextMutedBrush}" Cursor="Hand" Click="ClearAsaModSearch_Click">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource BaseButtonStyle}">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Text, ElementName=AsaModSearchBox}" Value="">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </Grid>
+                                    <TextBox Grid.Column="2" Text="{Binding BulkModIdsInput, UpdateSourceTrigger=PropertyChanged}"
                                              ToolTip="Mod-IDs kommagetrennt oder mehrzeilig einfügen (z.B. 928597, 928793, 929420)"
                                              Margin="0,0,10,0" />
-                                    <Button Grid.Column="1" Content="+ Bulk-IDs hinzufügen"
+                                    <Button Grid.Column="3" Content="+ Bulk-IDs hinzufügen"
                                             Style="{StaticResource SecondaryOutlineButtonStyle}"
                                             Command="{Binding AddBulkAsaModsCommand}" />
                                 </Grid>
@@ -779,7 +834,7 @@
 
                         <Border Grid.Row="1" Background="{StaticResource BgCardBrush}"
                                 BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10">
-                            <ListView ItemsSource="{Binding AsaModItems}"
+                            <ListView ItemsSource="{Binding FilteredAsaMods}"
                                       Background="Transparent" BorderThickness="0"
                                       HorizontalContentAlignment="Stretch"
                                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
@@ -850,8 +905,39 @@
                                     <TextBlock Text="{Binding ModStatusMessage}" FontSize="12"
                                                Foreground="{StaticResource TextSecondaryBrush}" />
                                 </StackPanel>
-                                <TextBox Grid.Column="1" Text="{Binding MinecraftModSearch, UpdateSourceTrigger=PropertyChanged}"
-                                         Margin="0,0,12,0" ToolTip="Nach Mod-Dateiname filtern" />
+                                <Grid Grid.Column="1" Margin="0,0,12,0">
+                                    <TextBox x:Name="MinecraftModSearchBox"
+                                             Text="{Binding MinecraftModSearch, UpdateSourceTrigger=PropertyChanged}"
+                                             Padding="10,7,28,7"
+                                             ToolTip="Nach Mod-Dateiname filtern (Ctrl+F)" />
+                                    <TextBlock Text="Mods filtern (oder .jar hierhin ziehen)..." Foreground="{StaticResource TextMutedBrush}" FontSize="12"
+                                               IsHitTestVisible="False" VerticalAlignment="Center" Margin="11,0,28,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Text, ElementName=MinecraftModSearchBox}" Value="">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <Button Content="✕" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                            Margin="0,0,6,0" Padding="5,2" FontSize="11" Background="Transparent" BorderThickness="0"
+                                            Foreground="{StaticResource TextMutedBrush}" Cursor="Hand" Click="ClearMinecraftModSearch_Click">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource BaseButtonStyle}">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Text, ElementName=MinecraftModSearchBox}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                </Grid>
                                 <StackPanel Grid.Column="2" Orientation="Horizontal">
                                     <Button Content="Aktualisieren" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                             Command="{Binding RefreshMinecraftModsCommand}" Margin="0,0,8,0" />
@@ -864,8 +950,10 @@
                         </Border>
 
                         <Border Grid.Row="1" Background="{StaticResource BgCardBrush}"
-                                BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10">
+                                BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10"
+                                AllowDrop="True" DragOver="MinecraftMods_DragOver" Drop="MinecraftMods_Drop">
                             <ListView ItemsSource="{Binding FilteredMinecraftMods}"
+                                      AllowDrop="True" DragOver="MinecraftMods_DragOver" Drop="MinecraftMods_Drop"
                                       Background="Transparent" BorderThickness="0"
                                       HorizontalContentAlignment="Stretch"
                                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
@@ -918,25 +1006,32 @@
                                                     </TextBlock.Style>
                                                 </TextBlock>
                                             </Border>
-                                            <Button Grid.Column="3" Style="{StaticResource SecondaryOutlineButtonStyle}"
-                                                    Padding="12,5"
-                                                    Command="{Binding DataContext.ToggleMinecraftModCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    CommandParameter="{Binding}">
-                                                <Button.Content>
-                                                    <TextBlock>
-                                                        <TextBlock.Style>
-                                                            <Style TargetType="TextBlock">
-                                                                <Setter Property="Text" Value="Deaktivieren" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsEnabled}" Value="False">
-                                                                        <Setter Property="Text" Value="Aktivieren" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
-                                                </Button.Content>
-                                            </Button>
+                                            <StackPanel Grid.Column="3" Orientation="Horizontal">
+                                                <Button Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                                        Padding="12,5" Margin="0,0,6,0"
+                                                        Command="{Binding DataContext.ToggleMinecraftModCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}">
+                                                    <Button.Content>
+                                                        <TextBlock>
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Text" Value="Deaktivieren" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsEnabled}" Value="False">
+                                                                            <Setter Property="Text" Value="Aktivieren" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </Button.Content>
+                                                </Button>
+                                                <Button Content="Entfernen"
+                                                        Style="{StaticResource DangerOutlineButtonStyle}"
+                                                        Padding="10,5"
+                                                        Command="{Binding DataContext.DeleteMinecraftModCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}" />
+                                            </StackPanel>
                                         </Grid>
                                     </DataTemplate>
                                 </ListView.ItemTemplate>

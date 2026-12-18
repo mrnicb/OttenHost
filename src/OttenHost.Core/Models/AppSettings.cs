@@ -19,6 +19,15 @@ public sealed class AppSettings
     public string GitHubUpdateRepository { get; set; } = string.Empty;
     public bool AutoCheckAppUpdates { get; set; } = true;
     public DateTimeOffset? LastUpdateCheckUtc { get; set; }
+    public string SkippedUpdateVersion { get; set; } = string.Empty;
+    public double? WindowLeft { get; set; }
+    public double? WindowTop { get; set; }
+    public double? WindowWidth { get; set; }
+    public double? WindowHeight { get; set; }
+    public bool WindowMaximized { get; set; }
+    public double SidebarWidth { get; set; } = 264;
+    public bool SidebarCollapsed { get; set; }
+    public string DashboardSortMode { get; set; } = "OnlineFirst";
     public DiscordWebhookSettings DiscordWebhook { get; set; } = new();
     public DiscordBotSettings DiscordBot { get; set; } = new();
 }

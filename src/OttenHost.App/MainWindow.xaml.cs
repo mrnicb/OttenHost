@@ -1,6 +1,11 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
+using OttenHost.Core;
 using OttenHost.Services;
 using OttenHost.ViewModels;
 using OttenHost.Views;
@@ -36,12 +41,91 @@ public partial class MainWindow : Window
         viewModel.OpenNewServerRequested += OpenNewServerWizard;
         viewModel.OpenServerImportRequested += OpenServerImportWizard;
         Loaded += async (_, _) => await EnsureInitializedAsync();
+        PreviewKeyDown += MainWindow_PreviewKeyDown;
+
+        RestoreWindowPlacement(startMinimized);
+        SyncSidebarColumnWidth();
 
         if (startMinimized)
         {
             WindowState = WindowState.Minimized;
             ShowInTaskbar = false;
         }
+        else if (_viewModel.Settings.WindowMaximized)
+        {
+            SourceInitialized += (_, _) => WindowState = WindowState.Maximized;
+        }
+    }
+
+    private void RestoreWindowPlacement(bool startMinimized)
+    {
+        var s = _viewModel.Settings;
+        if (!s.WindowLeft.HasValue || !s.WindowTop.HasValue || !s.WindowWidth.HasValue || !s.WindowHeight.HasValue)
+            return;
+
+        var screens = new List<RectBounds>
+        {
+            new(SystemParameters.VirtualScreenLeft,
+                SystemParameters.VirtualScreenTop,
+                SystemParameters.VirtualScreenWidth,
+                SystemParameters.VirtualScreenHeight)
+        };
+        var primary = new RectBounds(
+            SystemParameters.WorkArea.Left,
+            SystemParameters.WorkArea.Top,
+            SystemParameters.WorkArea.Width,
+            SystemParameters.WorkArea.Height);
+
+        var clamped = WindowPlacementHelper.ClampToVirtualWorkArea(
+            new RectBounds(s.WindowLeft.Value, s.WindowTop.Value, s.WindowWidth.Value, s.WindowHeight.Value),
+            screens,
+            primary,
+            MinWidth,
+            MinHeight);
+
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = clamped.Left;
+        Top = clamped.Top;
+        Width = clamped.Width;
+        Height = clamped.Height;
+
+        if (startMinimized)
+            ShowInTaskbar = false;
+    }
+
+    private void SaveWindowPlacement()
+    {
+        try
+        {
+            var bounds = WindowState == WindowState.Normal
+                ? new Rect(Left, Top, Width, Height)
+                : RestoreBounds;
+
+            if (bounds.Width >= 400 && bounds.Height >= 300 && double.IsFinite(bounds.Left) && double.IsFinite(bounds.Top))
+            {
+                _viewModel.Settings.WindowLeft = bounds.Left;
+                _viewModel.Settings.WindowTop = bounds.Top;
+                _viewModel.Settings.WindowWidth = bounds.Width;
+                _viewModel.Settings.WindowHeight = bounds.Height;
+                _viewModel.Settings.WindowMaximized = WindowState == WindowState.Maximized;
+                _viewModel.DataStore.SaveSettings(_viewModel.Settings);
+            }
+        }
+        catch
+        {
+            // Best-effort window placement persistence
+        }
+    }
+
+    private void SyncSidebarColumnWidth()
+    {
+        SidebarColumn.Width = new GridLength(_viewModel.IsSidebarCollapsed ? 64 : _viewModel.SidebarWidth);
+    }
+
+    private void SidebarSplitter_DragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        if (!_viewModel.IsSidebarCollapsed)
+            _viewModel.UpdateSidebarWidth(SidebarColumn.Width.Value);
     }
 
     public void InitializeInBackgroundAsync()
@@ -63,6 +147,157 @@ public partial class MainWindow : Window
     {
         if (e.PropertyName is nameof(MainViewModel.OnlineServersCount) or nameof(MainViewModel.TotalServersCount))
             _trayIcon.UpdateStatus(_viewModel.OnlineServersCount, _viewModel.TotalServersCount);
+        else if (e.PropertyName is nameof(MainViewModel.IsSidebarCollapsed) or nameof(MainViewModel.SidebarWidth))
+            SyncSidebarColumnWidth();
+    }
+
+    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.S && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+        {
+            if (HandleShortcutSave())
+                e.Handled = true;
+        }
+        else if (e.Key == Key.F && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+        {
+            if (FocusActiveSearchBox())
+                e.Handled = true;
+        }
+        else if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            HandleShortcutRefresh();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            if (HandleShortcutEscape())
+                e.Handled = true;
+        }
+    }
+
+    private bool HandleShortcutSave()
+    {
+        if (_viewModel.IsSettingsActive)
+        {
+            _viewModel.SaveGlobalSettingsCommand.Execute(null);
+            return true;
+        }
+
+        if (_viewModel.IsClustersActive)
+        {
+            _viewModel.Clusters.SaveClusterCommand.Execute(null);
+            return true;
+        }
+
+        if (_viewModel.IsServerDetailActive && _viewModel.SelectedServer is { } server)
+        {
+            var tab = FindVisibleVisualChild<TabControl>(this);
+            var header = (tab?.SelectedItem as TabItem)?.Header?.ToString() ?? string.Empty;
+            if (header.Contains("Konfiguration", StringComparison.OrdinalIgnoreCase))
+            {
+                server.ConfigEditor.SaveConfigCommand.Execute(null);
+                return true;
+            }
+            if (header.Contains("Mods", StringComparison.OrdinalIgnoreCase) && server.SupportsMods)
+            {
+                _ = server.SaveAsaModsCommand.ExecuteAsync(null);
+                return true;
+            }
+            _ = server.SaveProfileSettingsCommand.ExecuteAsync(null);
+            return true;
+        }
+
+        return false;
+    }
+
+    private bool FocusActiveSearchBox()
+    {
+        var targetNames = new HashSet<string>(StringComparer.Ordinal);
+        if (_viewModel.IsDashboardActive)
+            targetNames.Add("DashboardSearchBox");
+        else if (_viewModel.IsBlueprintsActive)
+            targetNames.Add("BlueprintSearchBox");
+        else if (_viewModel.IsServerDetailActive)
+        {
+            targetNames.Add("ConfigSearchBox");
+            targetNames.Add("AsaModSearchBox");
+            targetNames.Add("MinecraftModSearchBox");
+        }
+
+        foreach (var box in FindVisibleVisualChildren<TextBox>(this))
+        {
+            if (targetNames.Contains(box.Name))
+            {
+                box.Focus();
+                box.SelectAll();
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void HandleShortcutRefresh()
+    {
+        if (_viewModel.IsDashboardActive || _viewModel.IsBackupsActive)
+            _ = _viewModel.RefreshAllBackupsAsync();
+        else if (_viewModel.IsClustersActive)
+            _viewModel.Clusters.Refresh();
+        else if (_viewModel.IsBlueprintsActive)
+            _viewModel.Blueprints.Refresh();
+        else if (_viewModel.IsTrashActive)
+            _viewModel.NavigateTrash();
+        else if (_viewModel.IsServerDetailActive && _viewModel.SelectedServer is { } server)
+        {
+            server.RefreshBackups();
+            if (server.SupportsJavaRuntime)
+                server.RefreshMinecraftMods();
+        }
+        _viewModel.ShowToast("Ansicht aktualisiert (F5).");
+    }
+
+    private bool HandleShortcutEscape()
+    {
+        if (Keyboard.FocusedElement is TextBox focusedBox && !string.IsNullOrEmpty(focusedBox.Text) &&
+            focusedBox.Name is "DashboardSearchBox" or "ConfigSearchBox" or "AsaModSearchBox" or "MinecraftModSearchBox" or "BlueprintSearchBox")
+        {
+            focusedBox.Text = string.Empty;
+            return true;
+        }
+
+        if (_viewModel.IsServerDetailActive && _viewModel.SelectedServer is { ConfigEditor.IsDiffPanelVisible: true } srv)
+        {
+            srv.ConfigEditor.IsDiffPanelVisible = false;
+            return true;
+        }
+
+        if (_viewModel.IsToastVisible)
+        {
+            _viewModel.DismissToastCommand.Execute(null);
+            return true;
+        }
+
+        return false;
+    }
+
+    private static T? FindVisibleVisualChild<T>(DependencyObject parent) where T : FrameworkElement
+        => FindVisibleVisualChildren<T>(parent).FirstOrDefault();
+
+    private static IEnumerable<T> FindVisibleVisualChildren<T>(DependencyObject parent) where T : FrameworkElement
+    {
+        var count = VisualTreeHelper.GetChildrenCount(parent);
+        for (int i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is FrameworkElement fe && !fe.IsVisible)
+                continue;
+
+            if (child is T typed)
+                yield return typed;
+
+            foreach (var sub in FindVisibleVisualChildren<T>(child))
+                yield return sub;
+        }
     }
 
     public void RestoreFromTrayOrBackground()
@@ -247,6 +482,7 @@ public partial class MainWindow : Window
             return;
 
         _resourcesDisposed = true;
+        SaveWindowPlacement();
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _trayIcon.Dispose();
         _viewModel.Dispose();

@@ -51,13 +51,47 @@ jobs:
             -p:FileVersion="$($env:RELEASE_VERSION).0" `
             -p:InformationalVersion=$env:RELEASE_VERSION
 
+      - name: Build Inno Setup Installer (OttenHost-Setup.exe)
+        shell: pwsh
+        run: |
+          function Resolve-IsccPath {
+            $cmd = Get-Command iscc -ErrorAction SilentlyContinue
+            if ($cmd) { return $cmd.Source }
+            foreach ($p in @(
+              "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+              "C:\Program Files\Inno Setup 6\ISCC.exe"
+            )) {
+              if (Test-Path $p) { return $p }
+            }
+            return $null
+          }
+
+          $iscc = Resolve-IsccPath
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = Resolve-IsccPath
+          }
+          if (-not $iscc) {
+            throw "ISCC.exe (Inno Setup 6) konnte nicht gefunden werden."
+          }
+
+          Write-Host "Using ISCC: $iscc"
+          & $iscc "/DMyAppVersion=$env:RELEASE_VERSION" "installer/OttenHost.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "publish/installer/OttenHost-Setup.exe")) {
+            throw "OttenHost-Setup.exe wurde nicht erzeugt."
+          }
+
       - name: Generate SHA256SUMS.txt
         shell: pwsh
         run: |
           $exe = "publish/win-x64/OttenHost.exe"
+          $setup = "publish/installer/OttenHost-Setup.exe"
           $sumFile = "publish/win-x64/SHA256SUMS.txt"
-          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          [System.IO.File]::WriteAllText($sumFile, "$hash  OttenHost.exe`n", (New-Object System.Text.UTF8Encoding $false))
+          $exeHash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $setupHash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+          $lines = "$exeHash  OttenHost.exe`n$setupHash  OttenHost-Setup.exe`n"
+          [System.IO.File]::WriteAllText($sumFile, $lines, (New-Object System.Text.UTF8Encoding $false))
           Get-Content $sumFile
 
       - name: Create GitHub Release
@@ -82,11 +116,11 @@ jobs:
           }
 
           if (Test-Path $notesFile) {
-            gh release create $tag "publish/win-x64/OttenHost.exe" "publish/win-x64/SHA256SUMS.txt" `
+            gh release create $tag "publish/win-x64/OttenHost.exe" "publish/installer/OttenHost-Setup.exe" "publish/win-x64/SHA256SUMS.txt" `
               --title "OttenHost $tag" `
               --notes-file $notesFile
           } else {
-            gh release create $tag "publish/win-x64/OttenHost.exe" "publish/win-x64/SHA256SUMS.txt" `
+            gh release create $tag "publish/win-x64/OttenHost.exe" "publish/installer/OttenHost-Setup.exe" "publish/win-x64/SHA256SUMS.txt" `
               --title "OttenHost $tag" `
               --generate-notes
           }

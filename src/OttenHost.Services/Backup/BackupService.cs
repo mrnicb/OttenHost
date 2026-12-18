@@ -115,66 +115,84 @@ public sealed partial class BackupService
 
         var backupDir = GetBackupDirectory(profile);
         Directory.CreateDirectory(backupDir);
+        CleanupStaleTemporaryBackups(backupDir);
 
         var zipPath = BuildUniqueBackupPath(backupDir, profile, game);
+        var tmpZipPath = zipPath + ".tmp";
         var normalizedTrigger = string.IsNullOrWhiteSpace(trigger) ? "Manuell" : trigger.Trim();
         var normalizedNote = note?.Trim() ?? string.Empty;
 
-        await Task.Run(() =>
+        try
         {
-            var allFiles = new List<(string SourceFile, string EntryName)>();
-
-            foreach (var dir in saveDirs)
+            await Task.Run(() =>
             {
-                var rootLabel = saveDirs.Count > 1 ? new DirectoryInfo(dir).Name : string.Empty;
-                foreach (var file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+                var allFiles = new List<(string SourceFile, string EntryName)>();
+                long estimatedSourceBytes = 0;
+
+                foreach (var dir in saveDirs)
                 {
-                    var rel = Path.GetRelativePath(dir, file);
-                    var subPath = string.IsNullOrEmpty(rootLabel) ? rel : Path.Combine(rootLabel, rel);
-                    allFiles.Add((file, Path.Combine("saves", subPath).Replace('\\', '/')));
+                    var rootLabel = saveDirs.Count > 1 ? new DirectoryInfo(dir).Name : string.Empty;
+                    foreach (var file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+                    {
+                        var rel = Path.GetRelativePath(dir, file);
+                        var subPath = string.IsNullOrEmpty(rootLabel) ? rel : Path.Combine(rootLabel, rel);
+                        allFiles.Add((file, Path.Combine("saves", subPath).Replace('\\', '/')));
+                        try { estimatedSourceBytes += new FileInfo(file).Length; } catch { }
+                    }
                 }
-            }
 
-            foreach (var (relCfg, fullCfg) in configFiles)
-            {
-                allFiles.Add((fullCfg, Path.Combine("configs", relCfg).Replace('\\', '/')));
-            }
+                foreach (var (relCfg, fullCfg) in configFiles)
+                {
+                    allFiles.Add((fullCfg, Path.Combine("configs", relCfg).Replace('\\', '/')));
+                    try { estimatedSourceBytes += new FileInfo(fullCfg).Length; } catch { }
+                }
 
-            if (File.Exists(zipPath))
-                File.Delete(zipPath);
+                EnsureSufficientDiskSpace(backupDir, estimatedSourceBytes);
 
-            using var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create);
+                if (File.Exists(tmpZipPath))
+                    File.Delete(tmpZipPath);
 
-            // Embed ownership manifest so ServerId/ServerName/MapName remain intact even if files are moved
-            var manifest = new ZipBackupManifest
-            {
-                ServerId = profile.Id,
-                ServerName = profile.Name,
-                GameId = game.Id,
-                MapName = profile.MapName,
-                Trigger = normalizedTrigger,
-                Note = normalizedNote,
-                CreatedAtUtc = DateTimeOffset.UtcNow
-            };
-            var manifestEntry = archive.CreateEntry(ZipManifestEntryName, CompressionLevel.Optimal);
-            using (var ms = manifestEntry.Open())
-            {
-                var manifestBytes = new UTF8Encoding(false).GetBytes(JsonSerializer.Serialize(manifest, MetaJsonOptions));
-                ms.Write(manifestBytes, 0, manifestBytes.Length);
-            }
+                using (var archive = ZipFile.Open(tmpZipPath, ZipArchiveMode.Create))
+                {
+                    // Embed ownership manifest so ServerId/ServerName/MapName remain intact even if files are moved
+                    var manifest = new ZipBackupManifest
+                    {
+                        ServerId = profile.Id,
+                        ServerName = profile.Name,
+                        GameId = game.Id,
+                        MapName = profile.MapName,
+                        Trigger = normalizedTrigger,
+                        Note = normalizedNote,
+                        CreatedAtUtc = DateTimeOffset.UtcNow
+                    };
+                    var manifestEntry = archive.CreateEntry(ZipManifestEntryName, CompressionLevel.Optimal);
+                    using (var ms = manifestEntry.Open())
+                    {
+                        var manifestBytes = new UTF8Encoding(false).GetBytes(JsonSerializer.Serialize(manifest, MetaJsonOptions));
+                        ms.Write(manifestBytes, 0, manifestBytes.Length);
+                    }
 
-            var total = Math.Max(1, allFiles.Count);
-            for (var i = 0; i < allFiles.Count; i++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var (sourceFile, entryName) = allFiles[i];
-                var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
-                using var entryStream = entry.Open();
-                using var fs = new FileStream(sourceFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                fs.CopyTo(entryStream);
-                progress?.Report((i + 1) * 100.0 / total);
-            }
-        }, cancellationToken);
+                    var total = Math.Max(1, allFiles.Count);
+                    for (var i = 0; i < allFiles.Count; i++)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var (sourceFile, entryName) = allFiles[i];
+                        var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
+                        using var entryStream = entry.Open();
+                        using var fs = new FileStream(sourceFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                        fs.CopyTo(entryStream);
+                        progress?.Report((i + 1) * 100.0 / total);
+                    }
+                }
+
+                File.Move(tmpZipPath, zipPath, overwrite: true);
+            }, cancellationToken);
+        }
+        catch
+        {
+            try { if (File.Exists(tmpZipPath)) File.Delete(tmpZipPath); } catch { }
+            throw;
+        }
 
         var meta = LoadMetadata(backupDir);
         var fileName = Path.GetFileName(zipPath);
@@ -678,5 +696,63 @@ public sealed partial class BackupService
         var invalid = Path.GetInvalidFileNameChars();
         var cleaned = new string(name.Select(c => invalid.Contains(c) || c == ' ' ? '_' : c).ToArray()).Trim('_');
         return string.IsNullOrWhiteSpace(cleaned) ? "Server" : cleaned;
+    }
+
+    public static void EnsureSufficientDiskSpace(
+        string targetDirectory,
+        long estimatedSourceBytes,
+        Func<string, long?>? getAvailableFreeBytes = null)
+    {
+        if (string.IsNullOrWhiteSpace(targetDirectory))
+            return;
+
+        long? freeBytes = null;
+        if (getAvailableFreeBytes is not null)
+        {
+            freeBytes = getAvailableFreeBytes(targetDirectory);
+        }
+        else
+        {
+            try
+            {
+                var full = Path.GetFullPath(targetDirectory);
+                var root = Path.GetPathRoot(full);
+                if (!string.IsNullOrWhiteSpace(root) && !root.StartsWith(@"\\", StringComparison.Ordinal))
+                    freeBytes = new DriveInfo(root).AvailableFreeSpace;
+            }
+            catch
+            {
+                // Ignore DriveInfo failures on UNC/virtual paths
+            }
+        }
+
+        if (!freeBytes.HasValue)
+            return;
+
+        var requiredBytes = Math.Max(16L * 1024 * 1024, (long)(estimatedSourceBytes * 1.15) + (16L * 1024 * 1024));
+        if (freeBytes.Value < requiredBytes)
+        {
+            var reqMb = requiredBytes / (1024.0 * 1024.0);
+            var freeMb = freeBytes.Value / (1024.0 * 1024.0);
+            throw new IOException($"Nicht genügend freier Speicherplatz im Backup-Ziel '{targetDirectory}' (benötigt ca. {reqMb:F0} MB, verfügbar: {freeMb:F0} MB).");
+        }
+    }
+
+    private static void CleanupStaleTemporaryBackups(string backupDir)
+    {
+        try
+        {
+            if (!Directory.Exists(backupDir))
+                return;
+
+            foreach (var tmpFile in Directory.EnumerateFiles(backupDir, "*.zip.tmp", SearchOption.TopDirectoryOnly))
+            {
+                try { File.Delete(tmpFile); } catch { }
+            }
+        }
+        catch
+        {
+            // Best-effort cleanup
+        }
     }
 }

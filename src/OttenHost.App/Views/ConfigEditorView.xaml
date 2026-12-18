@@ -35,10 +35,52 @@
                               DisplayMemberPath="DisplayName"
                               Margin="0,0,10,0" />
 
-                    <TextBox Grid.Column="1"
-                             Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                             ToolTip="Live-Suche nach Parametername, Key oder Beschreibung..."
-                             Margin="0,0,10,0" />
+                    <Grid Grid.Column="1" Margin="0,0,10,0">
+                        <TextBox x:Name="ConfigSearchBox"
+                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                 Padding="10,7,28,7"
+                                 ToolTip="Live-Suche nach Parametername, Key oder Beschreibung (Ctrl+F)" />
+                        <TextBlock Text="Parameter / Key suchen (Ctrl+F)..."
+                                   Foreground="{StaticResource TextMutedBrush}"
+                                   FontSize="12"
+                                   IsHitTestVisible="False"
+                                   VerticalAlignment="Center"
+                                   Margin="11,0,28,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text, ElementName=ConfigSearchBox}" Value="">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Button Content="✕"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Margin="0,0,6,0"
+                                Padding="5,2"
+                                FontSize="11"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Foreground="{StaticResource TextMutedBrush}"
+                                Cursor="Hand"
+                                ToolTip="Suche leeren"
+                                Command="{Binding ClearSearchCommand}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource BaseButtonStyle}">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text, ElementName=ConfigSearchBox}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </Grid>
 
                     <CheckBox Grid.Column="2"
                               Content="Nur geänderte"
@@ -244,50 +286,87 @@
                     </ScrollViewer>
                 </Border>
 
-                <!-- Settings Cards -->
-                <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Background="{StaticResource BgWindowBrush}" Padding="0,0,4,0">
-                    <ItemsControl ItemsSource="{Binding FilteredFields}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Style="{StaticResource CardBorderStyle}" Padding="16,12" Margin="0,0,0,8">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="1.15*" MinWidth="240" />
-                                            <ColumnDefinition Width="1.35*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
+                <!-- Virtualized Settings Cards -->
+                <ListBox Grid.Column="2"
+                         ItemsSource="{Binding FilteredFields}"
+                         Background="{StaticResource BgWindowBrush}"
+                         BorderThickness="0"
+                         Padding="0,0,4,0"
+                         HorizontalContentAlignment="Stretch"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         ScrollViewer.CanContentScroll="True"
+                         VirtualizingPanel.IsVirtualizing="True"
+                         VirtualizingPanel.VirtualizationMode="Recycling"
+                         VirtualizingPanel.ScrollUnit="Pixel">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="Margin" Value="0" />
+                            <Setter Property="BorderThickness" Value="0" />
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Focusable" Value="False" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <ContentPresenter HorizontalAlignment="Stretch" />
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Padding="16,12" Margin="0,0,0,8">
+                                <Border.Style>
+                                    <Style TargetType="Border" BasedOn="{StaticResource CardBorderStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasValidationError}" Value="True">
+                                                <Setter Property="BorderBrush" Value="{StaticResource DangerRedBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="1.15*" MinWidth="240" />
+                                        <ColumnDefinition Width="1.35*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
 
-                                        <!-- Label, Badges & German Description -->
-                                        <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
-                                            <WrapPanel Orientation="Horizontal" Margin="0,0,0,3">
-                                                <TextBlock Text="{Binding Schema.DisplayName}" FontWeight="SemiBold"
-                                                           Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,8,0" />
-                                                <Border Background="#1E3A5F" CornerRadius="4" Padding="6,1" Margin="0,0,6,0"
-                                                        Visibility="{Binding IsModifiedFromLoaded, Converter={StaticResource BoolToVis}}">
-                                                    <TextBlock Text="Geändert" FontSize="10" FontWeight="SemiBold" Foreground="#93C5FD" />
-                                                </Border>
-                                                <Border Background="{StaticResource BgInputBrush}" BorderBrush="{StaticResource BorderSubtleBrush}"
-                                                        BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="0,0,6,0"
-                                                        Visibility="{Binding IsDefaultUnset, Converter={StaticResource BoolToVis}}">
-                                                    <TextBlock Text="Standard (nicht gesetzt)" FontSize="10" Foreground="{StaticResource TextMutedBrush}" />
-                                                </Border>
-                                                <Border Background="#1B2E26" CornerRadius="4" Padding="6,1"
-                                                        Visibility="{Binding HasDirectionHint, Converter={StaticResource BoolToVis}}">
-                                                    <TextBlock Text="{Binding DirectionHint}" FontSize="10" Foreground="#86EFAC" />
-                                                </Border>
-                                            </WrapPanel>
+                                    <!-- Label, Badges & German Description -->
+                                    <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                                        <WrapPanel Orientation="Horizontal" Margin="0,0,0,3">
+                                            <TextBlock Text="{Binding Schema.DisplayName}" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,8,0" />
+                                            <Border Background="#1E3A5F" CornerRadius="4" Padding="6,1" Margin="0,0,6,0"
+                                                    Visibility="{Binding IsModifiedFromLoaded, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="Geändert" FontSize="10" FontWeight="SemiBold" Foreground="#93C5FD" />
+                                            </Border>
+                                            <Border Background="{StaticResource BgInputBrush}" BorderBrush="{StaticResource BorderSubtleBrush}"
+                                                    BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="0,0,6,0"
+                                                    Visibility="{Binding IsDefaultUnset, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="Standard (nicht gesetzt)" FontSize="10" Foreground="{StaticResource TextMutedBrush}" />
+                                            </Border>
+                                            <Border Background="#1B2E26" CornerRadius="4" Padding="6,1"
+                                                    Visibility="{Binding HasDirectionHint, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="{Binding DirectionHint}" FontSize="10" Foreground="#86EFAC" />
+                                            </Border>
+                                        </WrapPanel>
 
-                                            <TextBlock Text="{Binding Schema.Description}" FontSize="12"
-                                                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Schema.Description}" FontSize="12"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
 
-                                            <TextBlock FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,4,0,0">
-                                                <Run Text="{Binding Schema.Key, Mode=OneWay}" FontFamily="Consolas" />
-                                                <Run Text="  ·  Standard: " /><Run Text="{Binding DefaultLabel, Mode=OneWay}" />
-                                            </TextBlock>
-                                        </StackPanel>
+                                        <TextBlock FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,4,0,0">
+                                            <Run Text="{Binding Schema.Key, Mode=OneWay}" FontFamily="Consolas" />
+                                            <Run Text="  ·  Standard: " /><Run Text="{Binding DefaultLabel, Mode=OneWay}" />
+                                        </TextBlock>
+                                    </StackPanel>
 
-                                        <!-- Type-Specific Controls -->
-                                        <Grid Grid.Column="1" VerticalAlignment="Center">
+                                    <!-- Type-Specific Controls + Inline Validation Caption -->
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <Grid>
                                             <!-- Bool: Toggle Switch -->
                                             <CheckBox Style="{StaticResource ToggleSwitchCheckBoxStyle}"
                                                       IsChecked="{Binding BoolValue, Mode=TwoWay}"
@@ -338,16 +417,23 @@
                                                      Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}" />
                                         </Grid>
 
-                                        <Button Grid.Column="2" Content="↺" Style="{StaticResource SecondaryOutlineButtonStyle}"
-                                                ToolTip="Auf Standard zurücksetzen"
-                                                Command="{Binding ResetToDefaultCommand}"
-                                                Padding="10,6" Margin="10,0,0,0" VerticalAlignment="Center" />
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
+                                        <TextBlock Text="{Binding ValidationMessage}"
+                                                   Foreground="#FCA5A5"
+                                                   FontSize="11"
+                                                   TextWrapping="Wrap"
+                                                   Margin="2,4,0,0"
+                                                   Visibility="{Binding HasValidationError, Converter={StaticResource BoolToVis}}" />
+                                    </StackPanel>
+
+                                    <Button Grid.Column="2" Content="↺" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                            ToolTip="Auf Standard zurücksetzen"
+                                            Command="{Binding ResetToDefaultCommand}"
+                                            Padding="10,6" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
             </Grid>
 
             <!-- Split Resizer -->
