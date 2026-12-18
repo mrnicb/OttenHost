@@ -17,15 +17,15 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel>
-                    <TextBlock Text="Blueprints &amp; Vorlagen" FontSize="26" FontWeight="Bold"
+                    <TextBlock Text="{DynamicResource Blueprints_Title}" FontSize="26" FontWeight="Bold"
                                Foreground="{StaticResource TextPrimaryBrush}" />
-                    <TextBlock Text="Wiederverwendbare Vorlagen für Mods, Server-Raten und Automatisierungs-Regeln – JSON-basiert und teilbar"
+                    <TextBlock Text="{DynamicResource Blueprints_Subtitle}"
                                Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="Aktualisieren" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                    <Button Content="{DynamicResource Common_Refresh}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                             Command="{Binding RefreshCommand}" Margin="0,0,10,0" />
-                    <Button Content="JSON importieren" Style="{StaticResource PrimaryButtonStyle}"
+                    <Button Content="{DynamicResource Blueprints_ImportJson}" Style="{StaticResource PrimaryButtonStyle}"
                             Command="{Binding ImportBlueprintCommand}" />
                 </StackPanel>
             </Grid>
@@ -39,7 +39,7 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
-                        <Button Content="Alle" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                        <Button Content="{DynamicResource Common_All}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                 Command="{Binding SetGameFilterCommand}" CommandParameter="ALL" Margin="0,0,6,0" />
                         <Button Content="ARK: Survival Ascended" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                 Command="{Binding SetGameFilterCommand}" CommandParameter="asa" Margin="0,0,6,0" />
@@ -58,11 +58,11 @@
             <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}" Padding="40"
                     Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
                 <StackPanel HorizontalAlignment="Center">
-                    <TextBlock Text="Noch keine Blueprints vorhanden" FontSize="17" FontWeight="Bold"
+                    <TextBlock Text="{DynamicResource Blueprints_EmptyTitle}" FontSize="17" FontWeight="Bold"
                                Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Center" />
-                    <TextBlock Text="Öffne einen bestehenden Server und klicke auf „Als Blueprint speichern“, oder importiere eine vorhandene JSON-Vorlage."
+                    <TextBlock Text="{DynamicResource Blueprints_EmptyDesc}"
                                Foreground="{StaticResource TextSecondaryBrush}" Margin="0,6,0,16" HorizontalAlignment="Center" TextWrapping="Wrap" />
-                    <Button Content="Blueprint-JSON importieren" Style="{StaticResource PrimaryButtonStyle}"
+                    <Button Content="{DynamicResource Blueprints_ImportBtn}" Style="{StaticResource PrimaryButtonStyle}"
                             Command="{Binding ImportBlueprintCommand}" HorizontalAlignment="Center" />
                 </StackPanel>
             </Border>
@@ -104,19 +104,19 @@
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button Content="Auf Server anwenden" Style="{StaticResource PrimaryButtonStyle}"
+                                    <Button Content="{DynamicResource Blueprints_ApplyToServer}" Style="{StaticResource PrimaryButtonStyle}"
                                             Command="{Binding DataContext.ApplyToServerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}" Margin="0,0,8,0" />
-                                    <Button Content="Bearbeiten" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                    <Button Content="{DynamicResource Common_Edit}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                             Command="{Binding DataContext.EditBlueprintCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}" Margin="0,0,6,0" />
-                                    <Button Content="Duplizieren" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                    <Button Content="{DynamicResource Common_Duplicate}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                             Command="{Binding DataContext.DuplicateBlueprintCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}" Margin="0,0,6,0" />
-                                    <Button Content="Exportieren" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                    <Button Content="{DynamicResource Common_Export}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                             Command="{Binding DataContext.ExportBlueprintCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}" Margin="0,0,6,0" />
-                                    <Button Content="Löschen" Style="{StaticResource DangerOutlineButtonStyle}"
+                                    <Button Content="{DynamicResource Common_Delete}" Style="{StaticResource DangerOutlineButtonStyle}"
                                             Command="{Binding DataContext.DeleteBlueprintCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}" />
                                 </StackPanel>

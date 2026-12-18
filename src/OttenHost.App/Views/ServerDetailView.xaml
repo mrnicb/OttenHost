@@ -36,8 +36,8 @@
                                    TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
                         <TextBlock Foreground="{StaticResource TextSecondaryBrush}" FontSize="12.5" Margin="0,3,0,0"
                                    TextTrimming="CharacterEllipsis">
-                            <Run Text="Spiel: " Foreground="{StaticResource TextMutedBrush}" /><Run Text="{Binding GameDisplayName, Mode=OneWay}" Foreground="{StaticResource TextBodyBrush}" />
-                            <Run Text="  ·  Spieler: " Foreground="{StaticResource TextMutedBrush}" /><Run Text="{Binding PlayerCountDisplay, Mode=OneWay}" Foreground="{StaticResource TextBodyBrush}" />
+                            <Run Text="{DynamicResource Detail_GameLabel}" Foreground="{StaticResource TextMutedBrush}" /><Run Text="{Binding GameDisplayName, Mode=OneWay}" Foreground="{StaticResource TextBodyBrush}" />
+                            <Run Text="{DynamicResource Detail_PlayersLabel}" Foreground="{StaticResource TextMutedBrush}" /><Run Text="{Binding PlayerCountDisplay, Mode=OneWay}" Foreground="{StaticResource TextBodyBrush}" />
                             <Run Text="  ·  CPU: " Foreground="{StaticResource TextMutedBrush}" /><Run Text="{Binding CpuDisplay, Mode=OneWay}" Foreground="{StaticResource TextBodyBrush}" />
                             <Run Text="  ·  RAM: " Foreground="{StaticResource TextMutedBrush}" /><Run Text="{Binding MemoryDisplay, Mode=OneWay}" Foreground="{StaticResource TextBodyBrush}" />
                         </TextBlock>
@@ -48,8 +48,8 @@
                                 Background="#2A1B0A" BorderThickness="1"
                                 BorderBrush="{StaticResource WarningAmberBrush}"
                                 Visibility="{Binding SecretNeedsReentry, Converter={StaticResource BoolToVis}}"
-                                ToolTip="Gespeicherte Passwörter/Tokens konnten unter diesem Windows-Benutzer nicht entschlüsselt werden. Bitte neu eintragen und speichern.">
-                            <TextBlock Text="⚠ Zugangsdaten neu eingeben"
+                                ToolTip="{DynamicResource Badge_Reentry_Tip}">
+                            <TextBlock Text="{DynamicResource Badge_Reentry}"
                                        Foreground="#FDE68A" FontWeight="SemiBold" FontSize="11.5" />
                         </Border>
                         <Border CornerRadius="14" Padding="12,5" MinWidth="88"
@@ -77,33 +77,33 @@
 
                     <!-- Primäre Laufzeit-Aktionen -->
                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Content="Start" Style="{StaticResource SuccessButtonStyle}" Command="{Binding StartCommand}" IsEnabled="{Binding CanStart}" Margin="0,0,8,0" />
-                        <Button Content="Stop" Style="{StaticResource DangerButtonStyle}" Command="{Binding StopCommand}" IsEnabled="{Binding CanStop}" Margin="0,0,8,0" />
-                        <Button Content="Neustart" Style="{StaticResource SecondaryOutlineButtonStyle}" Command="{Binding RestartCommand}" IsEnabled="{Binding IsRunningOrStarting}" Margin="0,0,8,0" />
-                        <Button Content="Kill" Style="{StaticResource SecondaryOutlineButtonStyle}" Command="{Binding ForceStopCommand}" IsEnabled="{Binding CanStop}" ToolTip="Prozess sofort beenden" />
+                        <Button Content="{DynamicResource Common_Start}" Style="{StaticResource SuccessButtonStyle}" Command="{Binding StartCommand}" IsEnabled="{Binding CanStart}" Margin="0,0,8,0" />
+                        <Button Content="{DynamicResource Common_Stop}" Style="{StaticResource DangerButtonStyle}" Command="{Binding StopCommand}" IsEnabled="{Binding CanStop}" Margin="0,0,8,0" />
+                        <Button Content="{DynamicResource Common_Restart}" Style="{StaticResource SecondaryOutlineButtonStyle}" Command="{Binding RestartCommand}" IsEnabled="{Binding IsRunningOrStarting}" Margin="0,0,8,0" />
+                        <Button Content="{DynamicResource Common_Kill}" Style="{StaticResource SecondaryOutlineButtonStyle}" Command="{Binding ForceStopCommand}" IsEnabled="{Binding CanStop}" ToolTip="Prozess sofort beenden" />
                     </StackPanel>
 
                     <!-- Wartungs-Aktionen -->
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <Border Width="1" Height="24" Background="{StaticResource BorderSubtleBrush}" Margin="16,0" />
                         <StackPanel Orientation="Horizontal" Visibility="{Binding IsSteamCmdGame, Converter={StaticResource BoolToVis}}">
-                            <Button Content="Update" Style="{StaticResource SecondaryOutlineButtonStyle}" Command="{Binding UpdateViaSteamCmdCommand}" IsEnabled="{Binding CanStart}" Margin="0,0,10,0" />
-                            <CheckBox Content="Validate" IsChecked="{Binding ValidateNextUpdate}"
+                            <Button Content="{DynamicResource Common_Update}" Style="{StaticResource SecondaryOutlineButtonStyle}" Command="{Binding UpdateViaSteamCmdCommand}" IsEnabled="{Binding CanStart}" Margin="0,0,10,0" />
+                            <CheckBox Content="{DynamicResource Common_Validate}" IsChecked="{Binding ValidateNextUpdate}"
                                       Foreground="{StaticResource TextBodyBrush}" VerticalAlignment="Center"
                                       ToolTip="SteamCMD +app_update ... validate ausführen" />
                         </StackPanel>
-                        <Button Content="Java prüfen / laden" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                        <Button Content="{DynamicResource Detail_JavaCheck}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                 Command="{Binding EnsureJavaRuntimeCommand}"
                                 Visibility="{Binding SupportsJavaRuntime, Converter={StaticResource BoolToVis}}" />
                     </StackPanel>
 
                     <!-- Utility-Aktionen (rechtsbündig) -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <Button Content="Duplizieren" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                        <Button Content="{DynamicResource Common_Duplicate}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                 Command="{Binding DataContext.DuplicateSelectedServerCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                 Margin="0,0,8,0" />
-                        <Button Content="Ordner" Style="{StaticResource SecondaryOutlineButtonStyle}" Command="{Binding OpenInstallFolderCommand}" Margin="0,0,8,0" />
-                        <Button Content="Entfernen" Style="{StaticResource DangerOutlineButtonStyle}"
+                        <Button Content="{DynamicResource Common_Folder}" Style="{StaticResource SecondaryOutlineButtonStyle}" Command="{Binding OpenInstallFolderCommand}" Margin="0,0,8,0" />
+                        <Button Content="{DynamicResource Common_Remove}" Style="{StaticResource DangerOutlineButtonStyle}"
                                 Command="{Binding DataContext.DeleteSelectedServerCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
                     </StackPanel>
                 </Grid>
@@ -131,7 +131,7 @@
                     <TextBlock Grid.Column="1" Text="{Binding SteamCmdPercentDisplay}"
                                FontSize="14" FontWeight="Bold" Foreground="#FFFFFF"
                                VerticalAlignment="Center" Margin="14,0,12,0" />
-                    <Button Grid.Column="2" Content="Abbrechen"
+                    <Button Grid.Column="2" Content="{DynamicResource Common_Cancel}"
                             Style="{StaticResource DangerOutlineButtonStyle}"
                             Command="{Binding CancelSteamCmdJobCommand}"
                             Visibility="{Binding CanCancelSteamCmdJob, Converter={StaticResource BoolToVis}}"
@@ -143,7 +143,7 @@
                              Maximum="100"
                              Margin="0,0,0,6" />
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Text="Live-Ausgabe im Tab „Konsole &amp; RCON“"
+                    <TextBlock DockPanel.Dock="Right" Text="{DynamicResource Detail_LiveConsoleHint}"
                                Foreground="{StaticResource TextMutedBrush}" FontSize="11" Margin="12,0,0,0" />
                     <TextBlock Text="{Binding SteamCmdStatusText}"
                                Foreground="#BAE6FD" FontSize="12"
@@ -163,7 +163,7 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0" Margin="0,0,16,0">
-                    <TextBlock Text="PORT-KONFLIKTE ERKANNT" FontSize="11" FontWeight="Bold"
+                    <TextBlock Text="{DynamicResource Detail_PortConflictsTitle}" FontSize="11" FontWeight="Bold"
                                Foreground="#FBBF24" Margin="0,0,0,6" />
                     <ItemsControl ItemsSource="{Binding PortConflictMessages}">
                         <ItemsControl.ItemTemplate>
@@ -177,7 +177,7 @@
                     </ItemsControl>
                 </StackPanel>
 
-                <Button Grid.Column="1" Content="Ports automatisch lösen"
+                <Button Grid.Column="1" Content="{DynamicResource Detail_AutoResolvePorts}"
                         Style="{StaticResource WarningButtonStyle}"
                         Command="{Binding AutoResolvePortsCommand}"
                         VerticalAlignment="Center" Padding="14,8" />
@@ -187,7 +187,7 @@
         <!-- Tabs -->
         <TabControl Grid.Row="3" Background="Transparent">
             <!-- Tab 1: Übersicht & Einstellungen (Sticky Save-Bar oben + ScrollViewer darunter) -->
-            <TabItem Header="Übersicht &amp; Einstellungen">
+            <TabItem Header="{DynamicResource Detail_Tab_Overview}">
                 <Grid Margin="0,12,0,0" Background="{StaticResource BgWindowBrush}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -226,11 +226,11 @@
                             </StackPanel>
 
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Button Content="Als Blueprint speichern"
+                                <Button Content="{DynamicResource Detail_SaveAsBlueprint}"
                                         Style="{StaticResource SecondaryOutlineButtonStyle}"
                                         Command="{Binding SaveAsBlueprintCommand}"
                                         Margin="0,0,8,0" />
-                                <Button Content="Profileinstellungen speichern"
+                                <Button Content="{DynamicResource Detail_SaveProfile}"
                                         Style="{StaticResource PrimaryButtonStyle}"
                                         Command="{Binding SaveProfileSettingsCommand}" />
                             </StackPanel>
@@ -241,7 +241,7 @@
                     <Border Grid.Row="1" Background="#451A03" BorderBrush="{StaticResource WarningAmberBrush}" BorderThickness="1"
                             CornerRadius="8" Padding="12,8" Margin="0,0,0,10"
                             Visibility="{Binding IsRunningOrStarting, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="Server läuft – Änderungen in den Dateien können beim Herunterfahren vom Spiel überschrieben werden und greifen erst nach einem Neustart."
+                        <TextBlock Text="{DynamicResource Detail_RunningBanner}"
                                    Foreground="#FDE68A" FontSize="12" TextWrapping="Wrap" />
                     </Border>
 
@@ -253,7 +253,7 @@
                         <StackPanel>
                             <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
                                 <StackPanel>
-                                    <TextBlock Text="Basis &amp; Netzwerk" FontSize="16" FontWeight="Bold"
+                                    <TextBlock Text="{DynamicResource Detail_Section_BaseNetwork}" FontSize="16" FontWeight="Bold"
                                                Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,14" />
 
                                 <Grid Margin="0,0,0,12">
@@ -263,16 +263,16 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="Profil- / Session-Name" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_ProfileName}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <TextBlock Text="Map / Welt" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_MapWorld}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <ComboBox ItemsSource="{Binding AvailableMaps}"
                                                   IsEditable="True"
                                                   Text="{Binding Profile.MapName, UpdateSourceTrigger=PropertyChanged}"
                                                   SelectionChanged="MapComboBox_SelectionChanged"
-                                                  ToolTip="Wähle eine bekannte Map oder gib einen eigenen/zukünftigen Map-Namen ein" />
+                                                  ToolTip="{DynamicResource Detail_MapTooltip}" />
                                     </StackPanel>
                                 </Grid>
 
@@ -283,11 +283,11 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="Installationsordner" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_InstallDir}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <TextBox Text="{Binding Profile.InstallDirectory, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <TextBlock Text="Max. Spieler" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_MaxPlayers}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <TextBox Text="{Binding Profile.MaxPlayers, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                 </Grid>
@@ -299,11 +299,11 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="Game-Port" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_GamePort}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <TextBox Text="{Binding Profile.GamePort, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <TextBlock Text="Query-Port" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_QueryPort}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <TextBox Text="{Binding Profile.QueryPort, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                 </Grid>
@@ -315,11 +315,11 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="RCON / Telnet Port" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_RconPort}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <TextBox Text="{Binding Profile.RconPort, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <TextBlock Text="Admin-Passwort (RCON/Telnet/REST)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_AdminPassword}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <controls:MaskedPasswordBox Text="{Binding Profile.AdminPassword, Mode=TwoWay}" />
                                     </StackPanel>
                                 </Grid>
@@ -331,13 +331,13 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="Server-Passwort (optional)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_ServerPassword}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <TextBox Text="{Binding Profile.ServerPassword, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2" VerticalAlignment="Bottom" Margin="0,0,0,4">
                                         <DockPanel>
                                             <Button DockPanel.Dock="Right"
-                                                    Content="Firewall-Ports freigeben"
+                                                    Content="{DynamicResource Detail_FirewallBtn}"
                                                     Style="{StaticResource SecondaryOutlineButtonStyle}"
                                                     Command="{Binding ConfigureFirewallCommand}"
                                                     Padding="10,4"
@@ -489,25 +489,25 @@
                         <!-- Automatisierung -->
                         <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,8">
                             <StackPanel>
-                                <TextBlock Text="Automatisierung &amp; Wartung" FontSize="16" FontWeight="Bold"
+                                <TextBlock Text="{DynamicResource Detail_Section_Automation}" FontSize="16" FontWeight="Bold"
                                            Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,14" />
                                 <UniformGrid Columns="2" Margin="0,0,0,10">
-                                    <CheckBox Content="Absturz-Erkennung (Auto-Restart)" IsChecked="{Binding Profile.AutoRestartOnCrash}"
+                                    <CheckBox Content="{DynamicResource Detail_AutoRestartCrash}" IsChecked="{Binding Profile.AutoRestartOnCrash}"
                                               Foreground="{StaticResource TextBodyBrush}" Margin="0,0,12,6" />
-                                    <CheckBox Content="Beim App-Start automatisch starten" IsChecked="{Binding Profile.AutoStartWithApp}"
+                                    <CheckBox Content="{DynamicResource Detail_AutoStartApp}" IsChecked="{Binding Profile.AutoStartWithApp}"
                                               Foreground="{StaticResource TextBodyBrush}" Margin="0,0,0,6" />
                                 </UniformGrid>
 
                                 <UniformGrid Columns="2" Margin="0,0,0,14"
                                              Visibility="{Binding IsSteamCmdGame, Converter={StaticResource BoolToVis}}">
-                                    <CheckBox Content="SteamCMD-Updates für Pfad erlauben" IsChecked="{Binding Profile.AllowSteamCmdUpdates}"
+                                    <CheckBox Content="{DynamicResource Detail_AllowSteamCmdUpdates}" IsChecked="{Binding Profile.AllowSteamCmdUpdates}"
                                               Foreground="{StaticResource TextBodyBrush}" Margin="0,0,12,8"
                                               ToolTip="Bei verknüpften Steam-Client-Installationen (steamapps\common) deaktivieren, um Konflikte zu vermeiden." />
-                                    <CheckBox Content="Auto-Update vor Start" IsChecked="{Binding Profile.AutoUpdateOnStart}"
+                                    <CheckBox Content="{DynamicResource Detail_AutoUpdateOnStart}" IsChecked="{Binding Profile.AutoUpdateOnStart}"
                                               Foreground="{StaticResource TextBodyBrush}" Margin="0,0,0,8" />
-                                    <CheckBox Content="Update-Prüfung aktiv" IsChecked="{Binding Profile.AutoUpdateCheckEnabled}"
+                                    <CheckBox Content="{DynamicResource Detail_AutoUpdateCheck}" IsChecked="{Binding Profile.AutoUpdateCheckEnabled}"
                                               Foreground="{StaticResource TextBodyBrush}" Margin="0,0,12,0" />
-                                    <CheckBox Content="SteamCMD Validate Standard" IsChecked="{Binding Profile.ValidateOnUpdate}"
+                                    <CheckBox Content="{DynamicResource Detail_ValidateDefault}" IsChecked="{Binding Profile.ValidateOnUpdate}"
                                               Foreground="{StaticResource TextBodyBrush}" Margin="0,0,0,0" />
                                 </UniformGrid>
 
@@ -520,20 +520,20 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <CheckBox Content="Geplanter Neustart" IsChecked="{Binding Profile.RestartSchedule.Enabled}"
+                                        <CheckBox Content="{DynamicResource Detail_ScheduledRestart}" IsChecked="{Binding Profile.RestartSchedule.Enabled}"
                                                   Foreground="{StaticResource TextBodyBrush}" Margin="0,0,0,6" />
-                                        <TextBlock Text="Uhrzeiten (HH:mm, kommagetrennt)" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                        <TextBlock Text="{DynamicResource Detail_RestartTimes}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
                                         <TextBox Text="{Binding Profile.RestartSchedule.DailyTimes, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <CheckBox Content="Auto-Backup aktiv" IsChecked="{Binding Profile.BackupSchedule.Enabled}"
+                                        <CheckBox Content="{DynamicResource Detail_AutoBackupEnabled}" IsChecked="{Binding Profile.BackupSchedule.Enabled}"
                                                   Foreground="{StaticResource TextBodyBrush}" Margin="0,0,0,6" />
-                                        <TextBlock Text="Intervall (Minuten)" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                        <TextBlock Text="{DynamicResource Detail_IntervalMinutes}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
                                         <TextBox Text="{Binding BackupIntervalMinutes, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="4">
-                                        <TextBlock Text="Aufbewahrung" Margin="0,0,0,6" Foreground="{StaticResource TextBodyBrush}" FontWeight="SemiBold" />
-                                        <TextBlock Text="Max. gehaltene Backups" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                        <TextBlock Text="{DynamicResource Detail_Retention}" Margin="0,0,0,6" Foreground="{StaticResource TextBodyBrush}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{DynamicResource Detail_MaxBackups}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
                                         <TextBox Text="{Binding Profile.BackupSchedule.MaxBackups, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                 </Grid>
@@ -542,7 +542,7 @@
                                 <Border Background="{StaticResource BgInputBrush}" BorderBrush="{StaticResource BorderSubtleBrush}"
                                         BorderThickness="1" CornerRadius="8" Padding="12,10">
                                     <StackPanel>
-                                        <TextBlock Text="Neustart-Wochentage &amp; Spielerschutz" FontSize="12" FontWeight="SemiBold"
+                                        <TextBlock Text="{DynamicResource Detail_RestartRulesTitle}" FontSize="12" FontWeight="SemiBold"
                                                    Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,8" />
                                         <WrapPanel Orientation="Horizontal" Margin="0,0,0,10">
                                             <CheckBox Content="Mo" IsChecked="{Binding RestartMon}" Foreground="{StaticResource TextBodyBrush}" Margin="0,0,12,0" />
@@ -554,12 +554,12 @@
                                             <CheckBox Content="So" IsChecked="{Binding RestartSun}" Foreground="{StaticResource TextBodyBrush}" />
                                         </WrapPanel>
                                         <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <CheckBox Content="Nur neu starten, wenn 0 Spieler online sind"
+                                            <CheckBox Content="{DynamicResource Detail_OnlyZeroPlayers}"
                                                       IsChecked="{Binding Profile.RestartSchedule.OnlyWhenZeroPlayers}"
                                                       Foreground="{StaticResource TextBodyBrush}" Margin="0,0,18,0" VerticalAlignment="Center" />
-                                            <TextBlock Text="Nachprüfen (Min.):" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                            <TextBlock Text="{DynamicResource Detail_RecheckMinutes}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
                                             <TextBox Width="52" Text="{Binding Profile.RestartSchedule.DeferRecheckMinutes, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,14,0" />
-                                            <TextBlock Text="Max. Verschiebung (Min., 0=Unbegrenzt):" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                            <TextBlock Text="{DynamicResource Detail_MaxDeferMinutes}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
                                             <TextBox Width="56" Text="{Binding Profile.RestartSchedule.MaxDeferMinutes, UpdateSourceTrigger=PropertyChanged}" />
                                         </WrapPanel>
                                     </StackPanel>
@@ -569,9 +569,9 @@
                                 <Border Background="{StaticResource BgInputBrush}" BorderBrush="{StaticResource BorderSubtleBrush}"
                                         BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,12,0,0">
                                     <StackPanel>
-                                        <TextBlock Text="Hang-Watchdog (Eingefrorene Server erkennen)" FontSize="12" FontWeight="SemiBold"
+                                        <TextBlock Text="{DynamicResource Detail_WatchdogTitle}" FontSize="12" FontWeight="SemiBold"
                                                    Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,8" />
-                                        <CheckBox Content="Hang-Watchdog aktivieren (Neustart bei hängendem Prozess)"
+                                        <CheckBox Content="{DynamicResource Detail_WatchdogEnable}"
                                                   IsChecked="{Binding Profile.EnableHangWatchdog}"
                                                   Foreground="{StaticResource TextBodyBrush}" Margin="0,0,0,10" />
                                         <Grid IsEnabled="{Binding Profile.EnableHangWatchdog}" Margin="0,0,0,8">
@@ -583,19 +583,19 @@
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Grid.Column="0">
-                                                <TextBlock Text="Start-Schonzeit (Min.)" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBlock Text="{DynamicResource Detail_WatchdogGrace}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
                                                 <TextBox Text="{Binding Profile.HangWatchdogGracePeriodMinutes, UpdateSourceTrigger=PropertyChanged}" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="2">
-                                                <TextBlock Text="Prüfintervall (Sek.)" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBlock Text="{DynamicResource Detail_WatchdogInterval}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
                                                 <TextBox Text="{Binding Profile.HangWatchdogIntervalSeconds, UpdateSourceTrigger=PropertyChanged}" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="4">
-                                                <TextBlock Text="Fehlversuche bis Neustart" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBlock Text="{DynamicResource Detail_WatchdogThreshold}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
                                                 <TextBox Text="{Binding Profile.HangWatchdogFailureThreshold, UpdateSourceTrigger=PropertyChanged}" />
                                             </StackPanel>
                                         </Grid>
-                                        <TextBlock Text="Pausiert während Installation, Update &amp; Backup. Nutzt RCON/Telnet/REST/HTTPS-Ping und zählt Neustarts in den Crash-Loop-Schutz (3× in 5 Min.)."
+                                        <TextBlock Text="{DynamicResource Detail_WatchdogHint}"
                                                    FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Border>
@@ -607,17 +607,17 @@
             </TabItem>
 
             <!-- Tab 2: Dual-Config-Editor -->
-            <TabItem Header="Konfiguration (GUI &amp; Raw)">
+            <TabItem Header="{DynamicResource Detail_Tab_Config}">
                 <views:ConfigEditorView DataContext="{Binding ConfigEditor}" />
             </TabItem>
 
             <!-- Tab 3: Live-Konsole & RCON -->
-            <TabItem Header="Live-Konsole &amp; RCON">
+            <TabItem Header="{DynamicResource Detail_Tab_Console}">
                 <views:ConsoleView DataContext="{Binding}" />
             </TabItem>
 
             <!-- Tab 4: Backups -->
-            <TabItem Header="Backups &amp; Restore">
+            <TabItem Header="{DynamicResource Nav_Backups}">
                 <Grid Margin="0,14,0,0" Background="{StaticResource BgWindowBrush}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -656,7 +656,7 @@
                                               DisplayMemberPath="Label" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Text="Intervall (Minuten)" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                    <TextBlock Text="{DynamicResource Detail_IntervalMinutes}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
                                     <TextBox Text="{Binding BackupIntervalMinutes, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="4">
@@ -670,7 +670,7 @@
                             </Grid>
 
                             <WrapPanel Orientation="Horizontal" Margin="0,0,0,12">
-                                <CheckBox Content="Auto-Backup aktiv" IsChecked="{Binding Profile.BackupSchedule.Enabled}"
+                                <CheckBox Content="{DynamicResource Detail_AutoBackupEnabled}" IsChecked="{Binding Profile.BackupSchedule.Enabled}"
                                           Foreground="{StaticResource TextBodyBrush}" Margin="0,0,20,4" />
                                 <CheckBox Content="Nur sichern, wenn der Server läuft" IsChecked="{Binding Profile.BackupSchedule.OnlyWhenRunning}"
                                           Foreground="{StaticResource TextBodyBrush}" Margin="0,0,20,4" />
@@ -754,12 +754,12 @@
                                         <ColumnDefinition Width="1.3*" MinWidth="190" />
                                         <ColumnDefinition Width="215" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="DATEINAME" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                    <TextBlock Grid.Column="1" Text="ERSTELLT" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                    <TextBlock Grid.Column="2" Text="GRÖSSE" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                    <TextBlock Grid.Column="3" Text="AUSLÖSER" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                    <TextBlock Grid.Column="4" Text="NOTIZ" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                    <TextBlock Grid.Column="5" Text="AKTIONEN" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" />
+                                    <TextBlock Text="{DynamicResource Backups_Col_File}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                                    <TextBlock Grid.Column="1" Text="{DynamicResource Backups_Col_Created}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                                    <TextBlock Grid.Column="2" Text="{DynamicResource Backups_Col_Size}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                                    <TextBlock Grid.Column="3" Text="{DynamicResource Backups_Col_Trigger}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                                    <TextBlock Grid.Column="4" Text="{DynamicResource Backups_Col_Note}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                                    <TextBlock Grid.Column="5" Text="{DynamicResource Backups_Col_Actions}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" />
                                 </Grid>
                             </Border>
 
@@ -808,10 +808,10 @@
                                                         CommandParameter="{Binding}" />
                                             </Grid>
                                             <StackPanel Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                <Button Content="Wiederherstellen" Style="{StaticResource WarningButtonStyle}"
+                                                <Button Content="{DynamicResource Common_Restore}" Style="{StaticResource WarningButtonStyle}"
                                                         Command="{Binding DataContext.RestoreBackupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                         CommandParameter="{Binding}" Padding="10,4" Margin="0,0,6,0" />
-                                                <Button Content="Löschen" Style="{StaticResource DangerButtonStyle}"
+                                                <Button Content="{DynamicResource Common_Delete}" Style="{StaticResource DangerButtonStyle}"
                                                         Command="{Binding DataContext.DeleteBackupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                         CommandParameter="{Binding}" Padding="10,4" />
                                             </StackPanel>
@@ -965,7 +965,7 @@
                                                         Padding="8,4" Margin="0,0,6,0" ToolTip="Nach unten (Load Order)"
                                                         Command="{Binding DataContext.MoveAsaModDownCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                         CommandParameter="{Binding}" />
-                                                <Button Content="Entfernen" Style="{StaticResource DangerOutlineButtonStyle}"
+                                                <Button Content="{DynamicResource Common_Remove}" Style="{StaticResource DangerOutlineButtonStyle}"
                                                         Padding="10,4"
                                                         Command="{Binding DataContext.RemoveAsaModCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                         CommandParameter="{Binding}" />
@@ -1031,7 +1031,7 @@
                                     </Button>
                                 </Grid>
                                 <StackPanel Grid.Column="2" Orientation="Horizontal">
-                                    <Button Content="Aktualisieren" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                    <Button Content="{DynamicResource Common_Refresh}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                             Command="{Binding RefreshMinecraftModsCommand}" Margin="0,0,8,0" />
                                     <Button Content=".jar hinzufügen..." Style="{StaticResource PrimaryButtonStyle}"
                                             Command="{Binding AddMinecraftModsCommand}" Margin="0,0,8,0" />
@@ -1118,7 +1118,7 @@
                                                         </TextBlock>
                                                     </Button.Content>
                                                 </Button>
-                                                <Button Content="Entfernen"
+                                                <Button Content="{DynamicResource Common_Remove}"
                                                         Style="{StaticResource DangerOutlineButtonStyle}"
                                                         Padding="10,5"
                                                         Command="{Binding DataContext.DeleteMinecraftModCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"

@@ -16,11 +16,11 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                    <TextBlock Text="Dashboard"
+                    <TextBlock Text="{DynamicResource Nav_Dashboard}"
                                FontSize="26"
                                FontWeight="Bold"
                                Foreground="{StaticResource TextPrimaryBrush}" />
-                    <TextBlock Text="Alle verwalteten Dedicated Server, Live-Metriken &amp; Schnellaktionen auf einen Blick"
+                    <TextBlock Text="{DynamicResource Dash_Subtitle}"
                                FontSize="13"
                                Foreground="{StaticResource TextSecondaryBrush}"
                                Margin="0,4,0,0" />
@@ -30,11 +30,11 @@
                             Orientation="Horizontal"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Center">
-                    <Button Content="Bestehenden Server importieren"
+                    <Button Content="{DynamicResource Dash_ImportServer}"
                             Style="{StaticResource SecondaryOutlineButtonStyle}"
                             Command="{Binding RequestServerImportCommand}"
                             Margin="0,0,10,0" />
-                    <Button Content="+ Neuer Server"
+                    <Button Content="{DynamicResource Dash_NewServer}"
                             Style="{StaticResource PrimaryButtonStyle}"
                             Command="{Binding RequestNewServerCommand}" />
                 </StackPanel>
@@ -60,7 +60,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="SERVER GESAMT"
+                            <TextBlock Text="{DynamicResource Dash_Kpi_Total}"
                                        FontSize="11"
                                        FontWeight="SemiBold"
                                        Foreground="{StaticResource TextMutedBrush}"
@@ -86,7 +86,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="ONLINE"
+                            <TextBlock Text="{DynamicResource Dash_Kpi_Online}"
                                        FontSize="11"
                                        FontWeight="SemiBold"
                                        Foreground="{StaticResource TextMutedBrush}"
@@ -111,7 +111,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="AKTIVE SPIELER"
+                            <TextBlock Text="{DynamicResource Dash_Kpi_Players}"
                                        FontSize="11"
                                        FontWeight="SemiBold"
                                        Foreground="{StaticResource TextMutedBrush}"
@@ -137,7 +137,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="PORT-KONFLIKTE"
+                            <TextBlock Text="{DynamicResource Dash_Kpi_Conflicts}"
                                        FontSize="11"
                                        FontWeight="SemiBold"
                                        Foreground="{StaticResource TextMutedBrush}"
@@ -167,13 +167,13 @@
                 <StackPanel>
                     <DockPanel Margin="0,0,0,10">
                         <Button DockPanel.Dock="Right"
-                                Content="Alle Konflikte lösen"
+                                Content="{DynamicResource Dash_ResolveAllConflicts}"
                                 Style="{StaticResource WarningButtonStyle}"
                                 Command="{Binding ResolveAllPortConflictsCommand}"
                                 VerticalAlignment="Center"
                                 Padding="14,7" />
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="PORT-KONFLIKTE"
+                            <TextBlock Text="{DynamicResource Dash_Kpi_Conflicts}"
                                        FontWeight="Bold"
                                        FontSize="12"
                                        Foreground="{StaticResource WarningAmberBrush}"
@@ -224,12 +224,12 @@
                         </Canvas>
                     </Border>
 
-                    <TextBlock Text="Noch keine Server eingerichtet"
+                    <TextBlock Text="{DynamicResource Dash_Empty_Title}"
                                FontSize="18"
                                FontWeight="Bold"
                                Foreground="{StaticResource TextPrimaryBrush}"
                                HorizontalAlignment="Center" />
-                    <TextBlock Text="Richte deinen ersten Dedicated Server direkt über SteamCMD ein oder übernimm eine bestehende Installation inklusive Savegames und Konfigurationen."
+                    <TextBlock Text="{DynamicResource Dash_Empty_Desc}"
                                FontSize="13"
                                Foreground="{StaticResource TextSecondaryBrush}"
                                TextWrapping="Wrap"
@@ -238,12 +238,12 @@
                                HorizontalAlignment="Center" />
 
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                        <Button Content="Ersten Server einrichten"
+                        <Button Content="{DynamicResource Dash_Empty_Create}"
                                 Style="{StaticResource PrimaryButtonStyle}"
                                 Command="{Binding RequestNewServerCommand}"
                                 Padding="16,8"
                                 Margin="0,0,10,0" />
-                        <Button Content="Installation importieren"
+                        <Button Content="{DynamicResource Dash_Empty_Import}"
                                 Style="{StaticResource SecondaryOutlineButtonStyle}"
                                 Command="{Binding RequestServerImportCommand}"
                                 Padding="16,8" />
@@ -312,7 +312,7 @@
                                  Text="{Binding DashboardSearchText, UpdateSourceTrigger=PropertyChanged}"
                                  Padding="10,7,28,7"
                                  ToolTip="Live-Suche nach Servername, Spiel, Map oder Cluster-Name (Ctrl+F)" />
-                        <TextBlock Text="Server suchen (Ctrl+F)..."
+                        <TextBlock Text="{DynamicResource Dash_SearchPlaceholder}"
                                    Foreground="{StaticResource TextMutedBrush}"
                                    FontSize="12"
                                    IsHitTestVisible="False"
@@ -371,7 +371,7 @@
                             Padding="2"
                             VerticalAlignment="Top">
                         <UniformGrid Columns="2">
-                            <Button Content="Karten"
+                            <Button Content="{DynamicResource Dash_ViewCards}"
                                     Command="{Binding SetDashboardCardsViewCommand}"
                                     Padding="10,6" FontSize="12">
                                 <Button.Style>
@@ -388,7 +388,7 @@
                                     </Style>
                                 </Button.Style>
                             </Button>
-                            <Button Content="Tabelle"
+                            <Button Content="{DynamicResource Dash_ViewTable}"
                                     Command="{Binding SetDashboardTableViewCommand}"
                                     Padding="10,6" FontSize="12">
                                 <Button.Style>
@@ -420,19 +420,19 @@
                         </Grid.ColumnDefinitions>
 
                         <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Content="Alle starten"
+                            <Button Content="{DynamicResource Dash_Bulk_StartAll}"
                                     Style="{StaticResource SuccessButtonStyle}"
                                     Command="{Binding StartTabServersCommand}"
                                     Padding="13,6"
                                     Margin="0,0,8,0"
                                     ToolTip="Startet alle Offline-Server im aktiven Tab gestaffelt" />
-                            <Button Content="Alle stoppen"
+                            <Button Content="{DynamicResource Dash_Bulk_StopAll}"
                                     Style="{StaticResource DangerOutlineButtonStyle}"
                                     Command="{Binding StopTabServersCommand}"
                                     Padding="13,6"
                                     Margin="0,0,8,0"
                                     ToolTip="Stoppt alle laufenden Server im aktiven Tab sauber" />
-                            <Button Content="Alle sichern"
+                            <Button Content="{DynamicResource Dash_Bulk_BackupAll}"
                                     Style="{StaticResource SecondaryOutlineButtonStyle}"
                                     Command="{Binding BackupTabServersCommand}"
                                     Padding="13,6"
@@ -450,7 +450,7 @@
                                     Padding="13,6"
                                     Margin="0,0,12,0"
                                     ToolTip="Aktualisiert alle berechtigten SteamCMD-Server nacheinander" />
-                            <CheckBox Content="Validate"
+                            <CheckBox Content="{DynamicResource Common_Validate}"
                                       IsChecked="{Binding DashboardBulkValidate}"
                                       Foreground="{StaticResource TextSecondaryBrush}"
                                       VerticalAlignment="Center" />
@@ -568,7 +568,7 @@
                                         Margin="0,0,0,12">
                                     <UniformGrid Columns="3">
                                         <StackPanel>
-                                            <TextBlock Text="SPIELER"
+                                            <TextBlock Text="{DynamicResource Dash_Card_Players}"
                                                        FontSize="10"
                                                        FontWeight="SemiBold"
                                                        Foreground="{StaticResource TextMutedBrush}" />
@@ -605,9 +605,9 @@
 
                                 <!-- Map & Port -->
                                 <TextBlock FontSize="12" Margin="0,0,0,10" TextTrimming="CharacterEllipsis">
-                                    <Run Text="Map: " Foreground="{StaticResource TextMutedBrush}" />
+                                    <Run Text="{DynamicResource Dash_Card_MapPrefix}" Foreground="{StaticResource TextMutedBrush}" />
                                     <Run Text="{Binding Profile.MapName, Mode=OneWay}" Foreground="{StaticResource TextBodyBrush}" FontWeight="SemiBold" />
-                                    <Run Text="   •   Port: " Foreground="{StaticResource TextMutedBrush}" />
+                                    <Run Text="{DynamicResource Dash_Card_PortPrefix}" Foreground="{StaticResource TextMutedBrush}" />
                                     <Run Text="{Binding Profile.GamePort, Mode=OneWay}" Foreground="{StaticResource TextBodyBrush}" FontWeight="SemiBold" />
                                 </TextBlock>
 
@@ -632,7 +632,7 @@
                                         Padding="9,6"
                                         Margin="0,0,0,10"
                                         Visibility="{Binding UpdateAvailable, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="Steam-Update verfügbar!"
+                                    <TextBlock Text="{DynamicResource Dash_Card_UpdateAvailable}"
                                                Foreground="#BFDBFE"
                                                FontSize="11.5"
                                                FontWeight="SemiBold" />
@@ -645,8 +645,8 @@
                                         Padding="9,6"
                                         Margin="0,0,0,10"
                                         Visibility="{Binding SecretNeedsReentry, Converter={StaticResource BoolToVis}}"
-                                        ToolTip="Gespeicherte Passwörter/Tokens konnten unter diesem Windows-Benutzer nicht entschlüsselt werden. Bitte neu eintragen und speichern.">
-                                    <TextBlock Text="⚠ Zugangsdaten neu eingeben"
+                                        ToolTip="{DynamicResource Badge_Reentry_Tip}">
+                                    <TextBlock Text="{DynamicResource Badge_Reentry}"
                                                Foreground="#FDE68A"
                                                FontSize="11.5"
                                                FontWeight="SemiBold" />
@@ -691,49 +691,49 @@
 
                                 <!-- Quick Actions -->
                                 <WrapPanel Orientation="Horizontal">
-                                    <Button Content="Start"
+                                    <Button Content="{DynamicResource Common_Start}"
                                             Style="{StaticResource SuccessButtonStyle}"
                                             Command="{Binding StartCommand}"
                                             IsEnabled="{Binding CanStart}"
                                             Padding="12,6"
                                             Margin="0,0,6,6" />
-                                    <Button Content="Stop"
+                                    <Button Content="{DynamicResource Common_Stop}"
                                             Style="{StaticResource DangerButtonStyle}"
                                             Command="{Binding StopCommand}"
                                             IsEnabled="{Binding CanStop}"
                                             Padding="12,6"
                                             Margin="0,0,6,6" />
-                                    <Button Content="Neustart"
+                                    <Button Content="{DynamicResource Common_Restart}"
                                             Style="{StaticResource SecondaryOutlineButtonStyle}"
                                             Command="{Binding RestartCommand}"
                                             IsEnabled="{Binding IsRunningOrStarting}"
                                             Padding="11,6"
                                             Margin="0,0,6,6" />
-                                    <Button Content="Jetzt sichern"
+                                    <Button Content="{DynamicResource Common_BackupNow}"
                                             Style="{StaticResource SecondaryOutlineButtonStyle}"
                                             Command="{Binding CreateBackupNowCommand}"
                                             Padding="11,6"
                                             Margin="0,0,6,6"
                                             ToolTip="Crash-sicheres Sofort-Backup (Savegames + Configs als ZIP)" />
-                                    <Button Content="Update"
+                                    <Button Content="{DynamicResource Common_Update}"
                                             Style="{StaticResource SecondaryOutlineButtonStyle}"
                                             Command="{Binding UpdateViaSteamCmdCommand}"
                                             IsEnabled="{Binding CanStart}"
                                             Visibility="{Binding IsSteamCmdGame, Converter={StaticResource BoolToVis}}"
                                             Padding="11,6"
                                             Margin="0,0,6,6" />
-                                    <Button Content="Ordner"
+                                    <Button Content="{DynamicResource Common_Folder}"
                                             Style="{StaticResource SecondaryOutlineButtonStyle}"
                                             Command="{Binding OpenInstallFolderCommand}"
                                             Padding="11,6"
                                             Margin="0,0,6,6" />
-                                    <Button Content="Duplizieren"
+                                    <Button Content="{DynamicResource Common_Duplicate}"
                                             Style="{StaticResource SecondaryOutlineButtonStyle}"
                                             Command="{Binding DataContext.DuplicateServerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}"
                                             Padding="11,6"
                                             Margin="0,0,6,6" />
-                                    <Button Content="Verwalten →"
+                                    <Button Content="{DynamicResource Common_ManageArrow}"
                                             Style="{StaticResource PrimaryButtonStyle}"
                                             Command="{Binding DataContext.SelectServerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}"
@@ -768,13 +768,13 @@
                                 <ColumnDefinition Width="135" />
                                 <ColumnDefinition Width="290" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="SERVER" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                            <TextBlock Grid.Column="1" Text="SPIEL / MAP" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                            <TextBlock Grid.Column="2" Text="STATUS" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                            <TextBlock Grid.Column="3" Text="PORT" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                            <TextBlock Grid.Column="4" Text="SPIELER" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                            <TextBlock Grid.Column="5" Text="CPU / RAM" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                            <TextBlock Grid.Column="6" Text="AKTIONEN" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" />
+                            <TextBlock Text="{DynamicResource Dash_Col_Server}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                            <TextBlock Grid.Column="1" Text="{DynamicResource Dash_Col_GameMap}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                            <TextBlock Grid.Column="2" Text="{DynamicResource Dash_Col_Status}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                            <TextBlock Grid.Column="3" Text="{DynamicResource Dash_Col_Port}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                            <TextBlock Grid.Column="4" Text="{DynamicResource Dash_Col_Players}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                            <TextBlock Grid.Column="5" Text="{DynamicResource Dash_Col_CpuRam}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                            <TextBlock Grid.Column="6" Text="{DynamicResource Dash_Col_Actions}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" />
                         </Grid>
                     </Border>
 
@@ -841,16 +841,16 @@
                                         </TextBlock>
 
                                         <StackPanel Grid.Column="6" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                            <Button Content="Start" Style="{StaticResource SuccessButtonStyle}"
+                                            <Button Content="{DynamicResource Common_Start}" Style="{StaticResource SuccessButtonStyle}"
                                                     Command="{Binding StartCommand}" IsEnabled="{Binding CanStart}"
                                                     Padding="8,4" FontSize="11.5" Margin="0,0,4,0" />
-                                            <Button Content="Stop" Style="{StaticResource DangerButtonStyle}"
+                                            <Button Content="{DynamicResource Common_Stop}" Style="{StaticResource DangerButtonStyle}"
                                                     Command="{Binding StopCommand}" IsEnabled="{Binding CanStop}"
                                                     Padding="8,4" FontSize="11.5" Margin="0,0,4,0" />
-                                            <Button Content="Sichern" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                            <Button Content="{DynamicResource Common_BackupShort}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                                     Command="{Binding CreateBackupNowCommand}"
                                                     Padding="8,4" FontSize="11.5" Margin="0,0,4,0" />
-                                            <Button Content="Klonen" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                            <Button Content="{DynamicResource Common_Clone}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                                     Command="{Binding DataContext.DuplicateServerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                     CommandParameter="{Binding}"
                                                     Padding="8,4" FontSize="11.5" Margin="0,0,4,0" />

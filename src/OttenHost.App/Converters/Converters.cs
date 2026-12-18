@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
 using OttenHost.Core.Models;
+using OttenHost.Localization;
 
 namespace OttenHost.Converters;
 
@@ -64,14 +65,14 @@ public sealed class StatusToTextConverter : IValueConverter
     {
         return value is ServerStatus st ? st switch
         {
-            ServerStatus.Online => "Online",
-            ServerStatus.Starting => "Startet...",
-            ServerStatus.Stopping => "Stoppt...",
-            ServerStatus.Updating => "Update...",
-            ServerStatus.Installing => "Wird installiert…",
-            ServerStatus.Error => "Fehler",
-            _ => "Offline"
-        } : "Offline";
+            ServerStatus.Online => Loc.Get("Status_Online"),
+            ServerStatus.Starting => Loc.Get("Status_Starting"),
+            ServerStatus.Stopping => Loc.Get("Status_Stopping"),
+            ServerStatus.Updating => Loc.Get("Status_Updating"),
+            ServerStatus.Installing => Loc.Get("Status_Installing"),
+            ServerStatus.Error => Loc.Get("Status_Error"),
+            _ => Loc.Get("Status_Offline")
+        } : Loc.Get("Status_Offline");
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)

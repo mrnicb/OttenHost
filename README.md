@@ -1,3 +1,5 @@
+**English** | [Deutsch](README.de.md)
+
 # OttenHost
 
 [![Latest Release](https://img.shields.io/github/v/release/mrnicb/OttenHost)](https://github.com/mrnicb/OttenHost/releases)
@@ -5,68 +7,67 @@
 [![License: MIT](https://img.shields.io/github/license/mrnicb/OttenHost)](LICENSE)
 [![Platform](https://img.shields.io/badge/.NET-10%20%7C%20Windows-512BD4)](https://dotnet.microsoft.com/download/dotnet/10.0)
 
-## Hinweis zur Entwicklung
-Dieses Projekt wurde maßgeblich KI-gestützt entwickelt, iterativ getestet und auf realen Game-Server-Setups erprobt.
+## Development Note
+This project was developed extensively with AI assistance, iteratively tested, and validated against real game-server setups.
 
-
-**OttenHost** ist ein moderner Multi-Game Dedicated Server Manager für Windows (`.NET 10` / WPF) mit Dark-Theme-UI, Zero-Setup für SteamCMD & Java, verlustfreiem Server-Import und erweiterbarer Spiel-Architektur.
+**OttenHost** is a modern multi-game dedicated server manager for Windows (`.NET 10` / WPF) featuring a bilingual dark-theme UI (**English & German**, live switching without restart), zero-setup SteamCMD & Java management, non-destructive server import, and an extensible game-definition architecture.
 
 ## Screenshots
 
-### Dashboard & Multi-Server-Übersicht
+### Dashboard & Multi-Server Overview
 ![OttenHost Dashboard](docs/screenshots/dashboard.png)
 
-### Dual-Config-Editor (GUI & Raw)
-![OttenHost Config-Editor](docs/screenshots/config-editor.png)
+### Dual Config Editor (GUI & Raw)
+![OttenHost Config Editor](docs/screenshots/config-editor.png)
 
-### Backups & Wiederherstellung
+### Backups & Restore
 ![OttenHost Backups](docs/screenshots/backups.png)
 
-### ASA Cross-ARK Cluster-Manager
-![OttenHost Cluster-Manager](docs/screenshots/clusters.png)
+### ASA Cross-ARK Cluster Manager
+![OttenHost Cluster Manager](docs/screenshots/clusters.png)
 
-## Unterstützte Spiele
-- **ARK: Survival Ascended (ASA)** – SteamCMD `2430930`, `GameUserSettings.ini` & `Game.ini`, Cross-ARK-Cluster-Manager, Hybrid Mod-Manager, Source RCON
-- **Palworld Dedicated Server** – SteamCMD `2394010`, `PalWorldSettings.ini`, REST-API & Source RCON
-- **7 Days to Die Dedicated Server** – SteamCMD `294420`, `serverconfig.xml`, Telnet & Web-Admin
-- **Minecraft (CurseForge / Modpacks / Vanilla)** – Temurin LTS Java 17/21/25 Auto-Download, Forge/NeoForge/Fabric/Paper/FTB-Bootstrap, `server.properties`, `mods/`-Toggle (`.jar` ↔ `.jar.disabled`), Welt-Migration & Source RCON
-- **Satisfactory Dedicated Server** – SteamCMD `1690800` (Release / Experimental), `7777` (UDP+TCP) & `8888` (TCP), `Game.ini`/`Engine.ini`, HTTPS-API
-- **Erweiterbar:** Eigene Spiele per JSON-Manifest unter `%LocalAppData%\OttenHost\games\` (Vorlage: [`games/example-valheim.json.sample`](games/example-valheim.json.sample)) oder als C#-`IGameDefinition`
+## Supported Games
+- **ARK: Survival Ascended (ASA)** – SteamCMD `2430930`, `GameUserSettings.ini` & `Game.ini`, all 12 official maps (`_WP`) + free custom input, Cross-ARK Cluster Manager, hybrid mod manager, Source RCON
+- **Palworld Dedicated Server** – SteamCMD `2394010`, `PalWorldSettings.ini`, REST API & Source RCON
+- **7 Days to Die Dedicated Server** – SteamCMD `294420`, `serverconfig.xml`, Telnet & Web Admin
+- **Minecraft (CurseForge / Modpacks / Vanilla)** – Temurin LTS Java 17/21/25 auto-download, Forge/NeoForge/Fabric/Paper/FTB bootstrap, `server.properties`, `mods/` toggle (`.jar` ↔ `.jar.disabled`), world migration & Source RCON
+- **Satisfactory Dedicated Server** – SteamCMD `1690800` (Release / Experimental), `7777` (UDP+TCP) & `8888` (TCP), `Game.ini`/`Engine.ini`, HTTPS API
+- **Extensible:** Add custom games via JSON manifests in `%LocalAppData%\OttenHost\games\` (sample: [`games/example-valheim.json.sample`](games/example-valheim.json.sample)) or via a C# `IGameDefinition`
 
 ## Highlights
-- **Dashboard Power-Tools:** Spiel-Reiter, Live-Suche (Name, Spiel, Map, Cluster), Karten- ↔ Tabellen-Ansicht, Sortierung & Anpinnen, gestaffelte Bulk-Aktionen (*Alle starten / stoppen / sichern / updaten*) & 1-Klick **Server duplizieren**
-- **Universeller Server-Import:** ASAM-Ordner, Steam-Client-Installationen (`steamapps\common`) & CurseForge-`.zip`s (wählbar *In-Place* oder *Kopie*)
-- **Dual-Config-Editor & Blueprints:** Virtualisierter GUI- + Raw-Syntax-Editor mit Live-Validierung, `.bak`-Sicherung, Alt→Neu-Diff, Zwei-Wege-Profil-Sync & JSON-Vorlagen
-- **ASA-Cluster & Mod-Manager:** Cross-ARK-Zuordnung, gestaffelter Cluster-Betrieb, Mod-/Blueprint-Sync, ASA Load-Order, Offline-/CurseForge-Metadaten & Minecraft `.jar` Drag & Drop
-- **Backups & Papierkorb:** Isolierte Backup-Ordner pro `ServerId`, Speicherplatzprüfung, atomares `.zip.tmp`-Schreiben, Restore-Mismatch-Warnung, Zeitpläne & sicherer Soft-Delete-Papierkorb
-- **Live-Monitoring & Spieler-Admin:** 60-Minuten CPU/RAM/Spieler-Verlaufscharts, Live-Spielerliste (Nachricht/Kick/Ban), Konsolen-Historie (`↑`/`↓`), farbliche Log-Level & `.txt`-Export
-- **Automatisierung & Windows-Integration:** „Nur bei 0 Spielern neu starten“, Crash-Loop-Schutz, Single-Instance-Mutex, System-Tray, Process-Re-Attach, Windows-Firewall (UDP/TCP) & Discord Webhook/Bot
+- **Dashboard Power Tools:** Game tabs, live search (name, game, map, cluster), card ↔ table view toggle, sorting & pinning, staggered bulk actions (*Start / Stop / Backup / Update All*), live SteamCMD progress & 1-click **Duplicate Server**
+- **Universal Server Import:** ASAM folders, Steam client installs (`steamapps\common`) & CurseForge `.zip` archives (*In-Place* or *Copy*)
+- **Dual Config Editor & Blueprints:** Virtualized GUI + raw syntax editor with live validation, `.bak` backups, old → new diff, two-way profile sync & JSON templates
+- **ASA Clusters & Mod Manager:** Cross-ARK assignment, staggered cluster operations, mod/blueprint sync, ASA load order, offline/CurseForge metadata & Minecraft `.jar` drag & drop
+- **Backups & Trash:** Isolated backup directories per `ServerId`, disk-space checks, atomic `.zip.tmp` writes, restore mismatch warnings, schedules & soft-delete Trash bin
+- **Live Monitoring, Watchdog & Player Admin:** 60-minute CPU/RAM/player history charts, opt-in **Hang-Watchdog** (parallel protocol probes & crash-loop integration), live player list (message/kick/ban), console command history (`↑`/`↓`), color-coded log levels & `.txt` export
+- **Automation & Windows Integration:** "Only restart when 0 players online", crash-loop protection, single-instance mutex, system tray, process re-attach, Windows Firewall rules (UDP/TCP), Discord webhook/bot & live **EN / DE** language switching
 
-## Installation & Auslieferung
-1. **Portable Single-File EXE:** `OttenHost.exe` aus den [GitHub Releases](https://github.com/mrnicb/OttenHost/releases) herunterladen und starten (keine manuelle .NET-Installation nötig).
-   - Standard-Datenpfad: `%LocalAppData%\OttenHost`
-   - Portabler Modus: Leeren Ordner `data` oder Datei `portable.flag` neben `OttenHost.exe` anlegen (oder `--portable` übergeben)
-2. **Windows-Installer (`OttenHost-Setup.exe`):** Per-User-Installation über [Inno Setup](installer/OttenHost.iss) nach `%LocalAppData%\Programs\OttenHost` – damit funktioniert der eingebaute GitHub-Auto-Updater (SHA-256-verifiziert) ohne Admin-/UAC-Prompt.
+## Installation & Delivery
+1. **Portable Single-File EXE:** Download `OttenHost.exe` from [GitHub Releases](https://github.com/mrnicb/OttenHost/releases) and launch it directly (no manual .NET installation required).
+   - Default data path: `%LocalAppData%\OttenHost`
+   - Portable mode: Create an empty `data` folder or `portable.flag` file next to `OttenHost.exe` (or pass `--portable`)
+2. **Windows Installer (`OttenHost-Setup.exe`):** Per-user install via [Inno Setup](installer/OttenHost.iss) to `%LocalAppData%\Programs\OttenHost` so the built-in GitHub auto-updater (SHA-256 verified) can replace the executable without a UAC prompt.
 
-> **Hinweis zu Windows SmartScreen:** Unsignierte Community-Builds können beim ersten Start eine SmartScreen-Meldung (*„Der Computer wurde durch Windows geschützt“*) auslösen. Über *„Weitere Informationen → Trotzdem ausführen“* lässt sich die Datei nach Prüfung der `SHA256SUMS.txt` aus dem GitHub-Release sicher starten.
+> **Windows SmartScreen Note:** Unsigned community builds may trigger a SmartScreen warning (*"Windows protected your PC"*) on first launch. After verifying the hash against `SHA256SUMS.txt` from the GitHub release, click *"More info → Run anyway"* to launch.
 
-## Entwicklung, Build & Tests
+## Development, Build & Tests
 
-Voraussetzung: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (Windows x64).
+Prerequisite: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (Windows x64).
 
 ```powershell
-# Solution im Release-Modus bauen
+# Build solution in Release mode
 dotnet build OttenHost.sln -c Release
 
-# Unit-Tests ausführen
+# Run unit tests
 dotnet test OttenHost.sln -c Release --no-build
 
-# Single-File Executable erstellen -> publish\win-x64\OttenHost.exe
+# Publish single-file executable -> publish\win-x64\OttenHost.exe
 dotnet publish src\OttenHost.App\OttenHost.App.csproj -p:PublishProfile=win-x64-singlefile
 ```
 
-## Sicherheit & Zugangsdaten
-Im installierten Modus werden Passwörter, API-Keys, Tokens und `ExtraLaunchArgs` lokal per Windows-DPAPI (`CurrentUser`) verschlüsselt. Das schützt vor anderen Windows-Benutzern und Offline-Dateizugriff, jedoch nicht vor Prozessen, die bereits im selben Windows-Benutzerkontext laufen. Im portablen Modus (`./data`) bleiben Zugangsdaten bewusst unverschlüsselt.
+## Security & Credentials
+In installed mode, passwords, API keys, tokens, and `ExtraLaunchArgs` are encrypted locally using Windows DPAPI (`CurrentUser`). This protects against other Windows accounts and offline file access, but not against processes already running under the same Windows user context. In portable mode (`./data`), credentials intentionally remain plaintext so the folder can be moved between PCs.
 
-## Lizenz
-Veröffentlicht unter der [MIT-Lizenz](LICENSE).
+## License
+Released under the [MIT License](LICENSE).

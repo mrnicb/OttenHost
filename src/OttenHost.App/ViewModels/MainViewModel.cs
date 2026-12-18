@@ -7,8 +7,10 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OttenHost.Core;
 using OttenHost.Core.Games;
+using OttenHost.Core.Localization;
 using OttenHost.Core.Models;
 using OttenHost.GameDefinitions;
+using OttenHost.Localization;
 using OttenHost.Services;
 using OttenHost.Services.Automation;
 using OttenHost.Services.Backup;
@@ -304,6 +306,38 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     }
     public string DataModeBadge => Paths.IsPortable ? "Portabler Modus (./data)" : "LocalAppData";
     public string SteamCmdStatusText => IsSteamCmdInstalled ? "SteamCMD Bereit" : "SteamCMD fehlt";
+    public sealed record UiLanguageOption(string Code, string Label);
+    public IReadOnlyList<UiLanguageOption> UiLanguageOptions { get; } =
+    [
+        new(LanguageResolver.Auto, "Auto (System)"),
+        new(LanguageResolver.German, "Deutsch"),
+        new(LanguageResolver.English, "English")
+    ];
+
+    public string SelectedUiLanguage
+    {
+        get => LanguageResolver.NormalizeSetting(Settings.UiLanguage);
+        set
+        {
+            var normalized = LanguageResolver.NormalizeSetting(value);
+            if (string.Equals(Settings.UiLanguage, normalized, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            Settings.UiLanguage = normalized;
+            DataStore.SaveSettings(Settings);
+            Loc.ApplyLanguage(normalized);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(FilterAllLabel));
+            OnPropertyChanged(nameof(FilterOnlineLabel));
+            OnPropertyChanged(nameof(FilterOfflineLabel));
+            OnPropertyChanged(nameof(SteamCmdStatusText));
+            OnPropertyChanged(nameof(DataModeBadge));
+            OnPropertyChanged(nameof(BulkUpdateButtonLabel));
+            foreach (var srv in Servers)
+                srv.NotifyStatusLocalized();
+        }
+    }
+
     public string AppVersion => $"v{AppUpdateService.GetCurrentAppVersion(typeof(MainViewModel).Assembly)}";
 
     public event Action? OpenNewServerRequested;
@@ -331,6 +365,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         DataStore = new JsonDataStore(Paths);
         TrashService = new TrashService(Paths, DataStore);
         _settings = DataStore.LoadSettings(out _recoveredSettingsFromBackup);
+        Loc.ApplyLanguage(_settings.UiLanguage);
         if (_recoveredSettingsFromBackup)
             AppLog.Warn("Storage", "settings.json war beschädigt und wurde aus einer automatischen .bak-Sicherung wiederhergestellt.");
 

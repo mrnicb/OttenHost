@@ -31,6 +31,7 @@ public sealed class AppSettings
     public double SidebarWidth { get; set; } = 264;
     public bool SidebarCollapsed { get; set; }
     public string DashboardSortMode { get; set; } = "OnlineFirst";
+    public string UiLanguage { get; set; } = "Auto";
     public DiscordWebhookSettings DiscordWebhook { get; set; } = new();
     public DiscordBotSettings DiscordBot { get; set; } = new();
 

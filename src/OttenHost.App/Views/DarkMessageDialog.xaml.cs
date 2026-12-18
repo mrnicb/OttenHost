@@ -1,6 +1,7 @@
 using System.Media;
 using System.Windows;
 using System.Windows.Media;
+using OttenHost.Localization;
 
 namespace OttenHost.Views;
 
@@ -161,23 +162,23 @@ public partial class DarkMessageDialog : Window
         {
             case MessageBoxButton.OKCancel:
                 _secondaryResult = MessageBoxResult.Cancel;
-                SecondaryButton.Content = "Abbrechen";
+                SecondaryButton.Content = Loc.Get("Dialog_Cancel");
                 SecondaryButton.IsCancel = true;
                 SecondaryButton.Visibility = Visibility.Visible;
 
                 _primaryResult = MessageBoxResult.OK;
-                PrimaryButton.Content = "OK";
+                PrimaryButton.Content = Loc.Get("Dialog_OK");
                 PrimaryButton.IsDefault = true;
                 return MessageBoxResult.Cancel;
 
             case MessageBoxButton.YesNo:
                 _secondaryResult = MessageBoxResult.No;
-                SecondaryButton.Content = "Nein";
+                SecondaryButton.Content = Loc.Get("Dialog_No");
                 SecondaryButton.IsCancel = true;
                 SecondaryButton.Visibility = Visibility.Visible;
 
                 _primaryResult = MessageBoxResult.Yes;
-                PrimaryButton.Content = "Ja";
+                PrimaryButton.Content = Loc.Get("Dialog_Yes");
                 PrimaryButton.IsDefault = true;
                 if (icon == MessageBoxImage.Error)
                     PrimaryButton.Style = (Style)FindResource("DangerButtonStyle");
@@ -185,24 +186,24 @@ public partial class DarkMessageDialog : Window
 
             case MessageBoxButton.YesNoCancel:
                 _cancelOrNoResult = MessageBoxResult.Cancel;
-                CancelOrNoButton.Content = "Abbrechen";
+                CancelOrNoButton.Content = Loc.Get("Dialog_Cancel");
                 CancelOrNoButton.IsCancel = true;
                 CancelOrNoButton.Visibility = Visibility.Visible;
 
                 _secondaryResult = MessageBoxResult.No;
-                SecondaryButton.Content = "Nein";
+                SecondaryButton.Content = Loc.Get("Dialog_No");
                 SecondaryButton.IsCancel = false;
                 SecondaryButton.Visibility = Visibility.Visible;
 
                 _primaryResult = MessageBoxResult.Yes;
-                PrimaryButton.Content = "Ja";
+                PrimaryButton.Content = Loc.Get("Dialog_Yes");
                 PrimaryButton.IsDefault = true;
                 return MessageBoxResult.Cancel;
 
             case MessageBoxButton.OK:
             default:
                 _primaryResult = MessageBoxResult.OK;
-                PrimaryButton.Content = "OK";
+                PrimaryButton.Content = Loc.Get("Dialog_OK");
                 PrimaryButton.IsDefault = true;
                 PrimaryButton.IsCancel = true;
                 return MessageBoxResult.OK;

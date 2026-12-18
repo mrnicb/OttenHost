@@ -3,6 +3,13 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.4.3] - 2026-12-18
+
+### Hinzugefügt / Added
+- **Mehrsprachigkeit (Deutsch & Englisch) mit Live-Umschaltung:** Neues Lokalisierungs-Fundament (`LanguageResolver`, `LocalizationService`/`Loc`, `Strings.en.xaml` als Fallback-Basis & `Strings.de.xaml`) sowie `AppSettings.UiLanguage` (`Auto`, `de`, `en`). Bei `Auto` erkennt OttenHost die Windows-UI-Sprache (`de` → Deutsch, sonst Englisch). Sprachwechsel in den Einstellungen greift sofort ohne Neustart.
+- **Zweisprachige Dokumentation:** Englische Haupt-`README.md` und deutsche `README.de.md` mit direktem Sprachumschalter im Kopfbereich.
+- **Unit-Tests (`LocalizationTests`):** Prüft `Auto`-Erkennung, Fallback-Verhalten bei unbekannten Sprachcodes/fehlenden Keys sowie exakte Key-Parität und nicht-leere Werte zwischen `Strings.en.xaml` und `Strings.de.xaml`.
+
 ## [0.4.2] - 2026-12-18
 
 ### Gehärtet & Verbessert

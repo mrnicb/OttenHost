@@ -85,6 +85,8 @@ public sealed partial class ServerCardViewModel : ObservableObject
     public bool CanCancelSteamCmdJob => IsSteamCmdBusy && !string.IsNullOrWhiteSpace(ActiveSteamCmdJobId);
     public bool SecretNeedsReentry => Profile.SecretNeedsReentry;
 
+    public void NotifyStatusLocalized() => OnPropertyChanged(nameof(Status));
+
     [ObservableProperty] private string _logFilter = string.Empty;
     [ObservableProperty] private bool _autoScrollLogs = true;
     [ObservableProperty] private string _consoleInput = string.Empty;

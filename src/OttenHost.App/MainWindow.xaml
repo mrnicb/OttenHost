@@ -203,7 +203,7 @@
                 <StackPanel Grid.Row="1" Margin="10,0,10,12">
                     <Button Style="{StaticResource DashboardNavItemStyle}"
                             Command="{Binding NavigateDashboardCommand}"
-                            ToolTip="Dashboard (Server-Übersicht)">
+                            ToolTip="{DynamicResource Nav_Dashboard_Tip}">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Canvas Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,11,0">
                                 <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -211,7 +211,7 @@
                                       StrokeLineJoin="Round"
                                       Data="M 2,2 H 7 V 7 H 2 Z M 9,2 H 14 V 7 H 9 Z M 2,9 H 7 V 14 H 2 Z M 9,9 H 14 V 14 H 9 Z" />
                             </Canvas>
-                            <TextBlock Text="Dashboard"
+                            <TextBlock Text="{DynamicResource Nav_Dashboard}"
                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                        FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=Button}}"
                                        Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InvBoolToVis}}"
@@ -221,7 +221,7 @@
 
                     <Button Style="{StaticResource BackupsNavItemStyle}"
                             Command="{Binding NavigateBackupsCommand}"
-                            ToolTip="Backups &amp; Restore">
+                            ToolTip="{DynamicResource Nav_Backups}">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Canvas Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,11,0">
                                 <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -229,7 +229,7 @@
                                       StrokeLineJoin="Round"
                                       Data="M 3,4.5 C 3,3.1 5.2,2 8,2 C 10.8,2 13,3.1 13,4.5 C 13,5.9 10.8,7 8,7 C 5.2,7 3,5.9 3,4.5 Z M 3,4.5 V 8.2 C 3,9.6 5.2,10.7 8,10.7 C 10.8,10.7 13,9.6 13,8.2 V 4.5 M 3,8.2 V 11.8 C 3,13.1 5.2,14.2 8,14.2 C 10.8,14.2 13,13.1 13,11.8 V 8.2" />
                             </Canvas>
-                            <TextBlock Text="Backups &amp; Restore"
+                            <TextBlock Text="{DynamicResource Nav_Backups}"
                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                        FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=Button}}"
                                        Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InvBoolToVis}}"
@@ -239,7 +239,7 @@
 
                     <Button Style="{StaticResource ClustersNavItemStyle}"
                             Command="{Binding NavigateClustersCommand}"
-                            ToolTip="Cluster-Verwaltung">
+                            ToolTip="{DynamicResource Nav_Clusters_Tip}">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Canvas Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,11,0">
                                 <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -247,7 +247,7 @@
                                       StrokeLineJoin="Round"
                                       Data="M 6,4 H 10 M 4.5,6.5 L 3.2,10.2 M 11.5,6.5 L 12.8,10.2 M 5,12 H 11 M 2,4 A 2,2 0 1 1 6,4 A 2,2 0 1 1 2,4 M 10,4 A 2,2 0 1 1 14,4 A 2,2 0 1 1 10,4 M 1.5,12 A 2,2 0 1 1 5.5,12 A 2,2 0 1 1 1.5,12 M 10.5,12 A 2,2 0 1 1 14.5,12 A 2,2 0 1 1 10.5,12" />
                             </Canvas>
-                            <TextBlock Text="Cluster"
+                            <TextBlock Text="{DynamicResource Nav_Clusters}"
                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                        FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=Button}}"
                                        Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InvBoolToVis}}"
@@ -272,7 +272,7 @@
                                           StrokeEndLineCap="Round"
                                           Data="M 2.5,4.2 H 13.5 M 6,4.2 V 2.5 H 10 V 4.2 M 4.2,4.2 L 5,13.8 H 11 L 11.8,4.2 M 6.8,7 V 11.2 M 9.2,7 V 11.2" />
                                 </Canvas>
-                                <TextBlock Text="Papierkorb"
+                                <TextBlock Text="{DynamicResource Nav_Trash}"
                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                            FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=Button}}"
                                            Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InvBoolToVis}}"
@@ -296,7 +296,7 @@
 
                     <Button Style="{StaticResource BlueprintsNavItemStyle}"
                             Command="{Binding NavigateBlueprintsCommand}"
-                            ToolTip="Blueprints &amp; Vorlagen">
+                            ToolTip="{DynamicResource Nav_Blueprints_Tip}">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Canvas Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,11,0">
                                 <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -304,7 +304,7 @@
                                       StrokeLineJoin="Round"
                                       Data="M 3,2 H 10 L 13,5 V 14 H 3 Z M 10,2 V 5 H 13 M 5.5,8.5 H 10.5 M 5.5,11 H 9" />
                             </Canvas>
-                            <TextBlock Text="Blueprints"
+                            <TextBlock Text="{DynamicResource Nav_Blueprints}"
                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                        FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=Button}}"
                                        Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InvBoolToVis}}"
@@ -314,7 +314,7 @@
 
                     <Button Style="{StaticResource SettingsNavItemStyle}"
                             Command="{Binding NavigateSettingsCommand}"
-                            ToolTip="Globale Einstellungen">
+                            ToolTip="{DynamicResource Nav_Settings}">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Canvas Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,11,0">
                                 <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -323,7 +323,7 @@
                                       StrokeEndLineCap="Round"
                                       Data="M 2,4 H 5 M 9,4 H 14 M 5,4 A 2,2 0 1 1 9,4 A 2,2 0 1 1 5,4 M 2,8 H 9 M 13,8 H 14 M 9,8 A 2,2 0 1 1 13,8 A 2,2 0 1 1 9,8 M 2,12 H 4 M 8,12 H 14 M 4,12 A 2,2 0 1 1 8,12 A 2,2 0 1 1 4,12" />
                             </Canvas>
-                            <TextBlock Text="Globale Einstellungen"
+                            <TextBlock Text="{DynamicResource Nav_Settings}"
                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                        FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=Button}}"
                                        Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InvBoolToVis}}"
@@ -346,7 +346,7 @@
                                   HorizontalScrollBarVisibility="Disabled"
                                   Padding="12,0,12,8">
                         <StackPanel>
-                            <TextBlock Text="SERVER-INSTANZEN"
+                            <TextBlock Text="{DynamicResource Nav_ServerInstances}"
                                        FontSize="10.5"
                                        FontWeight="Bold"
                                        Foreground="{StaticResource TextMutedBrush}"
@@ -663,13 +663,12 @@
                                    Visibility="{Binding HasAvailableUpdateNotes, Converter={StaticResource BoolToVis}}" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Content="Jetzt aktualisieren" Style="{StaticResource PrimaryButtonStyle}"
+                        <Button Content="{DynamicResource Main_UpdateNow}" Style="{StaticResource PrimaryButtonStyle}"
                                 Command="{Binding ApplyAppUpdateCommand}" Padding="11,5" FontSize="12" Margin="0,0,8,0" />
-                        <Button Content="Release Notes" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                        <Button Content="{DynamicResource Main_ReleaseNotes}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                 Command="{Binding OpenUpdateReleaseNotesCommand}" Padding="11,5" FontSize="12" Margin="0,0,8,0" />
-                        <Button Content="Überspringen" Style="{StaticResource SecondaryOutlineButtonStyle}"
-                                Command="{Binding SkipAvailableUpdateCommand}" Padding="10,5" FontSize="12" Margin="0,0,8,0"
-                                ToolTip="Diese Version bei automatischen Prüfungen überspringen" />
+                        <Button Content="{DynamicResource Common_Skip}" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                Command="{Binding SkipAvailableUpdateCommand}" Padding="10,5" FontSize="12" Margin="0,0,8,0" />
                         <Button Content="✕" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                 Command="{Binding DismissUpdateBannerCommand}" Padding="8,4" FontSize="12" />
                     </StackPanel>
@@ -747,7 +746,7 @@
                                 <TextBlock Grid.Column="3" Text="{Binding ProgressDisplay}"
                                            Foreground="{StaticResource TextBodyBrush}" FontSize="12" FontWeight="SemiBold"
                                            HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" />
-                                <Button Grid.Column="4" Content="Abbrechen" Style="{StaticResource DangerOutlineButtonStyle}"
+                                <Button Grid.Column="4" Content="{DynamicResource Common_Cancel}" Style="{StaticResource DangerOutlineButtonStyle}"
                                         Padding="10,4" FontSize="11.5"
                                         Visibility="{Binding IsCancellable, Converter={StaticResource BoolToVis}}"
                                         Command="{Binding CancelCommand}" />

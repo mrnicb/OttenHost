@@ -16,18 +16,18 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
-                    <TextBlock Text="Papierkorb"
+                    <TextBlock Text="{DynamicResource Trash_Title}"
                                FontSize="26"
                                FontWeight="Bold"
                                Foreground="{StaticResource TextPrimaryBrush}" />
-                    <TextBlock Text="Entfernte Server können hier wiederhergestellt oder inklusive ihrer Festplattendaten sicher gelöscht werden."
+                    <TextBlock Text="{DynamicResource Trash_Subtitle}"
                                FontSize="13"
                                Foreground="{StaticResource TextSecondaryBrush}"
                                Margin="0,4,0,0" />
                 </StackPanel>
 
                 <Button Grid.Column="1"
-                        Content="Papierkorb leeren"
+                        Content="{DynamicResource Trash_EmptyBtn}"
                         Style="{StaticResource DangerOutlineButtonStyle}"
                         Command="{Binding EmptyTrashCommand}"
                         Visibility="{Binding HasTrashedServers, Converter={StaticResource BoolToVis}}"
@@ -56,12 +56,12 @@
                                   Data="M 4,6 H 20 M 9,6 V 3.5 H 15 V 6 M 6.5,6 L 7.5,20 H 16.5 L 17.5,6 M 10,10 V 16.5 M 14,10 V 16.5" />
                         </Canvas>
                     </Border>
-                    <TextBlock Text="Der Papierkorb ist leer"
+                    <TextBlock Text="{DynamicResource Trash_EmptyTitle}"
                                FontSize="18"
                                FontWeight="Bold"
                                Foreground="{StaticResource TextPrimaryBrush}"
                                HorizontalAlignment="Center" />
-                    <TextBlock Text="Wenn du einen Server im Detailbereich entfernst, landet er zunächst hier – ohne dass Dateien auf der Festplatte gelöscht werden."
+                    <TextBlock Text="{DynamicResource Trash_EmptyDesc}"
                                FontSize="13"
                                Foreground="{StaticResource TextSecondaryBrush}"
                                TextWrapping="Wrap"
@@ -141,7 +141,7 @@
 
                                     <TextBlock FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,3,0,8">
                                         <Run Text="{Binding GameDisplayName, Mode=OneWay}" />
-                                        <Run Text="  ·  Entfernt am " />
+                                        <Run Text="{DynamicResource Trash_RemovedPrefix}" />
                                         <Run Text="{Binding TrashedAtDisplay, Mode=OneWay}" Foreground="{StaticResource TextBodyBrush}" />
                                     </TextBlock>
 
@@ -161,7 +161,7 @@
                                                    TextTrimming="CharacterEllipsis"
                                                    ToolTip="{Binding InstallDirectory}"
                                                    Margin="0,0,16,3">
-                                            <Run Text="Installationspfad: " />
+                                            <Run Text="{DynamicResource Trash_InstallPathPrefix}" />
                                             <Run Text="{Binding ShortInstallPath, Mode=OneWay}" Foreground="{StaticResource TextBodyBrush}" />
                                         </TextBlock>
                                         <TextBlock Grid.Row="0" Grid.Column="1"
@@ -177,7 +177,7 @@
                                                    TextTrimming="CharacterEllipsis"
                                                    ToolTip="{Binding BackupDirectory}"
                                                    Margin="0,0,16,0">
-                                            <Run Text="Backup-Pfad: " />
+                                            <Run Text="{DynamicResource Trash_BackupPathPrefix}" />
                                             <Run Text="{Binding ShortBackupPath, Mode=OneWay}" Foreground="{StaticResource TextBodyBrush}" />
                                         </TextBlock>
                                         <TextBlock Grid.Row="1" Grid.Column="1"
@@ -189,13 +189,13 @@
 
                                 <!-- Actions -->
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button Content="Wiederherstellen"
+                                    <Button Content="{DynamicResource Common_Restore}"
                                             Style="{StaticResource PrimaryButtonStyle}"
                                             Command="{Binding DataContext.RestoreTrashedServerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}"
                                             Padding="14,7"
                                             Margin="0,0,8,0" />
-                                    <Button Content="Endgültig löschen"
+                                    <Button Content="{DynamicResource Trash_DeletePermanent}"
                                             Style="{StaticResource DangerOutlineButtonStyle}"
                                             Command="{Binding DataContext.DeleteTrashedServerPermanentlyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}"
