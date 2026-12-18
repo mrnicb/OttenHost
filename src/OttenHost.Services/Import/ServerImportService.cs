@@ -16,7 +16,9 @@ public sealed partial class ServerImportService
     private static readonly string[] KnownAsaMaps =
     [
         "TheIsland_WP", "ScorchedEarth_WP", "TheCenter_WP",
-        "Aberration_WP", "Extinction_WP", "Astraeos_WP", "Ragnarok_WP"
+        "Aberration_WP", "Extinction_WP", "Astraeos_WP",
+        "Ragnarok_WP", "Valguero_WP", "LostColony_WP",
+        "Genesis_WP", "Dragontopia_WP", "BobsMissions_WP"
     ];
 
     public Task<List<ServerImportCandidate>> InspectFolderAsync(string selectedPath, CancellationToken cancellationToken = default)
@@ -999,14 +1001,22 @@ public sealed partial class ServerImportService
         if (AltSaveRegex().Match(text) is { Success: true } altMatch) { candidate.AltSaveDirectoryName = altMatch.Groups[1].Value.Trim('"', '\'', ' '); matchedAny = true; }
         if (SessionNameRegex().Match(text) is { Success: true } sessMatch) { candidate.SessionName = sessMatch.Groups[1].Value.Trim('"', '\'', ' '); matchedAny = true; }
 
+        var matchedKnownMap = false;
         foreach (var map in KnownAsaMaps)
         {
             if (text.Contains(map, StringComparison.OrdinalIgnoreCase))
             {
                 candidate.MapName = map;
                 matchedAny = true;
+                matchedKnownMap = true;
                 break;
             }
+        }
+
+        if (!matchedKnownMap && AsaWpMapRegex().Match(text) is { Success: true } wpMapMatch)
+        {
+            candidate.MapName = wpMapMatch.Groups[1].Value;
+            matchedAny = true;
         }
 
         return matchedAny;
@@ -1130,4 +1140,7 @@ public sealed partial class ServerImportService
 
     [GeneratedRegex(@"SessionName=(""[^""]+""|[^\s?&]+)", RegexOptions.IgnoreCase)]
     private static partial Regex SessionNameRegex();
+
+    [GeneratedRegex(@"\b([A-Za-z0-9_]+_WP)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex AsaWpMapRegex();
 }

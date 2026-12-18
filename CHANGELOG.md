@@ -3,6 +3,13 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.3.3] - 2026-12-18
+
+### Hinzugefügt & Verbessert
+- **Vollständige offizielle ASA-Map-Liste:** `ArkAscendedGameDefinition` und `ServerImportService` unterstützen nun alle 12 offiziellen ARK: Survival Ascended Maps inkl. `_WP`-Suffix (`TheIsland_WP`, `ScorchedEarth_WP`, `TheCenter_WP`, `Aberration_WP`, `Extinction_WP`, `Astraeos_WP`, `Ragnarok_WP`, `Valguero_WP`, `LostColony_WP`, `Genesis_WP`, `Dragontopia_WP`, `BobsMissions_WP`).
+- **Zukunftssichere freie Map-Eingabe:** Die Map-Auswahl in `ServerDetailView` und `ServerImportWizardWindow` nutzt jetzt genau wie `NewServerWizardWindow` und `DuplicateServerDialog` eine editierbare `ComboBox` (`IsEditable="True"`), sodass Mod- und künftige DLC-Maps jederzeit direkt eingegeben werden können.
+- **Automatische `*_WP`-Erkennung beim Import:** Startskripte (`.bat`/`.cmd`/`.ps1`) erkennen neben allen bekannten offiziellen Maps jetzt auch beliebige zukünftige oder benutzerdefinierte Maps mit `_WP`-Suffix.
+
 ## [0.3.2] - 2026-12-18
 
 ### Geändert & Verbessert

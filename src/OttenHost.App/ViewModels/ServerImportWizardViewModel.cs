@@ -13,6 +13,7 @@ namespace OttenHost.ViewModels;
 public sealed partial class ServerImportItemViewModel : ObservableObject
 {
     public ServerImportCandidate Candidate { get; }
+    public IReadOnlyList<string> AvailableMaps { get; }
 
     [ObservableProperty] private bool _isSelected = true;
     [ObservableProperty] private string _sessionName;
@@ -71,9 +72,10 @@ public sealed partial class ServerImportItemViewModel : ObservableObject
         ? $"Backup-Ordner: {Candidate.DetectedBackupDirectory}"
         : "Kein bestehender Backup-Ordner";
 
-    public ServerImportItemViewModel(ServerImportCandidate candidate)
+    public ServerImportItemViewModel(ServerImportCandidate candidate, IReadOnlyList<string>? availableMaps = null)
     {
         Candidate = candidate;
+        AvailableMaps = availableMaps ?? [];
         _sessionName = candidate.SessionName;
         _mapName = candidate.MapName;
         _gamePort = candidate.GamePort;
@@ -378,7 +380,8 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
 
         foreach (var c in found)
         {
-            var item = new ServerImportItemViewModel(c);
+            var game = _main.Registry.GetById(c.GameId);
+            var item = new ServerImportItemViewModel(c, game?.AvailableMaps);
             TryAssignFreePorts(item, existingProfiles.Concat(Candidates.Select(x => x.BuildOverrides())), checkSystemPorts: false, markAutoNote: true);
             Candidates.Add(item);
         }

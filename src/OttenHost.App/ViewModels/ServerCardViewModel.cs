@@ -56,6 +56,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
 
     public ServerProfile Profile { get; }
     public IGameDefinition Game { get; }
+    public IReadOnlyList<string> AvailableMaps => Game.AvailableMaps;
     public ObservableCollection<string> PortConflictMessages { get; } = [];
 
     [ObservableProperty] private ServerStatus _status = ServerStatus.Offline;

@@ -182,6 +182,43 @@ public sealed class BackupServiceTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("Dragontopia_WP")]
+    [InlineData("Genesis_WP")]
+    [InlineData("Valguero_WP")]
+    public async Task CreateListAndValidateBackup_HandlesNewAsaMaps(string mapName)
+    {
+        var dataRoot = Path.Combine(_tempRoot, $"map_data_{mapName}");
+        var paths = new AppPaths(explicitDataRoot: dataRoot);
+        var backupService = new BackupService(paths, () => new AppSettings());
+        var game = new ArkAscendedGameDefinition();
+
+        var srvRoot = Path.Combine(_tempRoot, $"srv_{mapName}");
+        var saveDir = Path.Combine(srvRoot, "ShooterGame", "Saved", "SavedArks");
+        Directory.CreateDirectory(saveDir);
+        await File.WriteAllTextAsync(Path.Combine(saveDir, $"{mapName}.ark"), $"world-{mapName}");
+
+        var profile = new ServerProfile
+        {
+            Id = $"asa_{mapName.ToLowerInvariant()}",
+            Name = $"ASA {mapName}",
+            GameId = "asa",
+            MapName = mapName,
+            InstallDirectory = srvRoot
+        };
+
+        var created = await backupService.CreateBackupAsync(profile, game, trigger: "Manuell");
+        Assert.StartsWith($"ASA_{mapName}_", created.FileName, StringComparison.Ordinal);
+        Assert.Equal(mapName, created.MapName);
+
+        var listed = Assert.Single(backupService.ListBackups(profile, [profile]));
+        Assert.Equal(mapName, listed.MapName);
+        Assert.Equal(profile.Id, listed.ServerId);
+
+        var match = backupService.ValidateBackupForTarget(listed, profile, game);
+        Assert.False(match.IsMismatch);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempRoot))

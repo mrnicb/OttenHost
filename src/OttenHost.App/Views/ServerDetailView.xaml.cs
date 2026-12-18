@@ -18,6 +18,12 @@ public partial class ServerDetailView : UserControl
             vm.MarkProfileDirty();
     }
 
+    private void MapComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (IsLoaded && sender is ComboBox cb && (cb.IsKeyboardFocusWithin || cb.IsDropDownOpen) && DataContext is ServerCardViewModel vm)
+            vm.MarkProfileDirty();
+    }
+
     private void BrowseCustomBackupDir_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is not ServerCardViewModel vm)

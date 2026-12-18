@@ -132,7 +132,10 @@
                                             </StackPanel>
                                             <StackPanel Grid.Column="2">
                                                 <TextBlock Text="Map / Welt" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
-                                                <TextBox Text="{Binding MapName, UpdateSourceTrigger=PropertyChanged}" />
+                                                <ComboBox ItemsSource="{Binding AvailableMaps}"
+                                                          IsEditable="True"
+                                                          Text="{Binding MapName, UpdateSourceTrigger=PropertyChanged}"
+                                                          ToolTip="Wähle eine bekannte Map oder gib einen eigenen/zukünftigen Map-Namen ein" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="4">
                                                 <TextBlock Text="Max. Spieler" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />

@@ -27,7 +27,12 @@ public sealed partial class ArkAscendedGameDefinition : IGameDefinition
         "Aberration_WP",
         "Extinction_WP",
         "Astraeos_WP",
-        "Ragnarok_WP"
+        "Ragnarok_WP",
+        "Valguero_WP",
+        "LostColony_WP",
+        "Genesis_WP",
+        "Dragontopia_WP",
+        "BobsMissions_WP"
     ];
 
     public int DefaultGamePort => 7777;

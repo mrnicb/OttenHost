@@ -151,6 +151,39 @@ public sealed class ServerImportServiceTests : IDisposable
         Assert.Equal("Steam-Client", linked.ImportSource);
     }
 
+    [Theory]
+    [InlineData("Dragontopia_WP")]
+    [InlineData("Genesis_WP")]
+    [InlineData("Valguero_WP")]
+    [InlineData("MyFutureDlc_WP")]
+    public async Task InspectFolder_AsaRecognizesNewAndCustomWpMaps_FromSaveAndLaunchScript(string mapName)
+    {
+        var srvSave = Path.Combine(_tempRoot, $"AsaSave_{mapName}");
+        var binSave = Path.Combine(srvSave, "ShooterGame", "Binaries", "Win64");
+        var arksDir = Path.Combine(srvSave, "ShooterGame", "Saved", "SavedArks");
+        Directory.CreateDirectory(binSave);
+        Directory.CreateDirectory(arksDir);
+        await File.WriteAllTextAsync(Path.Combine(binSave, "ArkAscendedServer.exe"), "exe");
+        await File.WriteAllTextAsync(Path.Combine(arksDir, $"{mapName}.ark"), "save");
+
+        var srvBat = Path.Combine(_tempRoot, $"AsaBat_{mapName}");
+        var binBat = Path.Combine(srvBat, "ShooterGame", "Binaries", "Win64");
+        Directory.CreateDirectory(binBat);
+        await File.WriteAllTextAsync(Path.Combine(binBat, "ArkAscendedServer.exe"), "exe");
+        await File.WriteAllTextAsync(Path.Combine(srvBat, "start.bat"), $"ArkAscendedServer.exe {mapName}?listen?Port=7777?QueryPort=27015");
+
+        var service = new ServerImportService();
+        var fromSave = Assert.Single(await service.InspectFolderAsync(srvSave));
+        var fromBat = Assert.Single(await service.InspectFolderAsync(srvBat));
+
+        Assert.Equal("asa", fromSave.GameId);
+        Assert.Equal(mapName, fromSave.MapName);
+        Assert.Contains(mapName, fromSave.DetectedSaveMaps);
+
+        Assert.Equal("asa", fromBat.GameId);
+        Assert.Equal(mapName, fromBat.MapName);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempRoot))
