@@ -3,6 +3,12 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.3.5] - 2026-12-18
+
+### Behoben
+- **Synchroner Live-SteamCMD-Fortschritt ohne Zurückspringen:** `DirectProgress<T>` und der neue monotone `SteamCmdProgressTracker` beheben Out-of-Order-Races aus `System.Progress<T>` bei schnellen `stdout`-Bursts, verhindern Rückschritte innerhalb derselben Phase und garantieren per Trailing-Edge-Flush immer die Auslieferung des neuesten/höchsten Werts. Zusätzlich laufen `content_log.txt`-Polling (`750 ms`), `BackgroundTaskService` und UI-Listen (`ServerCardViewModel`, `MainViewModel`, `NewServerWizardViewModel`, `ClustersViewModel`) thread-sicher und sauber gebündelt.
+- **Einheitliche Prozent-Formatierung:** Banner, Dashboard, Wizard und untere Statusleiste nutzen jetzt einheitlich `SteamCmdService.FormatPercent` (z. B. `87.6 %` bzw. `100 %`); die Prozent-Spalte in der Statusleiste wurde dafür auf `62 px` verbreitert.
+
 ## [0.3.4] - 2026-12-18
 
 ### Hinzugefügt & Verbessert
