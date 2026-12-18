@@ -31,6 +31,7 @@ public sealed class ServerProcessManager : IDisposable
         public Queue<LogLine> Logs { get; } = new();
         public object LogLock { get; } = new();
         public bool IntentionalStop { get; set; }
+        public bool PreserveCrashHistoryOnNextStop { get; set; }
         public List<DateTimeOffset> RecentCrashTimestampsUtc { get; } = [];
         public TimeSpan LastTotalProcessorTime { get; set; }
         public DateTime LastCpuSampleUtc { get; set; }
@@ -786,6 +787,52 @@ public sealed class ServerProcessManager : IDisposable
         await StartServerAsync(profile, cancellationToken);
     }
 
+    public async Task<bool> HandleHangDetectedAsync(
+        ServerProfile profile,
+        int consecutiveFailures,
+        string lastReason,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_servers.TryGetValue(profile.Id, out var managed) || managed.State.Status != ServerStatus.Online)
+            return true;
+
+        var summary = $"Hang-Watchdog: Server reagiert seit {consecutiveFailures} Prüfungen nicht ({lastReason}).";
+        AppendSystemLog(profile.Id, summary, LogSource.System, LogLevel.Error);
+        _appLog?.Warn("Watchdog", $"{profile.Name}: {summary}");
+
+        var now = DateTimeOffset.UtcNow;
+        if (ShouldPauseForCrashLoop(managed.RecentCrashTimestampsUtc, now))
+        {
+            const string pauseReason = "Hang-Watchdog pausiert: 3 Abstürze/Hänger innerhalb von 5 Minuten (Crash-Loop-Schutz).";
+            managed.State.LastError = pauseReason;
+            AppendSystemLog(profile.Id, pauseReason, LogSource.System, LogLevel.Error);
+            _appLog?.Error("Watchdog", $"Crash-loop protection paused Hang-Watchdog restarts for '{profile.Name}'.");
+            NotifyState(managed);
+            CrashLoopPaused?.Invoke(profile.Id, $"Hang-Watchdog für \"{profile.Name}\" wegen Crash-Loop pausiert (3× in 5 Min.).");
+            await _discordWebhook.SendEventAsync(_getSettings().DiscordWebhook, "Hang-Watchdog pausiert (Crash-Loop)",
+                $"**{profile.Name}** ist innerhalb von 5 Minuten 3× abgestürzt oder eingefroren. Automatische Neustarts wurden pausiert.", 0xF59E0B).ConfigureAwait(false);
+            return false;
+        }
+
+        AppendSystemLog(profile.Id, $"Hang-Watchdog startet Server sauber neu ({managed.RecentCrashTimestampsUtc.Count}/3 im 5-Minuten-Fenster)...", LogSource.System, LogLevel.Warning);
+        await _discordWebhook.SendEventAsync(_getSettings().DiscordWebhook, "Server reagiert nicht (Hang-Watchdog)",
+            $"**{profile.Name}** antwortete {consecutiveFailures}× in Folge nicht (`{lastReason}`). Neustart wird ausgeführt ({managed.RecentCrashTimestampsUtc.Count}/3).", 0xF59E0B).ConfigureAwait(false);
+
+        managed.PreserveCrashHistoryOnNextStop = true;
+        try
+        {
+            await StopServerAsync(profile, force: false, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(1500, cancellationToken).ConfigureAwait(false);
+            await StartServerAsync(profile, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            managed.PreserveCrashHistoryOnNextStop = false;
+        }
+
+        return true;
+    }
+
     public async Task StopAllRunningAsync()
     {
         var running = _servers.Values
@@ -1140,7 +1187,9 @@ public sealed class ServerProcessManager : IDisposable
 
         if (wasIntentional)
         {
-            managed.RecentCrashTimestampsUtc.Clear();
+            if (!managed.PreserveCrashHistoryOnNextStop)
+                managed.RecentCrashTimestampsUtc.Clear();
+            managed.PreserveCrashHistoryOnNextStop = false;
             managed.State.Status = ServerStatus.Offline;
             NotifyState(managed);
             return;

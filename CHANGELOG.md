@@ -3,6 +3,13 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] - 2026-12-18
+
+### Hinzugefügt
+- **Hang-Watchdog (Opt-in pro Server):** Erkennt eingefrorene Server trotz laufendem Prozess über `HangWatchdogService` mit konfigurierbarer Start-Schonzeit (`HangWatchdogGracePeriodMinutes`, Standard `5`), Prüfintervall (`HangWatchdogIntervalSeconds`, Standard `60`) und Fehlerschwelle (`HangWatchdogFailureThreshold`, Standard `3`, standardmäßig deaktiviert).
+- **Wartungs-Pause & Protokoll-Pings:** Pausiert automatisch während `Installing`, `Updating`, `Stopping`, `Starting` und laufenden Backups (`BackupService.IsBackupRunning`). Nutzt leichtgewichtige Pings über RCON / Telnet / Palworld-REST / Satisfactory-HTTPS bzw. TCP-Port-Fallback (Minecraft, 7DTD-WebAdmin, Satisfactory).
+- **Integration in Crash-Loop-Schutz & UI:** Bei Erreichen der Fehlerschwelle erfolgen Log-Eintrag, optionale Discord-Webhook-Meldung und sauberer Neustart (`Graceful Stop → Force-Kill → Start`); Watchdog-Neustarts zählen in den bestehenden Crash-Loop-Schutz (3× in 5 Min.). Neuer Einstellungsbereich im Tab **Übersicht & Einstellungen** in `ServerDetailView.xaml`.
+
 ## [0.4.0] - 2026-12-18
 
 ### Hinzugefügt & Verbessert

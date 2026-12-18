@@ -48,6 +48,10 @@ public sealed class ServerProfile
     public string ExtraLaunchArgs { get; set; } = string.Empty;
 
     public bool AutoRestartOnCrash { get; set; } = true;
+    public bool EnableHangWatchdog { get; set; } = false;
+    public int HangWatchdogGracePeriodMinutes { get; set; } = 5;
+    public int HangWatchdogIntervalSeconds { get; set; } = 60;
+    public int HangWatchdogFailureThreshold { get; set; } = 3;
     public bool AutoStartWithApp { get; set; } = false;
     public bool AutoUpdateOnStart { get; set; } = false;
     public bool AutoUpdateCheckEnabled { get; set; } = true;

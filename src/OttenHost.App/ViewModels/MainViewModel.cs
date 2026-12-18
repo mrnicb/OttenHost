@@ -168,6 +168,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     public ServerProcessManager ProcessManager { get; }
     public TrashService TrashService { get; }
     public AutomationSchedulerService Scheduler { get; }
+    public HangWatchdogService HangWatchdog { get; }
     public BackgroundTaskService BackgroundTasks { get; } = new();
     public AppLogService AppLog { get; }
     public DiagnosticsExportService DiagnosticsExport { get; }
@@ -308,7 +309,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         get
         {
             var v = typeof(MainViewModel).Assembly.GetName().Version;
-            return v is null ? "v0.4.0" : $"v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
+            return v is null ? "v0.4.1" : $"v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
         }
     }
 
@@ -423,6 +424,13 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
             SteamCmd,
             DiscordWebhook);
 
+        HangWatchdog = new HangWatchdogService(
+            () => Servers.Select(s => s.Profile).ToList(),
+            ProcessManager,
+            Registry,
+            RemoteAdmin,
+            BackupService);
+
         ProcessManager.StateChanged += OnProcessStateChanged;
         ProcessManager.LogAppended += OnProcessLogAppended;
         ProcessManager.CrashLoopPaused += (_, msg) => _dispatcher.InvokeAsync(() => ShowToast(msg));
@@ -500,6 +508,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
 
         _ = RefreshAllBackupsAsync();
         Scheduler.Start();
+        HangWatchdog.Start();
 
         if (Settings.DiscordBot.Enabled)
             DiscordBot.Start(Settings.DiscordBot, this);
@@ -2625,6 +2634,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         _trashSizeCts?.Cancel();
         _trashSizeCts?.Dispose();
         Scheduler.Dispose();
+        HangWatchdog.Dispose();
         DiscordBot.Dispose();
         ProcessManager.Dispose();
     }

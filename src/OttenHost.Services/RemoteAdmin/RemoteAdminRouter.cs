@@ -1,7 +1,10 @@
+using System.Net.Sockets;
 using OttenHost.Core.Games;
 using OttenHost.Core.Models;
 
 namespace OttenHost.Services.RemoteAdmin;
+
+public sealed record WatchdogPingResult(bool IsSupported, bool IsResponsive, string Reason);
 
 public sealed class RemoteAdminRouter
 {
@@ -88,6 +91,63 @@ public sealed class RemoteAdminRouter
         }
 
         return anySucceeded;
+    }
+
+    public async Task<WatchdogPingResult> PingServerAsync(
+        ServerProfile profile,
+        IGameDefinition game,
+        CancellationToken cancellationToken = default)
+    {
+        if (IsConfigured(profile, game))
+        {
+            var probeCmd = game.GetPlayerListCommand() ?? "info";
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(10));
+            try
+            {
+                await ExecuteCommandAsync(profile, game, probeCmd, timeoutCts.Token).ConfigureAwait(false);
+                return new WatchdogPingResult(IsSupported: true, IsResponsive: true, "OK");
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                return new WatchdogPingResult(IsSupported: true, IsResponsive: false, ex.Message);
+            }
+        }
+
+        if (string.Equals(game.Id, "minecraft", StringComparison.OrdinalIgnoreCase) && profile.GamePort > 0)
+            return await ProbeTcpPortAsync(profile.GamePort, 5, cancellationToken).ConfigureAwait(false);
+
+        if (game.SupportsWebAdmin && profile.WebAdminPort > 0)
+            return await ProbeTcpPortAsync(profile.WebAdminPort, 5, cancellationToken).ConfigureAwait(false);
+
+        if (game.SupportsSatisfactoryApi && profile.GamePort > 0)
+            return await ProbeTcpPortAsync(profile.GamePort, 5, cancellationToken).ConfigureAwait(false);
+
+        return new WatchdogPingResult(IsSupported: false, IsResponsive: true, "Kein Health-Check-Protokoll (RCON/REST/Telnet) aktiviert.");
+    }
+
+    private static async Task<WatchdogPingResult> ProbeTcpPortAsync(int port, int timeoutSeconds, CancellationToken cancellationToken)
+    {
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+        try
+        {
+            using var client = new TcpClient();
+            await client.ConnectAsync("127.0.0.1", port, timeoutCts.Token).ConfigureAwait(false);
+            return new WatchdogPingResult(IsSupported: true, IsResponsive: true, "TCP OK");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return new WatchdogPingResult(IsSupported: true, IsResponsive: false, $"TCP-Port {port}: {ex.Message}");
+        }
     }
 
     private async Task<string> ExecutePalworldWithFallbackAsync(ServerProfile profile, string command, CancellationToken ct)

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
@@ -39,6 +40,10 @@ public sealed partial class BackupService
     private readonly AppPaths _paths;
     private readonly Func<AppSettings>? _getSettings;
     private readonly RemoteAdminRouter? _remoteAdmin;
+    private readonly ConcurrentDictionary<string, int> _activeBackups = new(StringComparer.OrdinalIgnoreCase);
+
+    public bool IsBackupRunning(string serverId)
+        => !string.IsNullOrWhiteSpace(serverId) && _activeBackups.TryGetValue(serverId, out var count) && count > 0;
 
     public BackupService(AppPaths paths, Func<AppSettings>? getSettings = null, RemoteAdminRouter? remoteAdmin = null)
     {
@@ -65,7 +70,7 @@ public sealed partial class BackupService
         return string.IsNullOrEmpty(shortId) ? safeName : $"{safeName}_{shortId}";
     }
 
-    public Task<BackupEntry> CreateBackupAsync(
+    public async Task<BackupEntry> CreateBackupAsync(
         ServerProfile profile,
         IGameDefinition game,
         string trigger = "Manuell",
@@ -73,7 +78,17 @@ public sealed partial class BackupService
         bool isServerRunning = false,
         IProgress<double>? progress = null,
         CancellationToken cancellationToken = default)
-        => CreateBackupInternalAsync(profile, game, trigger, note, isServerRunning, pruneOld: true, progress, cancellationToken);
+    {
+        _activeBackups.AddOrUpdate(profile.Id, 1, (_, count) => count + 1);
+        try
+        {
+            return await CreateBackupInternalAsync(profile, game, trigger, note, isServerRunning, pruneOld: true, progress, cancellationToken);
+        }
+        finally
+        {
+            _activeBackups.AddOrUpdate(profile.Id, 0, (_, count) => Math.Max(0, count - 1));
+        }
+    }
 
     private async Task<BackupEntry> CreateBackupInternalAsync(
         ServerProfile profile,

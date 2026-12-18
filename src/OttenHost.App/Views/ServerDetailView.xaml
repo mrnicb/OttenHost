@@ -554,6 +554,41 @@
                                         </WrapPanel>
                                     </StackPanel>
                                 </Border>
+
+                                <!-- Hang-Watchdog (Opt-in) -->
+                                <Border Background="{StaticResource BgInputBrush}" BorderBrush="{StaticResource BorderSubtleBrush}"
+                                        BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,12,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="Hang-Watchdog (Eingefrorene Server erkennen)" FontSize="12" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                                        <CheckBox Content="Hang-Watchdog aktivieren (Neustart bei hängendem Prozess)"
+                                                  IsChecked="{Binding Profile.EnableHangWatchdog}"
+                                                  Foreground="{StaticResource TextBodyBrush}" Margin="0,0,0,10" />
+                                        <Grid IsEnabled="{Binding Profile.EnableHangWatchdog}" Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="12" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="12" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="Start-Schonzeit (Min.)" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBox Text="{Binding Profile.HangWatchdogGracePeriodMinutes, UpdateSourceTrigger=PropertyChanged}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="Prüfintervall (Sek.)" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBox Text="{Binding Profile.HangWatchdogIntervalSeconds, UpdateSourceTrigger=PropertyChanged}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="4">
+                                                <TextBlock Text="Fehlversuche bis Neustart" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBox Text="{Binding Profile.HangWatchdogFailureThreshold, UpdateSourceTrigger=PropertyChanged}" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Text="Pausiert während Installation, Update &amp; Backup. Nutzt RCON/Telnet/REST/HTTPS-Ping und zählt Neustarts in den Crash-Loop-Schutz (3× in 5 Min.)."
+                                                   FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
                             </StackPanel>
                         </Border>
                         </StackPanel>
