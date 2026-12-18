@@ -1,10 +1,29 @@
 # OttenHost
 
+[![Latest Release](https://img.shields.io/github/v/release/mrnicb/OttenHost)](https://github.com/mrnicb/OttenHost/releases)
+[![CI Build](https://img.shields.io/github/actions/workflow/status/mrnicb/OttenHost/ci.yml?branch=main&label=CI)](https://github.com/mrnicb/OttenHost/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/mrnicb/OttenHost)](LICENSE)
+[![Platform](https://img.shields.io/badge/.NET-10%20%7C%20Windows-512BD4)](https://dotnet.microsoft.com/download/dotnet/10.0)
+
 ## Hinweis zur Entwicklung
 Dieses Projekt wurde maßgeblich KI-gestützt entwickelt, iterativ getestet und auf realen Game-Server-Setups erprobt.
 
 
 **OttenHost** ist ein moderner Multi-Game Dedicated Server Manager für Windows (`.NET 10` / WPF) mit Dark-Theme-UI, Zero-Setup für SteamCMD & Java, verlustfreiem Server-Import und erweiterbarer Spiel-Architektur.
+
+## Screenshots
+
+### Dashboard & Multi-Server-Übersicht
+![OttenHost Dashboard](docs/screenshots/dashboard.png)
+
+### Dual-Config-Editor (GUI & Raw)
+![OttenHost Config-Editor](docs/screenshots/config-editor.png)
+
+### Backups & Wiederherstellung
+![OttenHost Backups](docs/screenshots/backups.png)
+
+### ASA Cross-ARK Cluster-Manager
+![OttenHost Cluster-Manager](docs/screenshots/clusters.png)
 
 ## Unterstützte Spiele
 - **ARK: Survival Ascended (ASA)** – SteamCMD `2430930`, `GameUserSettings.ini` & `Game.ini`, Cross-ARK-Cluster-Manager, Hybrid Mod-Manager, Source RCON
@@ -15,13 +34,13 @@ Dieses Projekt wurde maßgeblich KI-gestützt entwickelt, iterativ getestet und 
 - **Erweiterbar:** Eigene Spiele per JSON-Manifest unter `%LocalAppData%\OttenHost\games\` (Vorlage: [`games/example-valheim.json.sample`](games/example-valheim.json.sample)) oder als C#-`IGameDefinition`
 
 ## Highlights
-- **Dashboard Power-Tools:** Spiel-Reiter, Live-Suche (Name, Spiel, Map, Cluster), Karten- ↔ Tabellen-Ansicht, gestaffelte Bulk-Aktionen (*Alle starten / stoppen / sichern / updaten*) & 1-Klick **Server duplizieren**
+- **Dashboard Power-Tools:** Spiel-Reiter, Live-Suche (Name, Spiel, Map, Cluster), Karten- ↔ Tabellen-Ansicht, Sortierung & Anpinnen, gestaffelte Bulk-Aktionen (*Alle starten / stoppen / sichern / updaten*) & 1-Klick **Server duplizieren**
 - **Universeller Server-Import:** ASAM-Ordner, Steam-Client-Installationen (`steamapps\common`) & CurseForge-`.zip`s (wählbar *In-Place* oder *Kopie*)
-- **Dual-Config-Editor & Blueprints:** GUI + Raw-Syntax-Editor mit `.bak`-Sicherung, Alt→Neu-Diff, Zwei-Wege-Profil-Sync & JSON-Vorlagen
-- **ASA-Cluster & Mod-Manager:** Cross-ARK-Zuordnung, gestaffelter Cluster-Betrieb, Mod-/Blueprint-Sync, ASA Load-Order & Offline-/CurseForge-Metadaten
-- **Backups & Papierkorb:** Isolierte Backup-Ordner pro `ServerId`, Restore-Mismatch-Warnung, Intervall-/Uhrzeit-/Wochentags-Zeitpläne & sicherer Soft-Delete-Papierkorb
+- **Dual-Config-Editor & Blueprints:** Virtualisierter GUI- + Raw-Syntax-Editor mit Live-Validierung, `.bak`-Sicherung, Alt→Neu-Diff, Zwei-Wege-Profil-Sync & JSON-Vorlagen
+- **ASA-Cluster & Mod-Manager:** Cross-ARK-Zuordnung, gestaffelter Cluster-Betrieb, Mod-/Blueprint-Sync, ASA Load-Order, Offline-/CurseForge-Metadaten & Minecraft `.jar` Drag & Drop
+- **Backups & Papierkorb:** Isolierte Backup-Ordner pro `ServerId`, Speicherplatzprüfung, atomares `.zip.tmp`-Schreiben, Restore-Mismatch-Warnung, Zeitpläne & sicherer Soft-Delete-Papierkorb
 - **Live-Monitoring & Spieler-Admin:** 60-Minuten CPU/RAM/Spieler-Verlaufscharts, Live-Spielerliste (Nachricht/Kick/Ban), Konsolen-Historie (`↑`/`↓`), farbliche Log-Level & `.txt`-Export
-- **Automatisierung & Windows-Integration:** „Nur bei 0 Spielern neu starten“, Single-Instance-Mutex, System-Tray, Process-Re-Attach, Windows-Firewall (UDP/TCP) & Discord Webhook/Bot
+- **Automatisierung & Windows-Integration:** „Nur bei 0 Spielern neu starten“, Crash-Loop-Schutz, Single-Instance-Mutex, System-Tray, Process-Re-Attach, Windows-Firewall (UDP/TCP) & Discord Webhook/Bot
 
 ## Installation & Auslieferung
 1. **Portable Single-File EXE:** `OttenHost.exe` aus den [GitHub Releases](https://github.com/mrnicb/OttenHost/releases) herunterladen und starten (keine manuelle .NET-Installation nötig).

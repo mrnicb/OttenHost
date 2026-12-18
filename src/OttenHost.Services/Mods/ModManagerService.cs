@@ -8,7 +8,7 @@ namespace OttenHost.Services.Mods;
 
 /// <summary>
 /// Manages structured ASA mod lists (offline catalog + optional CurseForge API metadata caching)
-/// and Minecraft mods/*.jar files (.jar <-> .jar.disabled).
+/// and Minecraft mods/*.jar files (.jar ↔ .jar.disabled).
 /// </summary>
 public sealed partial class ModManagerService
 {

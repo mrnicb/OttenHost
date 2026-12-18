@@ -130,7 +130,7 @@ public sealed partial class ServerCardViewModel
     public bool BackupSat { get => IsDaySelected(Profile.BackupSchedule.AllowedDays, DayOfWeek.Saturday); set => SetAllowedDay(Profile.BackupSchedule.AllowedDays, DayOfWeek.Saturday, value, nameof(BackupSat)); }
     public bool BackupSun { get => IsDaySelected(Profile.BackupSchedule.AllowedDays, DayOfWeek.Sunday); set => SetAllowedDay(Profile.BackupSchedule.AllowedDays, DayOfWeek.Sunday, value, nameof(BackupSun)); }
 
-    internal void InitializePhase3Services(
+    internal void InitializeModsAndTelemetryServices(
         ModManagerService? modManager,
         Services.Telemetry.TelemetryHistoryService? telemetryHistory,
         PlayerAdminService? playerAdmin,

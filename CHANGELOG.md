@@ -3,6 +3,14 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.3.2] - 2026-12-18
+
+### Geändert & Verbessert
+- **CI-Workflow (`.github/workflows/ci.yml`):** Baut und testet `OttenHost.sln` automatisch bei jedem `push` auf `main` und bei jedem `pull_request` auf `windows-latest` (.NET 10).
+- **Code-Hygiene (`.editorconfig`):** Einheitliche Formatierungsregeln für C#, XAML, YAML und JSON sowie aktive `IDE0005`-Prüfung auf ungenutzte `using`-Direktiven beim Build.
+- **Bereinigte Dateinamen:** Interne Iterations-Namen wurden fachlich umbenannt (`ServerCardViewModel.ModsAndTelemetry.cs`, `PowerToolsAndUpdaterTests.cs`, `PolishAndStabilityTests.cs`).
+- **Repository & Dokumentation:** Shields.io-Badges (Release, CI, Lizenz, Plattform), Screenshots-Sektion in `README.md` sowie passende GitHub-Topics ergänzt.
+
 ## [0.3.1] - 2026-12-18
 
 ### Behoben

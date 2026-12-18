@@ -4,7 +4,7 @@ using OttenHost.Core;
 namespace OttenHost.Services.Diagnostics;
 
 /// <summary>
-/// Thread-safe rotating daily application & crash logger writing to LogsDir.
+/// Thread-safe rotating daily application and crash logger writing to LogsDir.
 /// </summary>
 public sealed class AppLogService
 {

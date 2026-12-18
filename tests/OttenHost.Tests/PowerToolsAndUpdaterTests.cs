@@ -1,5 +1,4 @@
 using OttenHost.Core;
-using OttenHost.Core.Games;
 using OttenHost.Core.Models;
 using OttenHost.GameDefinitions;
 using OttenHost.Services.Config;
@@ -10,9 +9,9 @@ using Xunit;
 
 namespace OttenHost.Tests;
 
-public sealed class Phase4PowerToolsTests : IDisposable
+public sealed class PowerToolsAndUpdaterTests : IDisposable
 {
-    private readonly string _rootDir = Path.Combine(Path.GetTempPath(), "OttenHostPhase4_" + Guid.NewGuid().ToString("N"));
+    private readonly string _rootDir = Path.Combine(Path.GetTempPath(), "OttenHostPowerTools_" + Guid.NewGuid().ToString("N"));
 
     public void Dispose()
     {

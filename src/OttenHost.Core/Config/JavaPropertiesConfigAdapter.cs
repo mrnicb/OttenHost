@@ -3,7 +3,7 @@ using System.Text;
 namespace OttenHost.Core.Config;
 
 /// <summary>
-/// Round-trip-safe parser & serializer for Java .properties files (Minecraft server.properties).
+/// Round-trip-safe parser and serializer for Java .properties files (Minecraft server.properties).
 /// Preserves # and ! comments and blank lines.
 /// </summary>
 public sealed class JavaPropertiesConfigAdapter : IConfigFormatAdapter

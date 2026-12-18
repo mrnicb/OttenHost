@@ -1,0 +1,33 @@
+name: CI Build & Test
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore dependencies
+        shell: pwsh
+        run: dotnet restore OttenHost.sln
+
+      - name: Build Solution (Release)
+        shell: pwsh
+        run: dotnet build OttenHost.sln -c Release --no-restore
+
+      - name: Run Unit Tests
+        shell: pwsh
+        run: dotnet test OttenHost.sln -c Release --no-build --verbosity normal

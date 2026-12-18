@@ -10,8 +10,8 @@ namespace OttenHost.Services.Java;
 public sealed record JavaInstallationInfo(int MajorVersion, string JavaExePath, string Source);
 
 /// <summary>
-/// Discovers local Java runtimes and automatically downloads & extracts Eclipse Temurin JRE 17, 21, or 25
-/// (Windows x64 LTS) to %LocalAppData%\OttenHost\tools\java\jre-<ver> when needed.
+/// Discovers local Java runtimes and automatically downloads and extracts Eclipse Temurin JRE 17, 21, or 25
+/// (Windows x64 LTS) to %LocalAppData%\OttenHost\tools\java\jre-&lt;ver&gt; when needed.
 /// </summary>
 public sealed partial class JavaRuntimeService
 {

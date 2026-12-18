@@ -1,0 +1,14 @@
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+trim_trailing_whitespace = true
+insert_final_newline = true
+
+[*.cs]
+indent_size = 4
+dotnet_diagnostic.IDE0005.severity = warning
+
+[*.{xaml,yml,yaml,json}]
+indent_size = 2

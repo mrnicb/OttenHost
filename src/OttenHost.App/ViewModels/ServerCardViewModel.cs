@@ -273,7 +273,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
         foreach (var existing in _processManager.GetLogs(profile.Id))
             AddLogInternal(existing);
 
-        InitializePhase3Services(modManager, telemetryHistory, playerAdmin, getSettings);
+        InitializeModsAndTelemetryServices(modManager, telemetryHistory, playerAdmin, getSettings);
     }
 
     partial void OnLogFilterChanged(string value) => RebuildFilteredLogs();

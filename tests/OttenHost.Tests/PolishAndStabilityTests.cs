@@ -9,7 +9,7 @@ using Xunit;
 
 namespace OttenHost.Tests;
 
-public sealed class V030PolishTests
+public sealed class PolishAndStabilityTests
 {
     [Fact]
     public void WindowPlacementHelper_KeepsWindowOnVisibleSecondMonitor_AndResetsDisconnectedMonitorToPrimary()
