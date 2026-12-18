@@ -22,7 +22,7 @@ public partial class SaveBlueprintDialog : Window
     {
         if (string.IsNullOrWhiteSpace(NameBox.Text))
         {
-            MessageBox.Show("Bitte gib einen Blueprint-Namen ein.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Warning);
+            DarkMessageDialog.Show(this, "Bitte gib einen Blueprint-Namen ein.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 

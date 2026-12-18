@@ -88,6 +88,8 @@ public sealed partial class DiagnosticsExportService
             clone.AdminPassword = RedactedPlaceholder;
         if (!string.IsNullOrWhiteSpace(clone.ServerPassword))
             clone.ServerPassword = RedactedPlaceholder;
+        if (!string.IsNullOrWhiteSpace(clone.SatisfactoryApiToken))
+            clone.SatisfactoryApiToken = RedactedPlaceholder;
         if (!string.IsNullOrWhiteSpace(clone.ExtraLaunchArgs))
             clone.ExtraLaunchArgs = LaunchPasswordArgRegex().Replace(clone.ExtraLaunchArgs, $"$1{RedactedPlaceholder}");
 
@@ -127,6 +129,6 @@ public sealed partial class DiagnosticsExportService
         writer.Write(content);
     }
 
-    [GeneratedRegex(@"((?:ServerAdminPassword|ServerPassword|AdminPassword)\s*=\s*)([^\s?""]+)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"((?:ServerAdminPassword|ServerPassword|AdminPassword|RconPassword|ApiToken|SatisfactoryApiToken)\s*=\s*)([^\s?""]+)", RegexOptions.IgnoreCase)]
     private static partial Regex LaunchPasswordArgRegex();
 }

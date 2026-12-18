@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using OttenHost.Core.Games;
 using OttenHost.Core.Models;
 using OttenHost.Services.SteamCmd;
+using OttenHost.Views;
 
 namespace OttenHost.ViewModels;
 
@@ -193,7 +194,7 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(ServerName) || string.IsNullOrWhiteSpace(InstallDirectory))
         {
-            MessageBox.Show("Bitte Server-Name und Installationsordner angeben.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Warning);
+            DarkMessageDialog.Show("Bitte Server-Name und Installationsordner angeben.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -254,7 +255,7 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
 
                 if (!ok)
                 {
-                    var cont = MessageBox.Show(
+                    var cont = DarkMessageDialog.Show(
                         "SteamCMD meldete einen Fehler. Serverprofil trotzdem anlegen?",
                         "OttenHost",
                         MessageBoxButton.YesNo,
@@ -274,7 +275,7 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
             catch (Exception ex)
             {
                 IsInstalling = false;
-                MessageBox.Show($"Installation fehlgeschlagen:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
+                DarkMessageDialog.Show($"Installation fehlgeschlagen:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
             finally

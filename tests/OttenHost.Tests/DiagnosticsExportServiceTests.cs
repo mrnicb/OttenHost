@@ -25,6 +25,7 @@ public sealed class DiagnosticsExportServiceTests : IDisposable
 
         var settings = new AppSettings
         {
+            CurseForgeApiKey = "CF_SECRET_KEY_999",
             DiscordWebhook = new DiscordWebhookSettings { Enabled = true, WebhookUrl = "https://discord.com/api/webhooks/secret123" },
             DiscordBot = new DiscordBotSettings { Enabled = true, BotToken = "SUPER_SECRET_BOT_TOKEN" }
         };
@@ -34,12 +35,13 @@ public sealed class DiagnosticsExportServiceTests : IDisposable
             Name = "ASA Cluster 1",
             AdminPassword = "MySecretAdminPassword",
             ServerPassword = "JoinPassword123",
+            SatisfactoryApiToken = "SF_BEARER_TOKEN_XYZ",
             ExtraLaunchArgs = "?ServerAdminPassword=ArgSecretPass -NoBattlEye"
         };
 
         var exporter = new DiagnosticsExportService(paths, logService);
         var zipPath = Path.Combine(_tempRoot, "diag.zip");
-        exporter.CreateDiagnosticsZip(zipPath, settings, [profile], [], isSteamCmdInstalled: true, appVersion: "v1.0");
+        exporter.CreateDiagnosticsZip(zipPath, settings, [profile], [], isSteamCmdInstalled: true, appVersion: "v0.2.0");
 
         Assert.True(File.Exists(zipPath));
 
@@ -56,11 +58,13 @@ public sealed class DiagnosticsExportServiceTests : IDisposable
         var profilesJson = ReadEntry("profiles.sanitized.json");
         var sysInfo = ReadEntry("system-info.txt");
 
-        Assert.Contains("OttenHost v1.0", sysInfo);
+        Assert.Contains("OttenHost v0.2.0", sysInfo);
         Assert.DoesNotContain("secret123", settingsJson);
         Assert.DoesNotContain("SUPER_SECRET_BOT_TOKEN", settingsJson);
+        Assert.DoesNotContain("CF_SECRET_KEY_999", settingsJson);
         Assert.DoesNotContain("MySecretAdminPassword", profilesJson);
         Assert.DoesNotContain("JoinPassword123", profilesJson);
+        Assert.DoesNotContain("SF_BEARER_TOKEN_XYZ", profilesJson);
         Assert.DoesNotContain("ArgSecretPass", profilesJson);
         Assert.Contains("***REDACTED***", profilesJson);
         Assert.Contains(archive.Entries, e => e.FullName.StartsWith("logs/", StringComparison.OrdinalIgnoreCase));

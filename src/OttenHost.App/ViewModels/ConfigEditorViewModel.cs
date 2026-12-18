@@ -611,7 +611,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
         var bakRaw = _configService.ReadBackupContent(CurrentFilePath);
         if (bakRaw is null)
         {
-            MessageBox.Show("Für diese Datei liegt noch keine .bak-Sicherung vor.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Information);
+            DarkMessageDialog.Show("Für diese Datei liegt noch keine .bak-Sicherung vor.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -648,7 +648,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
     {
         if (HasUnsavedChanges)
         {
-            var confirm = MessageBox.Show("Ungespeicherte Änderungen an dieser Konfigurationsdatei verwerfen?", "Änderungen verwerfen", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            var confirm = DarkMessageDialog.Show("Ungespeicherte Änderungen an dieser Konfigurationsdatei verwerfen?", "Änderungen verwerfen", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (confirm != MessageBoxResult.Yes) return;
         }
 
@@ -658,7 +658,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
     [RelayCommand]
     public void ResetAllToDefault()
     {
-        var confirm = MessageBox.Show("Alle bekannten Felder auf ihre Standardwerte zurücksetzen?", "Zurücksetzen", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        var confirm = DarkMessageDialog.Show("Alle bekannten Felder auf ihre Standardwerte zurücksetzen?", "Zurücksetzen", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (confirm != MessageBoxResult.Yes) return;
 
         foreach (var f in _allFields.Where(x => !x.IsUnknownKey))
@@ -741,7 +741,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
         catch (Exception ex)
         {
             ValidationError = ex.Message;
-            MessageBox.Show($"Konfiguration konnte nicht gespeichert werden:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
+            DarkMessageDialog.Show($"Konfiguration konnte nicht gespeichert werden:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
             return false;
         }
     }

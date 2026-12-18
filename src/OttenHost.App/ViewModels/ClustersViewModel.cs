@@ -204,7 +204,7 @@ public sealed partial class ClustersViewModel : ObservableObject
 
         if (string.IsNullOrWhiteSpace(EditClusterId))
         {
-            MessageBox.Show("Bitte gib eine gültige Cluster-ID ein.", "Cluster", MessageBoxButton.OK, MessageBoxImage.Warning);
+            DarkMessageDialog.Show("Bitte gib eine gültige Cluster-ID ein.", "Cluster", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 

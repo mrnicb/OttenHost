@@ -25,7 +25,7 @@ public partial class DuplicateServerDialog : Window
     {
         if (string.IsNullOrWhiteSpace(NewNameBox.Text))
         {
-            MessageBox.Show("Bitte gib einen Namen für den duplizierten Server ein.", "Server duplizieren", MessageBoxButton.OK, MessageBoxImage.Warning);
+            DarkMessageDialog.Show(this, "Bitte gib einen Namen für den duplizierten Server ein.", "Server duplizieren", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 

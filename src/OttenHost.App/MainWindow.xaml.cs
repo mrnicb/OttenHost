@@ -185,7 +185,8 @@ public partial class MainWindow : Window
                     ? "\n\nHinweis: Laufende Hintergrund-Jobs (Kopie/Update/Backup) werden beim Schließen abgebrochen."
                     : string.Empty;
 
-                var res = MessageBox.Show(
+                var res = DarkMessageDialog.Show(
+                    isUnloadedExit ? null : this,
                     $"Es laufen aktuell noch Dedicated Server.{jobNote}\n\nJa = Alle Server sauber speichern & stoppen, dann schließen\nNein = App schließen (Server laufen weiter)\nAbbrechen = Geöffnet lassen",
                     "OttenHost beenden",
                     MessageBoxButton.YesNoCancel,
@@ -205,7 +206,8 @@ public partial class MainWindow : Window
             else if (hasActiveJobs)
             {
                 var activeCount = _viewModel.ActiveBackgroundJobs.Count;
-                var confirmJobs = MessageBox.Show(
+                var confirmJobs = DarkMessageDialog.Show(
+                    isUnloadedExit ? null : this,
                     $"Es laufen aktuell noch {activeCount} Hintergrund-Vorgang/-Vorgänge (z. B. Kopie, Update oder Backup).\n\nMöchtest du diese abbrechen und OttenHost schließen?",
                     "Aktive Hintergrund-Jobs",
                     MessageBoxButton.YesNo,

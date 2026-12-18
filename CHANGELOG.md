@@ -3,6 +3,15 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-18
+
+### Geändert
+- **Einheitlicher dunkler Dialog (`DarkMessageDialog`):** Alle verbliebenen Standard-Windows-`MessageBox`-Dialoge in der gesamten App (inkl. Schließ-Bestätigung, Konfig-Editor, Blueprints, Cluster, Import/Erstellungs-Assistenten und Server-Aktionen) wurden auf einen einheitlichen dunklen Dialog mit Icon-Badge, `Enter`/`Esc`-Unterstützung, Scrollbereich sowie automatischem `Dispatcher`- und Owner-Fallback umgestellt.
+
+### Behoben
+- **Diagnose-Schwärzung erweitert (`DiagnosticsExportService`):** `SatisfactoryApiToken` sowie `RconPassword`-, `ApiToken`- und `SatisfactoryApiToken`-Startparameter werden beim Erstellen der Diagnose-ZIP zuverlässig redaktiert; automatisierte Tests prüfen zusätzlich `CurseForgeApiKey` und `SatisfactoryApiToken`.
+- **Code-Bereinigung:** Ungenutzten XAML-Converter (`StringEqualsConverter`), verwaiste ViewModel-Properties (`GameFilters`, `SupportsPlayerManagement`, `Is7Dtd`/`IsPalworld`/`IsSatisfactory`/`IsMinecraft`) sowie veralteten Versionskommentar entfernt.
+
 ## [0.2.0] - 2026-12-18
 
 ### Hinzugefügt

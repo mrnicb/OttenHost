@@ -367,7 +367,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Server konnte nicht gestartet werden:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
+            DarkMessageDialog.Show($"Server konnte nicht gestartet werden:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
@@ -384,7 +384,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Fehler beim Stoppen:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
+            DarkMessageDialog.Show($"Fehler beim Stoppen:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -397,7 +397,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Fehler beim Beenden:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
+            DarkMessageDialog.Show($"Fehler beim Beenden:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -410,7 +410,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Fehler beim Neustart:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
+            DarkMessageDialog.Show($"Fehler beim Neustart:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -422,13 +422,13 @@ public sealed partial class ServerCardViewModel : ObservableObject
 
         if (IsRunningOrStarting)
         {
-            MessageBox.Show("Bitte stoppe den Server vor dem SteamCMD-Update.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Information);
+            DarkMessageDialog.Show("Bitte stoppe den Server vor dem SteamCMD-Update.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
         if (!Profile.AllowSteamCmdUpdates)
         {
-            var overrideConfirm = MessageBox.Show(
+            var overrideConfirm = DarkMessageDialog.Show(
                 "Für diese verknüpfte Server-Installation sind SteamCMD-Updates deaktiviert (z. B. um Konflikte mit dem Steam-Client zu vermeiden).\n\nTrotzdem einmalig per SteamCMD aktualisieren?",
                 "SteamCMD-Updates deaktiviert",
                 MessageBoxButton.YesNo,
@@ -480,7 +480,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
                     if (ok)
                         _showToast($"Update für \"{Profile.Name}\" abgeschlossen.");
                     else
-                        MessageBox.Show("SteamCMD-Update wurde mit Fehlern beendet. Prüfe die Konsole.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        DarkMessageDialog.Show("SteamCMD-Update wurde mit Fehlern beendet. Prüfe die Konsole.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Warning);
                 });
             }
             catch (OperationCanceledException)
@@ -496,7 +496,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
                 await _dispatcher.InvokeAsync(() =>
                 {
                     _processManager.SetStatus(Profile.Id, ServerStatus.Error, ex.Message);
-                    MessageBox.Show($"Update fehlgeschlagen:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
+                    DarkMessageDialog.Show($"Update fehlgeschlagen:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
                 });
             }
             finally
@@ -513,7 +513,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
     {
         if (!Directory.Exists(Profile.InstallDirectory))
         {
-            MessageBox.Show($"Ordner existiert noch nicht:\n{Profile.InstallDirectory}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Information);
+            DarkMessageDialog.Show($"Ordner existiert noch nicht:\n{Profile.InstallDirectory}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -567,7 +567,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
             catch (Exception ex)
             {
                 await _dispatcher.InvokeAsync(() =>
-                    MessageBox.Show($"Backup fehlgeschlagen:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error));
+                    DarkMessageDialog.Show($"Backup fehlgeschlagen:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error));
             }
             finally
             {
@@ -644,7 +644,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
             catch (Exception ex)
             {
                 await _dispatcher.InvokeAsync(() =>
-                    MessageBox.Show($"Wiederherstellung fehlgeschlagen:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error));
+                    DarkMessageDialog.Show($"Wiederherstellung fehlgeschlagen:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error));
             }
             finally
             {
@@ -707,7 +707,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
             var arg = QuickCommandArg.Trim();
             if (string.IsNullOrWhiteSpace(arg))
             {
-                MessageBox.Show($"Bitte gib zuerst einen Parameter ein ({quick.ArgumentPrompt ?? "Argument"}).", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Information);
+                DarkMessageDialog.Show($"Bitte gib zuerst einen Parameter ein ({quick.ArgumentPrompt ?? "Argument"}).", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             cmd = cmd.Replace("{arg}", arg, StringComparison.OrdinalIgnoreCase);
@@ -716,7 +716,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
 
         if (quick.IsDestructive)
         {
-            var res = MessageBox.Show($"Befehl \"{cmd}\" wirklich an {Profile.Name} senden?", "Befehl bestätigen", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            var res = DarkMessageDialog.Show($"Befehl \"{cmd}\" wirklich an {Profile.Name} senden?", "Befehl bestätigen", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (res != MessageBoxResult.Yes) return;
         }
 
@@ -815,7 +815,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
     {
         if (IsRunningOrStarting)
         {
-            MessageBox.Show("Bitte stoppe den Minecraft-Server zuerst, bevor das Bootstrap-Skript ausgeführt wird.", "FTB-Erstinstallation", MessageBoxButton.OK, MessageBoxImage.Warning);
+            DarkMessageDialog.Show("Bitte stoppe den Minecraft-Server zuerst, bevor das Bootstrap-Skript ausgeführt wird.", "FTB-Erstinstallation", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -834,7 +834,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Erstinstallation fehlgeschlagen:\n{ex.Message}", "FTB-Erstinstallation", MessageBoxButton.OK, MessageBoxImage.Error);
+            DarkMessageDialog.Show($"Erstinstallation fehlgeschlagen:\n{ex.Message}", "FTB-Erstinstallation", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -869,7 +869,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
             }
             catch (Exception ex)
             {
-                await _dispatcher.InvokeAsync(() => MessageBox.Show($"Java {targetMajor} konnte nicht geladen werden:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error));
+                await _dispatcher.InvokeAsync(() => DarkMessageDialog.Show($"Java {targetMajor} konnte nicht geladen werden:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error));
             }
             finally
             {
@@ -887,12 +887,12 @@ public sealed partial class ServerCardViewModel : ObservableObject
         var rules = service.GetRequiredRules(Profile, Game);
         if (rules.Count == 0)
         {
-            MessageBox.Show("Für diesen Server sind aktuell keine aktiven Firewall-Ports konfiguriert.", "Windows-Firewall", MessageBoxButton.OK, MessageBoxImage.Information);
+            DarkMessageDialog.Show("Für diesen Server sind aktuell keine aktiven Firewall-Ports konfiguriert.", "Windows-Firewall", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
         var ruleSummary = string.Join(Environment.NewLine, rules.Select(r => $"• {r.Protocol} Port {r.Port} ({r.Label})"));
-        var confirm = MessageBox.Show(
+        var confirm = DarkMessageDialog.Show(
             $"Folgende eingehende Windows-Firewall-Regeln (UDP/TCP getrennt) werden für \"{Profile.Name}\" angelegt bzw. aktualisiert (erfordert Administrator-Bestätigung per UAC):\n\n{ruleSummary}",
             "Windows-Firewall-Regeln anlegen",
             MessageBoxButton.YesNo,
@@ -912,7 +912,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
         }
         else
         {
-            MessageBox.Show($"Firewall-Regeln konnten nicht angelegt werden:\n{result.Message}", "Windows-Firewall", MessageBoxButton.OK, MessageBoxImage.Warning);
+            DarkMessageDialog.Show($"Firewall-Regeln konnten nicht angelegt werden:\n{result.Message}", "Windows-Firewall", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -1018,7 +1018,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
             return;
         }
 
-        var confirm = MessageBox.Show(
+        var confirm = DarkMessageDialog.Show(
             $"Folgende freie Ports werden für \"{Profile.Name}\" übernommen und synchron in die Config-Datei geschrieben (.bak):\n\n{summary}",
             "Ports automatisch lösen",
             MessageBoxButton.YesNo,

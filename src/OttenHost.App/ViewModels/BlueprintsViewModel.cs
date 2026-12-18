@@ -42,7 +42,6 @@ public sealed partial class BlueprintsViewModel : ObservableObject
     private readonly Action<string> _showToast;
 
     public ObservableCollection<BlueprintCardViewModel> Blueprints { get; } = [];
-    public ObservableCollection<IGameDefinition> GameFilters { get; } = [];
 
     [ObservableProperty] private string _searchText = string.Empty;
     [ObservableProperty] private string _selectedGameFilterId = "ALL";
@@ -112,7 +111,7 @@ public sealed partial class BlueprintsViewModel : ObservableObject
 
         if (matchingServers.Count == 0)
         {
-            MessageBox.Show($"Es ist aktuell kein Server für \"{card.GameDisplayName}\" eingerichtet.", "Blueprint anwenden", MessageBoxButton.OK, MessageBoxImage.Information);
+            DarkMessageDialog.Show($"Es ist aktuell kein Server für \"{card.GameDisplayName}\" eingerichtet.", "Blueprint anwenden", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -213,7 +212,7 @@ public sealed partial class BlueprintsViewModel : ObservableObject
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Import fehlgeschlagen:\n{ex.Message}", "Blueprint importieren", MessageBoxButton.OK, MessageBoxImage.Error);
+                DarkMessageDialog.Show($"Import fehlgeschlagen:\n{ex.Message}", "Blueprint importieren", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
     }
@@ -222,7 +221,7 @@ public sealed partial class BlueprintsViewModel : ObservableObject
     public void DeleteBlueprint(BlueprintCardViewModel? card)
     {
         if (card is null) return;
-        var confirm = MessageBox.Show($"Blueprint \"{card.Name}\" wirklich löschen?", "Blueprint löschen", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        var confirm = DarkMessageDialog.Show($"Blueprint \"{card.Name}\" wirklich löschen?", "Blueprint löschen", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (confirm != MessageBoxResult.Yes) return;
 
         _blueprintService.DeleteBlueprint(card.Id);

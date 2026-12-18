@@ -4,6 +4,7 @@ using OttenHost.Core;
 using OttenHost.Services;
 using OttenHost.Services.Diagnostics;
 using OttenHost.ViewModels;
+using OttenHost.Views;
 
 namespace OttenHost;
 
@@ -63,11 +64,19 @@ public partial class App : Application
         DispatcherUnhandledException += (_, args) =>
         {
             _appLog?.Error("UnhandledDispatcherException", "Unbehandelter UI-Fehler.", args.Exception);
-            MessageBox.Show(
-                $"Ein unerwarteter Fehler ist aufgetreten und wurde protokolliert:\n{args.Exception.Message}",
-                "OttenHost – Fehler",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+            var message = $"Ein unerwarteter Fehler ist aufgetreten und wurde protokolliert:\n{args.Exception.Message}";
+            try
+            {
+                DarkMessageDialog.Show(message, "OttenHost – Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            catch
+            {
+                MessageBox.Show(
+                    message,
+                    "OttenHost – Fehler",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
             args.Handled = true;
         };
 

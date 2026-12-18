@@ -93,7 +93,7 @@ public sealed partial class AppUpdateService
         if (!TryParseVersion(currentVersion, out var current) || !TryParseVersion(latestTag, out var latest))
             return false;
 
-        // Normalize Revision when omitted so 2.0.0 matches 2.0.0.0
+        // Normalize Revision when omitted so 0.2.0 matches 0.2.0.0
         var cNorm = new Version(current.Major, current.Minor, Math.Max(0, current.Build), Math.Max(0, current.Revision));
         var lNorm = new Version(latest.Major, latest.Minor, Math.Max(0, latest.Build), Math.Max(0, latest.Revision));
         return lNorm > cNorm;

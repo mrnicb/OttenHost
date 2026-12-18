@@ -130,7 +130,7 @@ public sealed partial class BackgroundJobItemViewModel : ObservableObject
     [RelayCommand]
     public void Cancel()
     {
-        var res = MessageBox.Show(
+        var res = DarkMessageDialog.Show(
             $"Laufenden Vorgang \"{Title}\" wirklich abbrechen?",
             "Vorgang abbrechen",
             MessageBoxButton.YesNo,
@@ -286,7 +286,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         get
         {
             var v = typeof(MainViewModel).Assembly.GetName().Version;
-            return v is null ? "v0.2.0" : $"v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
+            return v is null ? "v0.2.1" : $"v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
         }
     }
 
@@ -471,7 +471,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
                 }
                 catch (Exception ex)
                 {
-                    await _dispatcher.InvokeAsync(() => MessageBox.Show(
+                    await _dispatcher.InvokeAsync(() => DarkMessageDialog.Show(
                         $"SteamCMD konnte nicht automatisch heruntergeladen werden:\n{ex.Message}\n\nDu kannst dies später unter 'Globale Einstellungen' wiederholen.",
                         "OttenHost",
                         MessageBoxButton.OK,
@@ -627,7 +627,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
             catch (Exception ex)
             {
                 await _dispatcher.InvokeAsync(() =>
-                    MessageBox.Show($"SteamCMD-Fehler:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error));
+                    DarkMessageDialog.Show($"SteamCMD-Fehler:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error));
             }
             finally
             {
@@ -655,7 +655,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         else
             DiscordBot.Stop();
 
-        MessageBox.Show("Globale Einstellungen gespeichert.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Information);
+        DarkMessageDialog.Show("Globale Einstellungen gespeichert.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     [RelayCommand]
@@ -727,7 +727,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         catch (Exception ex)
         {
             AppLog.Error("Diagnostics", "Diagnose-Export fehlgeschlagen.", ex);
-            MessageBox.Show($"Diagnose-ZIP konnte nicht erstellt werden:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
+            DarkMessageDialog.Show($"Diagnose-ZIP konnte nicht erstellt werden:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -736,12 +736,12 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     {
         if (string.IsNullOrWhiteSpace(Settings.DiscordWebhook.WebhookUrl))
         {
-            MessageBox.Show("Bitte gib zuerst eine Discord-Webhook-URL ein.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Information);
+            DarkMessageDialog.Show("Bitte gib zuerst eine Discord-Webhook-URL ein.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
         await DiscordWebhook.SendTestMessageAsync(Settings.DiscordWebhook.WebhookUrl);
-        MessageBox.Show("Test-Webhook wurde gesendet (prüfe deinen Discord-Kanal).", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Information);
+        DarkMessageDialog.Show("Test-Webhook wurde gesendet (prüfe deinen Discord-Kanal).", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     [RelayCommand]
@@ -751,7 +751,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         ReloadRegisteredGames();
         if (Registry.LoadErrors.Count > 0)
         {
-            MessageBox.Show("Hinweise beim Laden von Game-Manifesten:\n" + string.Join('\n', Registry.LoadErrors),
+            DarkMessageDialog.Show("Hinweise beim Laden von Game-Manifesten:\n" + string.Join('\n', Registry.LoadErrors),
                 "OttenHost", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -952,7 +952,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
             {
                 if (!TrashService.IsPathSafeToDelete(item.InstallDirectory, out var reason))
                 {
-                    MessageBox.Show(
+                    DarkMessageDialog.Show(
                         $"Löschen für \"{item.Name}\" aus Sicherheitsgründen blockiert:\n{reason}",
                         "Sicherheitsschutz – Papierkorb",
                         MessageBoxButton.OK,
@@ -962,7 +962,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
 
                 if (TrashService.HasRunningProcessFromPath(item.InstallDirectory, out var procDesc))
                 {
-                    MessageBox.Show(
+                    DarkMessageDialog.Show(
                         $"Der Ordner von \"{item.Name}\" wird noch von einem laufenden Prozess verwendet:\n{procDesc}\n\nBitte beende diesen Prozess zuerst.",
                         "Ordner in Verwendung",
                         MessageBoxButton.OK,
@@ -1040,7 +1040,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
                 await _dispatcher.InvokeAsync(() =>
                 {
                     ReloadTrashEntries(calculateSizes: IsTrashActive);
-                    MessageBox.Show($"Löschen fehlgeschlagen:\n{ex.Message}", "Papierkorb", MessageBoxButton.OK, MessageBoxImage.Error);
+                    DarkMessageDialog.Show($"Löschen fehlgeschlagen:\n{ex.Message}", "Papierkorb", MessageBoxButton.OK, MessageBoxImage.Error);
                 });
             }
             finally
@@ -1142,7 +1142,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
 
         if (targetServer.IsRunningOrStarting || (dlg.SelectedSourceServer?.IsRunningOrStarting == true))
         {
-            MessageBox.Show("Sowohl Quell- als auch Zielserver müssen vor der Migration gestoppt sein.", "Minecraft-Migration", MessageBoxButton.OK, MessageBoxImage.Warning);
+            DarkMessageDialog.Show("Sowohl Quell- als auch Zielserver müssen vor der Migration gestoppt sein.", "Minecraft-Migration", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -1185,7 +1185,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
             catch (Exception ex)
             {
                 AppLog.Error("MinecraftMigration", $"Migration nach '{targetServer.Name}' fehlgeschlagen.", ex);
-                await _dispatcher.InvokeAsync(() => MessageBox.Show($"Migration fehlgeschlagen:\n{ex.Message}", "Minecraft-Migration", MessageBoxButton.OK, MessageBoxImage.Error));
+                await _dispatcher.InvokeAsync(() => DarkMessageDialog.Show($"Migration fehlgeschlagen:\n{ex.Message}", "Minecraft-Migration", MessageBoxButton.OK, MessageBoxImage.Error));
             }
         });
     }
@@ -1252,7 +1252,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         if (runningCards.Count > 0)
         {
             var runningNames = string.Join(", ", runningCards.Select(c => c.Name));
-            var choice = MessageBox.Show(
+            var choice = DarkMessageDialog.Show(
                 $"Folgende Ports werden angepasst (der erste Server behält seine Ports):\n\n{previewLines}\n\n" +
                 $"Betroffene Server laufen aktuell: {runningNames}\n\n" +
                 "Ja = Laufende Server stoppen, Ports & Configs (.bak) anpassen und neu starten (empfohlen)\n" +
@@ -1269,7 +1269,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         }
         else
         {
-            var confirm = MessageBox.Show(
+            var confirm = DarkMessageDialog.Show(
                 $"Folgende Ports werden angepasst (der erste Server behält seine Ports) und synchron in die Config-Dateien (.bak) geschrieben:\n\n{previewLines}",
                 "Alle Port-Konflikte lösen",
                 MessageBoxButton.YesNo,
@@ -1526,7 +1526,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
             {
                 AppLog.Error("Duplicate", $"Duplizieren von '{source.Name}' fehlgeschlagen.", ex);
                 await _dispatcher.InvokeAsync(() =>
-                    MessageBox.Show($"Server konnte nicht dupliziert werden:\n{ex.Message}", "Server duplizieren", MessageBoxButton.OK, MessageBoxImage.Error));
+                    DarkMessageDialog.Show($"Server konnte nicht dupliziert werden:\n{ex.Message}", "Server duplizieren", MessageBoxButton.OK, MessageBoxImage.Error));
             }
             finally
             {
@@ -1684,13 +1684,13 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         var currentExe = Environment.ProcessPath;
         if (string.IsNullOrWhiteSpace(currentExe) || !currentExe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
         {
-            MessageBox.Show("Selbst-Update steht nur bei Ausführung über OttenHost.exe zur Verfügung.", "App-Update", MessageBoxButton.OK, MessageBoxImage.Information);
+            DarkMessageDialog.Show("Selbst-Update steht nur bei Ausführung über OttenHost.exe zur Verfügung.", "App-Update", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
         if (string.Equals(Path.GetFileNameWithoutExtension(currentExe), "dotnet", StringComparison.OrdinalIgnoreCase))
         {
-            MessageBox.Show("Im Entwicklungsmodus (`dotnet run`) wird das Selbst-Update übersprungen.", "App-Update", MessageBoxButton.OK, MessageBoxImage.Information);
+            DarkMessageDialog.Show("Im Entwicklungsmodus (`dotnet run`) wird das Selbst-Update übersprungen.", "App-Update", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -1714,7 +1714,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
             {
                 AppLog.Error("AppUpdate", "App-Update Download/Verifikation fehlgeschlagen.", ex);
                 await _dispatcher.InvokeAsync(() =>
-                    MessageBox.Show($"App-Update fehlgeschlagen:\n{ex.Message}", "App-Update", MessageBoxButton.OK, MessageBoxImage.Error));
+                    DarkMessageDialog.Show($"App-Update fehlgeschlagen:\n{ex.Message}", "App-Update", MessageBoxButton.OK, MessageBoxImage.Error));
             }
             finally
             {

@@ -30,7 +30,7 @@ public partial class EditBlueprintDialog : Window
     {
         if (string.IsNullOrWhiteSpace(NameBox.Text))
         {
-            MessageBox.Show("Name darf nicht leer sein.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Warning);
+            DarkMessageDialog.Show(this, "Name darf nicht leer sein.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -43,7 +43,7 @@ public partial class EditBlueprintDialog : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Ungültiges Config-Overrides-JSON:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
+            DarkMessageDialog.Show(this, $"Ungültiges Config-Overrides-JSON:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
 

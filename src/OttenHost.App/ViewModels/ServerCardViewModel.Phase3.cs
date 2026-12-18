@@ -105,7 +105,6 @@ public sealed partial class ServerCardViewModel
     [ObservableProperty] private bool _hasOnlinePlayers;
 
     public bool ShowModsTab => SupportsMods || SupportsJavaRuntime;
-    public bool SupportsPlayerManagement => Game.PrimaryRemoteAdmin != Core.Games.RemoteAdminProtocol.None;
 
     // Weekday toggles for Restart Schedule (empty AllowedDays = all days enabled in UI)
     public bool RestartMon { get => IsDaySelected(Profile.RestartSchedule.AllowedDays, DayOfWeek.Monday); set => SetAllowedDay(Profile.RestartSchedule.AllowedDays, DayOfWeek.Monday, value, nameof(RestartMon)); }
@@ -339,7 +338,7 @@ public sealed partial class ServerCardViewModel
         catch (Exception ex)
         {
             await _dispatcher.InvokeAsync(() =>
-                MessageBox.Show($"CurseForge-Metadaten konnten nicht geladen werden:\n{ex.Message}", "Mod-Manager", MessageBoxButton.OK, MessageBoxImage.Warning));
+                DarkMessageDialog.Show($"CurseForge-Metadaten konnten nicht geladen werden:\n{ex.Message}", "Mod-Manager", MessageBoxButton.OK, MessageBoxImage.Warning));
         }
     }
 
@@ -409,7 +408,7 @@ public sealed partial class ServerCardViewModel
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Mod konnte nicht umgeschaltet werden:\n{ex.Message}", "Minecraft-Mods", MessageBoxButton.OK, MessageBoxImage.Warning);
+            DarkMessageDialog.Show($"Mod konnte nicht umgeschaltet werden:\n{ex.Message}", "Minecraft-Mods", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -437,7 +436,7 @@ public sealed partial class ServerCardViewModel
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Mod-Dateien konnten nicht kopiert werden:\n{ex.Message}", "Minecraft-Mods", MessageBoxButton.OK, MessageBoxImage.Error);
+            DarkMessageDialog.Show($"Mod-Dateien konnten nicht kopiert werden:\n{ex.Message}", "Minecraft-Mods", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -524,7 +523,7 @@ public sealed partial class ServerCardViewModel
         }
         catch (Exception ex)
         {
-            await _dispatcher.InvokeAsync(() => MessageBox.Show($"Kick fehlgeschlagen:\n{ex.Message}", "Spieler-Verwaltung", MessageBoxButton.OK, MessageBoxImage.Error));
+            await _dispatcher.InvokeAsync(() => DarkMessageDialog.Show($"Kick fehlgeschlagen:\n{ex.Message}", "Spieler-Verwaltung", MessageBoxButton.OK, MessageBoxImage.Error));
         }
     }
 
@@ -554,7 +553,7 @@ public sealed partial class ServerCardViewModel
         }
         catch (Exception ex)
         {
-            await _dispatcher.InvokeAsync(() => MessageBox.Show($"Ban fehlgeschlagen:\n{ex.Message}", "Spieler-Verwaltung", MessageBoxButton.OK, MessageBoxImage.Error));
+            await _dispatcher.InvokeAsync(() => DarkMessageDialog.Show($"Ban fehlgeschlagen:\n{ex.Message}", "Spieler-Verwaltung", MessageBoxButton.OK, MessageBoxImage.Error));
         }
     }
 
@@ -573,7 +572,7 @@ public sealed partial class ServerCardViewModel
         }
         catch (Exception ex)
         {
-            await _dispatcher.InvokeAsync(() => MessageBox.Show($"Nachricht konnte nicht gesendet werden:\n{ex.Message}", "Spieler-Verwaltung", MessageBoxButton.OK, MessageBoxImage.Warning));
+            await _dispatcher.InvokeAsync(() => DarkMessageDialog.Show($"Nachricht konnte nicht gesendet werden:\n{ex.Message}", "Spieler-Verwaltung", MessageBoxButton.OK, MessageBoxImage.Warning));
         }
     }
 

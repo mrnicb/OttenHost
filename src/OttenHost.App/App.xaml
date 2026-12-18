@@ -17,7 +17,6 @@
             <conv:StatusToTextConverter x:Key="StatusToText" />
             <conv:HexToBrushConverter x:Key="HexToBrush" />
             <conv:BytesToReadableSizeConverter x:Key="BytesToSize" />
-            <conv:StringEqualsConverter x:Key="StringEquals" />
             <conv:LogLineToBrushConverter x:Key="LogLineToBrush" />
         </ResourceDictionary>
     </Application.Resources>

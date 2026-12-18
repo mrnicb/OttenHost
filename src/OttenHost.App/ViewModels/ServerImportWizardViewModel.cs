@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
 using OttenHost.Core.Models;
 using OttenHost.Services.Java;
+using OttenHost.Views;
 
 namespace OttenHost.ViewModels;
 
@@ -49,10 +50,6 @@ public sealed partial class ServerImportItemViewModel : ObservableObject
     public bool IsSteamClientInstall => Candidate.IsSteamClientInstall;
     public string SourceDirectory => Candidate.SourceDirectory;
     public bool IsAsa => Candidate.GameId == "asa";
-    public bool Is7Dtd => Candidate.GameId == "7dtd";
-    public bool IsPalworld => Candidate.GameId == "palworld";
-    public bool IsSatisfactory => Candidate.GameId == "satisfactory";
-    public bool IsMinecraft => Candidate.GameId == "minecraft";
 
     public string ExecutableStatus => Candidate.HasExecutable
         ? $"Executable erkannt: {Path.GetFileName(Candidate.DetectedExecutablePath)}"
@@ -192,7 +189,7 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(SelectedFolder) || !Directory.Exists(SelectedFolder))
         {
-            MessageBox.Show("Bitte wähle einen gültigen Ordner aus.", "Server importieren", MessageBoxButton.OK, MessageBoxImage.Warning);
+            DarkMessageDialog.Show("Bitte wähle einen gültigen Ordner aus.", "Server importieren", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -232,7 +229,7 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
         var migrateSource = MigrateAfterZipImport ? SelectedMigrationSourceServer : null;
         if (migrateSource is not null && migrateSource.IsRunningOrStarting)
         {
-            MessageBox.Show(
+            DarkMessageDialog.Show(
                 $"Der ausgewählte Quellserver \"{migrateSource.Name}\" läuft aktuell. Bitte stoppe ihn zuerst, bevor Daten übernommen werden.",
                 "Minecraft-Migration",
                 MessageBoxButton.OK,
@@ -342,7 +339,7 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
                     IsImportingCopy = false;
                     IsBusy = false;
                     StatusText = $"CurseForge-ZIP-Import fehlgeschlagen: {ex.Message}";
-                    MessageBox.Show($"CurseForge ZIP konnte nicht entpackt werden:\n{ex.Message}", "Server importieren", MessageBoxButton.OK, MessageBoxImage.Error);
+                    DarkMessageDialog.Show($"CurseForge ZIP konnte nicht entpackt werden:\n{ex.Message}", "Server importieren", MessageBoxButton.OK, MessageBoxImage.Error);
                 });
             }
         });
@@ -451,7 +448,7 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
         var selected = Candidates.Where(c => c.IsSelected).ToList();
         if (selected.Count == 0)
         {
-            MessageBox.Show("Bitte wähle mindestens einen Server zum Importieren aus.", "Server importieren", MessageBoxButton.OK, MessageBoxImage.Information);
+            DarkMessageDialog.Show("Bitte wähle mindestens einen Server zum Importieren aus.", "Server importieren", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -543,7 +540,7 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
                         IsBusy = false;
                         IsImportingCopy = false;
                         StatusText = $"Import fehlgeschlagen: {ex.Message}";
-                        MessageBox.Show($"Import fehlgeschlagen:\n{ex.Message}", "Server importieren", MessageBoxButton.OK, MessageBoxImage.Error);
+                        DarkMessageDialog.Show($"Import fehlgeschlagen:\n{ex.Message}", "Server importieren", MessageBoxButton.OK, MessageBoxImage.Error);
                     });
                 }
             });
@@ -575,7 +572,7 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Import fehlgeschlagen:\n{ex.Message}", "Server importieren", MessageBoxButton.OK, MessageBoxImage.Error);
+            DarkMessageDialog.Show($"Import fehlgeschlagen:\n{ex.Message}", "Server importieren", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
