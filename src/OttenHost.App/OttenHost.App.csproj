@@ -24,6 +24,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Resource Include="Assets\OttenHost.ico" />
+    <Resource Include="Assets\OttenHost-logo.png" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="Assets\Syntax\IniDark.xshd" />
     <EmbeddedResource Include="Assets\Syntax\XmlDark.xshd" />
   </ItemGroup>

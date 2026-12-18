@@ -1,5 +1,9 @@
 [English](README.md) | **Deutsch**
 
+<p align="center">
+  <img src="docs/assets/banner.jpg" alt="OttenHost – Multi-Game Dedicated Server Manager" width="100%" />
+</p>
+
 # OttenHost
 
 [![Latest Release](https://img.shields.io/github/v/release/mrnicb/OttenHost)](https://github.com/mrnicb/OttenHost/releases)

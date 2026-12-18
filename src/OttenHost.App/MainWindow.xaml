@@ -150,20 +150,11 @@
 
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
                                 Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InvBoolToVis}}">
-                        <Border Width="34" Height="34" CornerRadius="9" Margin="0,0,10,0">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#3B82F6" Offset="0" />
-                                    <GradientStop Color="#2563EB" Offset="1" />
-                                </LinearGradientBrush>
-                            </Border.Background>
-                            <Canvas Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <Path Stroke="#FFFFFF" StrokeThickness="2" StrokeLineJoin="Round"
-                                      Data="M 3,5 C 3,3.3 5.7,2 9,2 C 12.3,2 15,3.3 15,5 L 15,13 C 15,14.7 12.3,16 9,16 C 5.7,16 3,14.7 3,13 Z" />
-                                <Path Stroke="#BFDBFE" StrokeThickness="1.5"
-                                      Data="M 3,9 C 3,10.7 5.7,12 9,12 C 12.3,12 15,10.7 15,9" />
-                            </Canvas>
-                        </Border>
+                        <Image Source="pack://application:,,,/Assets/OttenHost-logo.png"
+                               Width="38" Height="38"
+                               RenderOptions.BitmapScalingMode="HighQuality"
+                               Margin="0,0,10,0"
+                               VerticalAlignment="Center" />
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="OttenHost"
                                        FontSize="16.5"

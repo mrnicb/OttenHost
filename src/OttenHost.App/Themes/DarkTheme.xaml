@@ -57,6 +57,7 @@
     <!-- Window & Base Typography                                  -->
     <!-- ========================================================= -->
     <Style x:Key="OttenWindowStyle" TargetType="{x:Type Window}">
+        <Setter Property="Icon" Value="pack://application:,,,/Assets/OttenHost.ico" />
         <Setter Property="Background" Value="{StaticResource BgWindowBrush}" />
         <Setter Property="Foreground" Value="{StaticResource TextBodyBrush}" />
         <Setter Property="FontFamily" Value="Segoe UI" />

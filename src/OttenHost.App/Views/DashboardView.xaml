@@ -207,22 +207,11 @@
                     Padding="36,44"
                     Visibility="{Binding TotalServersCount, Converter={StaticResource ZeroToVis}}">
                 <StackPanel HorizontalAlignment="Center" MaxWidth="520">
-                    <Border Width="54" Height="54"
-                            CornerRadius="27"
-                            Background="{StaticResource BgElevatedBrush}"
-                            BorderBrush="{StaticResource BorderSubtleBrush}"
-                            BorderThickness="1"
-                            HorizontalAlignment="Center"
-                            Margin="0,0,0,16">
-                        <Canvas Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Path Stroke="{StaticResource AccentBlueBrush}"
-                                  StrokeThickness="1.8"
-                                  StrokeLineJoin="Round"
-                                  StrokeStartLineCap="Round"
-                                  StrokeEndLineCap="Round"
-                                  Data="M 3,5 H 21 V 10 H 3 Z M 3,14 H 21 V 19 H 3 Z M 7,7.5 H 7.5 M 7,16.5 H 7.5 M 16,7.5 H 18 M 16,16.5 H 18" />
-                        </Canvas>
-                    </Border>
+                    <Image Source="pack://application:,,,/Assets/OttenHost-logo.png"
+                           Width="64" Height="64"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           HorizontalAlignment="Center"
+                           Margin="0,0,0,14" />
 
                     <TextBlock Text="{DynamicResource Dash_Empty_Title}"
                                FontSize="18"
