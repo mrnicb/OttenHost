@@ -222,9 +222,18 @@
                             </WrapPanel>
 
                             <StackPanel Visibility="{Binding IsInstalling, Converter={StaticResource BoolToVis}}" Margin="0,4,0,0">
-                                <TextBlock Text="{Binding InstallStatusText}" Foreground="{StaticResource AccentBlueBrush}"
-                                           FontWeight="SemiBold" Margin="0,0,0,6" />
-                                <ProgressBar Value="{Binding InstallProgress}" Maximum="100" Margin="0,0,0,10" />
+                                <TextBlock Text="Der Server ist bereits im Dashboard &amp; in der Sidebar sichtbar. Du kannst dieses Fenster jederzeit schließen – der Download läuft im Hintergrund weiter."
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                <DockPanel Margin="0,0,0,6">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding InstallPercentDisplay}"
+                                               Foreground="{StaticResource TextPrimaryBrush}" FontWeight="Bold" Margin="10,0,0,0" />
+                                    <TextBlock Text="{Binding InstallStatusText}" Foreground="#38BDF8"
+                                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                                <ProgressBar Value="{Binding InstallProgress}"
+                                             IsIndeterminate="{Binding IsInstallIndeterminate}"
+                                             Maximum="100" Height="8" Margin="0,0,0,10" />
                                 <Border Background="{StaticResource BgInputBrush}"
                                         BorderBrush="{StaticResource BorderSubtleBrush}"
                                         BorderThickness="1" CornerRadius="8" Padding="6">
@@ -243,8 +252,18 @@
             <Border Grid.Row="2" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0"
                     Padding="0,16,0,0" Margin="0,16,0,0">
                 <DockPanel>
-                    <Button Content="Abbrechen" Style="{StaticResource SecondaryOutlineButtonStyle}"
-                            Click="Close_Click" HorizontalAlignment="Left" />
+                    <Button Click="Close_Click" HorizontalAlignment="Left">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryOutlineButtonStyle}">
+                                <Setter Property="Content" Value="Abbrechen" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsInstalling}" Value="True">
+                                        <Setter Property="Content" Value="Im Hintergrund weiterführen" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button Content="Download abbrechen" Style="{StaticResource DangerButtonStyle}"
                                 Command="{Binding CancelInstallCommand}"

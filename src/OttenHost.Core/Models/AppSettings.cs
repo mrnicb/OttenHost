@@ -7,6 +7,7 @@ public sealed class AppSettings
     public string? DefaultServersDirectory { get; set; }
     public string? DefaultBackupsDirectory { get; set; }
     public bool DefaultValidateOnUpdate { get; set; } = false;
+    public double SteamCmdMaxDownloadSpeedMbPerSec { get; set; } = 0;
     public int GracefulShutdownTimeoutSeconds { get; set; } = 30;
     public bool MinimizeToTray { get; set; } = true;
     public bool StartWithWindows { get; set; } = false;

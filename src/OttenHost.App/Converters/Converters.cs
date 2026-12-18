@@ -46,6 +46,7 @@ public sealed class StatusToBrushConverter : IValueConverter
             ServerStatus.Online => "#22C55E",
             ServerStatus.Starting => "#3B82F6",
             ServerStatus.Updating => "#F59E0B",
+            ServerStatus.Installing => "#38BDF8",
             ServerStatus.Stopping => "#F97316",
             ServerStatus.Error => "#EF4444",
             _ => "#64748B"
@@ -67,6 +68,7 @@ public sealed class StatusToTextConverter : IValueConverter
             ServerStatus.Starting => "Startet...",
             ServerStatus.Stopping => "Stoppt...",
             ServerStatus.Updating => "Update...",
+            ServerStatus.Installing => "Wird installiert…",
             ServerStatus.Error => "Fehler",
             _ => "Offline"
         } : "Offline";

@@ -68,13 +68,23 @@
                                 Click="BrowseDefaultBackupsDir_Click" />
                     </Grid>
 
-                    <StackPanel Orientation="Horizontal">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
                         <CheckBox Content="Automatisch auf Steam-Updates prüfen"
                                   IsChecked="{Binding Settings.AutoCheckSteamCmdUpdates}"
                                   Foreground="{StaticResource TextBodyBrush}" Margin="0,0,22,0" />
                         <TextBlock Text="Intervall (Min):" VerticalAlignment="Center" Margin="0,0,8,0"
                                    Foreground="{StaticResource TextMutedBrush}" />
                         <TextBox Width="84" Text="{Binding Settings.AutoUpdateCheckIntervalMinutes, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Max. SteamCMD-Downloadrate (MB/s, 0 = unbegrenzt):"
+                                   VerticalAlignment="Center" Margin="0,0,10,0"
+                                   Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBox Width="84" Text="{Binding Settings.SteamCmdMaxDownloadSpeedMbPerSec, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,12,0" />
+                        <TextBlock Text="z. B. 10 = 10 MB/s ≈ 80 Mbit/s · wird direkt via SteamCMD gesetzt"
+                                   VerticalAlignment="Center" FontSize="11.5"
+                                   Foreground="{StaticResource TextSecondaryBrush}" />
                     </StackPanel>
                 </StackPanel>
             </Border>

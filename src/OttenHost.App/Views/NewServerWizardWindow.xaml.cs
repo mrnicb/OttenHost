@@ -14,7 +14,11 @@ public partial class NewServerWizardWindow : Window
         OttenHost.Controls.DarkTitleBarHelper.Enable(this);
         _vm = vm;
         DataContext = vm;
-        vm.Completed += _ => Close();
+        vm.Completed += _ =>
+        {
+            if (IsLoaded && IsVisible)
+                Close();
+        };
         vm.SwitchToAsamImportRequested += () =>
         {
             Tag = "SWITCH_ASAM";
@@ -34,7 +38,6 @@ public partial class NewServerWizardWindow : Window
 
     private void Close_Click(object sender, RoutedEventArgs e)
     {
-        _vm.CancelInstallCommand.Execute(null);
         Close();
     }
 }

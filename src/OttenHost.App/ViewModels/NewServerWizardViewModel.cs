@@ -13,7 +13,7 @@ namespace OttenHost.ViewModels;
 public sealed partial class NewServerWizardViewModel : ObservableObject
 {
     private readonly MainViewModel _main;
-    private CancellationTokenSource? _installCts;
+    private string? _activeInstallJobId;
 
     public IReadOnlyList<IGameDefinition> AvailableGames { get; }
     public ObservableCollection<string> AvailableMaps { get; } = [];
@@ -47,7 +47,9 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
     [ObservableProperty] private bool _installViaSteamCmdNow = true;
     [ObservableProperty] private bool _validateFiles;
     [ObservableProperty] private bool _isInstalling;
+    [ObservableProperty] private bool _isInstallIndeterminate;
     [ObservableProperty] private double _installProgress;
+    [ObservableProperty] private string _installPercentDisplay = "…";
     [ObservableProperty] private string _installStatusText = string.Empty;
 
     public event Action<ServerCardViewModel?>? Completed;
@@ -227,82 +229,150 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
             ValidateOnUpdate = ValidateFiles
         };
 
-        if (InstallViaSteamCmdNow && SelectedGame.UsesSteamCmd)
-        {
-            IsInstalling = true;
-            InstallLogs.Clear();
-            _installCts = new CancellationTokenSource();
+        var selectedGame = SelectedGame;
+        var selectedBlueprint = SelectedBlueprint is not null && !string.IsNullOrEmpty(SelectedBlueprint.Id)
+            ? SelectedBlueprint
+            : null;
+        var validateFiles = ValidateFiles;
 
+        if (selectedBlueprint is not null && selectedGame.SupportsMods && !string.IsNullOrWhiteSpace(selectedBlueprint.ModIds))
+            profile.Mods = selectedBlueprint.ModIds;
+
+        if (!InstallViaSteamCmdNow || !selectedGame.UsesSteamCmd)
+        {
+            if (selectedBlueprint is not null)
+                _main.BlueprintService.ApplyBlueprintToServer(selectedBlueprint, profile, selectedGame, createConfigFilesIfMissing: true);
+            else
+                _main.ProfileConfigSync.SyncProfileToConfigs(profile, selectedGame, createIfMissing: false);
+
+            var instantCard = _main.AddProfile(profile);
+            _main.SelectServer(instantCard);
+            Completed?.Invoke(instantCard);
+            return;
+        }
+
+        // Immediately create, save and display the new server so it stays visible even if the wizard is closed.
+        var card = _main.AddProfile(profile);
+        _main.SelectServer(card);
+
+        IsInstalling = true;
+        IsInstallIndeterminate = true;
+        InstallProgress = 0;
+        InstallPercentDisplay = "…";
+        InstallStatusText = "Starte SteamCMD-Installation...";
+        InstallLogs.Clear();
+
+        var uiDispatcher = Application.Current.Dispatcher;
+        string? jobId = null;
+        var job = _main.BackgroundTasks.StartJob($"Installiere {profile.Name}", "Installation", isCancellable: true, async (reporter, ct) =>
+        {
             try
             {
+                await uiDispatcher.InvokeAsync(() =>
+                {
+                    _main.ProcessManager.SetStatus(profile.Id, ServerStatus.Installing);
+                    card.BeginSteamCmdProgress(isInitialInstall: true, $"Starte SteamCMD für {profile.Name}...", jobId);
+                });
+
+                reporter.Report(0, $"Verbinde mit Steam für {profile.Name}...", isIndeterminate: true);
+
                 var prog = new Progress<SteamCmdProgress>(p =>
                 {
-                    InstallProgress = p.Percent;
-                    InstallStatusText = $"{p.Stage}: {p.Message}";
+                    reporter.Report(p.Percent, $"{p.Stage}: {p.Message}", p.IsIndeterminate);
+                    card.ReportSteamCmdProgress(p);
+                    _ = uiDispatcher.InvokeAsync(() =>
+                    {
+                        InstallProgress = Math.Clamp(p.Percent, 0, 100);
+                        IsInstallIndeterminate = p.IsIndeterminate;
+                        InstallPercentDisplay = p.IsIndeterminate ? "…" : $"{p.Percent:F0} %";
+                        InstallStatusText = $"{p.Stage}: {p.Message}";
+                    });
                 });
 
                 var ok = await _main.SteamCmd.InstallOrUpdateServerAsync(
                     profile,
-                    SelectedGame,
-                    ValidateFiles,
+                    selectedGame,
+                    validateFiles,
                     prog,
-                    line => Application.Current.Dispatcher.InvokeAsync(() =>
+                    line =>
                     {
-                        InstallLogs.Add(line);
-                        if (InstallLogs.Count > 300) InstallLogs.RemoveAt(0);
-                    }),
-                    _installCts.Token);
+                        _main.ProcessManager.AppendSystemLog(profile.Id, line, LogSource.SteamCmd);
+                        _ = uiDispatcher.InvokeAsync(() =>
+                        {
+                            InstallLogs.Add(line);
+                            if (InstallLogs.Count > 300) InstallLogs.RemoveAt(0);
+                        });
+                    },
+                    ct);
 
-                if (!ok)
+                if (ok)
                 {
-                    var cont = DarkMessageDialog.Show(
-                        "SteamCMD meldete einen Fehler. Serverprofil trotzdem anlegen?",
-                        "OttenHost",
-                        MessageBoxButton.YesNo,
-                        MessageBoxImage.Warning);
-                    if (cont != MessageBoxResult.Yes)
+                    if (selectedBlueprint is not null)
+                        _main.BlueprintService.ApplyBlueprintToServer(selectedBlueprint, profile, selectedGame, createConfigFilesIfMissing: true);
+                    else
+                        _main.ProfileConfigSync.SyncProfileToConfigs(profile, selectedGame, createIfMissing: false);
+
+                    await uiDispatcher.InvokeAsync(() =>
                     {
+                        card.ConfigEditor.LoadSelectedFile();
+                        _main.SaveProfiles();
+                        _main.ProcessManager.SetStatus(profile.Id, ServerStatus.Offline);
+                        card.EndSteamCmdProgress();
                         IsInstalling = false;
-                        return;
-                    }
+                        _main.ShowToast($"\"{profile.Name}\" erfolgreich installiert und bereit.");
+                        Completed?.Invoke(card);
+                    });
+                }
+                else
+                {
+                    await uiDispatcher.InvokeAsync(() =>
+                    {
+                        _main.ProcessManager.SetStatus(profile.Id, ServerStatus.Error, "SteamCMD-Installation mit Fehlern beendet");
+                        card.EndSteamCmdProgress();
+                        IsInstalling = false;
+                        _main.ShowToast($"Installation von \"{profile.Name}\" mit Fehlern beendet – Details in der Konsole.");
+                    });
                 }
             }
             catch (OperationCanceledException)
             {
-                IsInstalling = false;
-                return;
+                await uiDispatcher.InvokeAsync(() =>
+                {
+                    _main.ProcessManager.SetStatus(profile.Id, ServerStatus.Offline);
+                    card.EndSteamCmdProgress();
+                    IsInstalling = false;
+                    _main.ShowToast($"Installation von \"{profile.Name}\" abgebrochen (Profil bleibt erhalten).");
+                });
             }
             catch (Exception ex)
             {
-                IsInstalling = false;
-                DarkMessageDialog.Show($"Installation fehlgeschlagen:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
-                return;
+                await uiDispatcher.InvokeAsync(() =>
+                {
+                    _main.ProcessManager.SetStatus(profile.Id, ServerStatus.Error, ex.Message);
+                    card.EndSteamCmdProgress();
+                    IsInstalling = false;
+                    _main.ShowToast($"Installation fehlgeschlagen: {ex.Message}");
+                });
             }
             finally
             {
-                IsInstalling = false;
+                _activeInstallJobId = null;
             }
-        }
+        });
 
-        if (SelectedBlueprint is not null && !string.IsNullOrEmpty(SelectedBlueprint.Id))
-        {
-            _main.BlueprintService.ApplyBlueprintToServer(SelectedBlueprint, profile, SelectedGame, createConfigFilesIfMissing: true);
-        }
-        else
-        {
-            // Keep mirrored fields synced if config files already exist
-            _main.ProfileConfigSync.SyncProfileToConfigs(profile, SelectedGame, createIfMissing: false);
-        }
+        jobId = job.Id;
+        _activeInstallJobId = job.Id;
+        if (card.IsSteamCmdBusy && string.IsNullOrWhiteSpace(card.ActiveSteamCmdJobId))
+            card.ActiveSteamCmdJobId = job.Id;
 
-        var card = _main.AddProfile(profile);
-        _main.SelectServer(card);
-        Completed?.Invoke(card);
+        await Task.CompletedTask;
     }
 
     [RelayCommand]
     public void CancelInstall()
     {
-        _installCts?.Cancel();
+        if (!string.IsNullOrWhiteSpace(_activeInstallJobId))
+            _main.BackgroundTasks.CancelJob(_activeInstallJobId);
     }
 
     private static string SanitizeFolder(string name)

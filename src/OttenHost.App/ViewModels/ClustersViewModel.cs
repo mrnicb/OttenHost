@@ -553,19 +553,29 @@ public sealed partial class ClustersViewModel : ObservableObject
                     }
 
                     await _dispatcher.InvokeAsync(() => _processManager.SetStatus(card.Profile.Id, ServerStatus.Updating));
+                    card.BeginSteamCmdProgress(isInitialInstall: false, $"{prefix} – Starte SteamCMD...");
 
                     var prog = new Progress<SteamCmdProgress>(p =>
                     {
-                        reporter.Report(basePct + slice * (0.15 + (p.Percent / 100.0) * 0.80), $"{prefix} – {p.Message}");
+                        reporter.Report(basePct + slice * (0.15 + (p.Percent / 100.0) * 0.80), $"{prefix} – {p.Stage}: {p.Message}", isIndeterminate: enabledTargets.Count == 1 && p.IsIndeterminate);
+                        card.ReportSteamCmdProgress(p);
                     });
 
-                    var ok = await _steamCmd.InstallOrUpdateServerAsync(
-                        card.Profile,
-                        card.Game,
-                        validate,
-                        prog,
-                        line => _processManager.AppendSystemLog(card.Profile.Id, line, LogSource.SteamCmd),
-                        ct).ConfigureAwait(false);
+                    bool ok;
+                    try
+                    {
+                        ok = await _steamCmd.InstallOrUpdateServerAsync(
+                            card.Profile,
+                            card.Game,
+                            validate,
+                            prog,
+                            line => _processManager.AppendSystemLog(card.Profile.Id, line, LogSource.SteamCmd),
+                            ct).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        card.EndSteamCmdProgress();
+                    }
 
                     await _dispatcher.InvokeAsync(() =>
                     {

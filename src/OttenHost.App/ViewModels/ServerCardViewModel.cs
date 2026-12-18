@@ -69,6 +69,17 @@ public sealed partial class ServerCardViewModel : ObservableObject
     [ObservableProperty] private string? _lastError;
     [ObservableProperty] private bool _hasPortConflict;
     [ObservableProperty] private string _portConflictSummary = string.Empty;
+    [ObservableProperty] private bool _isSteamCmdBusy;
+    [ObservableProperty] private bool _isInstalling;
+    [ObservableProperty] private double _steamCmdProgressPercent;
+    [ObservableProperty] private bool _isSteamCmdIndeterminate;
+    [ObservableProperty] private string _steamCmdStage = string.Empty;
+    [ObservableProperty] private string _steamCmdStatusText = string.Empty;
+    [ObservableProperty] private string? _activeSteamCmdJobId;
+
+    public string SteamCmdPercentDisplay => IsSteamCmdIndeterminate ? "…" : $"{SteamCmdProgressPercent:F0} %";
+    public string SteamCmdBannerTitle => IsInstalling ? "Server wird installiert…" : "SteamCMD-Update läuft…";
+    public bool CanCancelSteamCmdJob => IsSteamCmdBusy && !string.IsNullOrWhiteSpace(ActiveSteamCmdJobId);
 
     [ObservableProperty] private string _logFilter = string.Empty;
     [ObservableProperty] private bool _autoScrollLogs = true;
@@ -292,6 +303,67 @@ public sealed partial class ServerCardViewModel : ObservableObject
     partial void OnPlayerCountChanged(int? value) => OnPropertyChanged(nameof(PlayerCountDisplay));
     partial void OnMemoryMbChanged(double value) => OnPropertyChanged(nameof(MemoryDisplay));
     partial void OnCpuPercentChanged(double value) => OnPropertyChanged(nameof(CpuDisplay));
+    partial void OnSteamCmdProgressPercentChanged(double value) => OnPropertyChanged(nameof(SteamCmdPercentDisplay));
+    partial void OnIsSteamCmdIndeterminateChanged(bool value) => OnPropertyChanged(nameof(SteamCmdPercentDisplay));
+    partial void OnIsInstallingChanged(bool value) => OnPropertyChanged(nameof(SteamCmdBannerTitle));
+    partial void OnIsSteamCmdBusyChanged(bool value) => OnPropertyChanged(nameof(CanCancelSteamCmdJob));
+    partial void OnActiveSteamCmdJobIdChanged(string? value) => OnPropertyChanged(nameof(CanCancelSteamCmdJob));
+
+    public void BeginSteamCmdProgress(bool isInitialInstall, string initialMessage, string? jobId = null)
+    {
+        _dispatcher.InvokeAsync(() =>
+        {
+            IsSteamCmdBusy = true;
+            IsInstalling = isInitialInstall;
+            ActiveSteamCmdJobId = jobId;
+            SteamCmdProgressPercent = 0;
+            IsSteamCmdIndeterminate = true;
+            SteamCmdStage = isInitialInstall ? "Installation" : "Update";
+            SteamCmdStatusText = initialMessage;
+        });
+    }
+
+    public void ReportSteamCmdProgress(SteamCmdProgress p)
+    {
+        _dispatcher.InvokeAsync(() =>
+        {
+            if (!IsSteamCmdBusy)
+                IsSteamCmdBusy = true;
+            SteamCmdProgressPercent = Math.Clamp(p.Percent, 0, 100);
+            IsSteamCmdIndeterminate = p.IsIndeterminate;
+            SteamCmdStage = p.Stage;
+            SteamCmdStatusText = p.Message;
+        });
+    }
+
+    public void EndSteamCmdProgress()
+    {
+        _dispatcher.InvokeAsync(() =>
+        {
+            IsSteamCmdBusy = false;
+            IsInstalling = false;
+            IsSteamCmdIndeterminate = false;
+            SteamCmdProgressPercent = 0;
+            SteamCmdStage = string.Empty;
+            SteamCmdStatusText = string.Empty;
+            ActiveSteamCmdJobId = null;
+        });
+    }
+
+    [RelayCommand]
+    public void CancelSteamCmdJob()
+    {
+        if (string.IsNullOrWhiteSpace(ActiveSteamCmdJobId))
+            return;
+
+        var res = DarkMessageDialog.Show(
+            $"Laufenden SteamCMD-Vorgang für \"{Profile.Name}\" wirklich abbrechen?",
+            "Vorgang abbrechen",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (res == MessageBoxResult.Yes)
+            _backgroundTasks.CancelJob(ActiveSteamCmdJobId);
+    }
 
     public void ApplyRuntimeState(ServerRuntimeState state)
     {
@@ -465,7 +537,8 @@ public sealed partial class ServerCardViewModel : ObservableObject
         }
 
         var tcs = new TaskCompletionSource();
-        _backgroundTasks.StartJob($"Update: {Profile.Name}", "Update", isCancellable: true, async (reporter, ct) =>
+        string? jobId = null;
+        var job = _backgroundTasks.StartJob($"Update: {Profile.Name}", "Update", isCancellable: true, async (reporter, ct) =>
         {
             try
             {
@@ -484,11 +557,13 @@ public sealed partial class ServerCardViewModel : ObservableObject
                 }
 
                 await _dispatcher.InvokeAsync(() => _processManager.SetStatus(Profile.Id, ServerStatus.Updating));
-                reporter.Report(5, $"Starte SteamCMD für {Profile.Name}...");
+                BeginSteamCmdProgress(isInitialInstall: false, $"Starte SteamCMD für {Profile.Name}...", jobId);
+                reporter.Report(0, $"Starte SteamCMD für {Profile.Name}...", isIndeterminate: true);
 
                 var progress = new Progress<SteamCmdProgress>(p =>
                 {
-                    reporter.Report(p.Percent, $"{p.Stage}: {p.Message}");
+                    reporter.Report(p.Percent, $"{p.Stage}: {p.Message}", p.IsIndeterminate);
+                    ReportSteamCmdProgress(p);
                 });
 
                 var ok = await _steamCmd.InstallOrUpdateServerAsync(
@@ -528,9 +603,13 @@ public sealed partial class ServerCardViewModel : ObservableObject
             }
             finally
             {
+                EndSteamCmdProgress();
                 tcs.TrySetResult();
             }
         });
+        jobId = job.Id;
+        if (IsSteamCmdBusy && string.IsNullOrWhiteSpace(ActiveSteamCmdJobId))
+            ActiveSteamCmdJobId = jobId;
 
         await tcs.Task;
     }

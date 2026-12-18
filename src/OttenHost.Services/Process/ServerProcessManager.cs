@@ -175,7 +175,7 @@ public sealed class ServerProcessManager : IDisposable
             managed.Profile = profile;
             managed.Game = game;
 
-            if (managed.State.Status is ServerStatus.Online or ServerStatus.Starting or ServerStatus.Updating)
+            if (managed.State.Status is ServerStatus.Online or ServerStatus.Starting or ServerStatus.Updating or ServerStatus.Installing)
                 return;
 
             try
@@ -387,7 +387,7 @@ public sealed class ServerProcessManager : IDisposable
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                if (managed.State.Status is ServerStatus.Starting or ServerStatus.Updating)
+                if (managed.State.Status is ServerStatus.Starting or ServerStatus.Updating or ServerStatus.Installing)
                 {
                     managed.State.Status = ServerStatus.Error;
                     managed.State.LastError = ex.Message;

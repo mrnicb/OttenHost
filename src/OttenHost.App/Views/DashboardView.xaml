@@ -638,6 +638,41 @@
                                                FontWeight="SemiBold" />
                                 </Border>
 
+                                <!-- Live SteamCMD Install / Update Progress -->
+                                <Border Background="#0F1F38"
+                                        BorderBrush="#38BDF8"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="10,8"
+                                        Margin="0,0,0,10"
+                                        Visibility="{Binding IsSteamCmdBusy, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,5">
+                                            <TextBlock DockPanel.Dock="Right"
+                                                       Text="{Binding SteamCmdPercentDisplay}"
+                                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                                       FontSize="11.5"
+                                                       FontWeight="Bold"
+                                                       Margin="8,0,0,0" />
+                                            <TextBlock Text="{Binding SteamCmdStage}"
+                                                       Foreground="#38BDF8"
+                                                       FontSize="11.5"
+                                                       FontWeight="Bold"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                        <ProgressBar Height="6"
+                                                     Value="{Binding SteamCmdProgressPercent}"
+                                                     IsIndeterminate="{Binding IsSteamCmdIndeterminate}"
+                                                     Maximum="100"
+                                                     Margin="0,0,0,4" />
+                                        <TextBlock Text="{Binding SteamCmdStatusText}"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   FontSize="11"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding SteamCmdStatusText}" />
+                                    </StackPanel>
+                                </Border>
+
                                 <Border Height="1" Background="{StaticResource BorderSubtleBrush}" Margin="0,2,0,12" />
 
                                 <!-- Quick Actions -->
@@ -765,10 +800,19 @@
                                                        Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
 
-                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Ellipse Width="7" Height="7" Fill="{Binding Status, Converter={StaticResource StatusToBrush}}" Margin="0,0,6,0" />
-                                            <TextBlock Text="{Binding Status, Converter={StaticResource StatusToText}}"
-                                                       Foreground="{StaticResource TextPrimaryBrush}" FontSize="12" FontWeight="SemiBold" />
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Ellipse Width="7" Height="7" Fill="{Binding Status, Converter={StaticResource StatusToBrush}}" Margin="0,0,6,0" />
+                                                <TextBlock Text="{Binding Status, Converter={StaticResource StatusToText}}"
+                                                           Foreground="{StaticResource TextPrimaryBrush}" FontSize="12" FontWeight="SemiBold" />
+                                            </StackPanel>
+                                            <TextBlock FontSize="10.5" Foreground="#38BDF8" Margin="13,1,0,0"
+                                                       Visibility="{Binding IsSteamCmdBusy, Converter={StaticResource BoolToVis}}"
+                                                       TextTrimming="CharacterEllipsis">
+                                                <Run Text="{Binding SteamCmdStage, Mode=OneWay}" />
+                                                <Run Text=" · " />
+                                                <Run Text="{Binding SteamCmdPercentDisplay, Mode=OneWay}" />
+                                            </TextBlock>
                                         </StackPanel>
 
                                         <TextBlock Grid.Column="3" Text="{Binding Profile.GamePort}"

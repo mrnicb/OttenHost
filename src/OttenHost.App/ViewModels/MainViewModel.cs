@@ -353,7 +353,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         _isSidebarCollapsed = _settings.SidebarCollapsed;
         _sidebarWidth = Math.Clamp(_settings.SidebarWidth, 210, 420);
 
-        SteamCmd = new SteamCmdService(Paths);
+        SteamCmd = new SteamCmdService(Paths, getMaxDownloadSpeedMbPerSec: () => Settings.SteamCmdMaxDownloadSpeedMbPerSec);
         BlueprintService = new BlueprintService(Paths, ConfigService, ProfileConfigSync);
         ModManager = new ModManagerService(Paths);
         TelemetryHistory = new TelemetryHistoryService(Paths);
@@ -2220,11 +2220,13 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
                     }
 
                     await _dispatcher.InvokeAsync(() => ProcessManager.SetStatus(card.Profile.Id, ServerStatus.Updating));
+                    card.BeginSteamCmdProgress(isInitialInstall: false, $"{prefix} – Starte SteamCMD...");
 
                     var prog = new Progress<SteamCmdProgress>(p =>
                     {
                         var mapped = basePct + slice * (0.15 + (p.Percent / 100.0) * 0.80);
-                        reporter.Report(mapped, $"{prefix} – {p.Message}");
+                        reporter.Report(mapped, $"{prefix} – {p.Stage}: {p.Message}", isIndeterminate: enabledTargets.Count == 1 && p.IsIndeterminate);
+                        card.ReportSteamCmdProgress(p);
                     });
 
                     var ok = false;
@@ -2242,6 +2244,10 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
                     {
                         AppLog.Error("BulkUpdate", $"Update für '{card.Name}' fehlgeschlagen.", ex);
                         ProcessManager.AppendSystemLog(card.Profile.Id, $"Bulk-Update Fehler: {ex.Message}", LogSource.System, LogLevel.Error);
+                    }
+                    finally
+                    {
+                        card.EndSteamCmdProgress();
                     }
 
                     await _dispatcher.InvokeAsync(() =>

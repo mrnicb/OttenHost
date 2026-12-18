@@ -7,6 +7,7 @@ public enum ServerStatus
     Online,
     Stopping,
     Updating,
+    Installing,
     Error
 }
 
