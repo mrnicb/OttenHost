@@ -21,6 +21,14 @@ public partial class DarkMessageDialog : Window
         InitializeComponent();
         OttenHost.Controls.DarkTitleBarHelper.Enable(this);
 
+        MaxHeight = Math.Max(320, SystemParameters.WorkArea.Height - 80);
+        MaxWidth = Math.Max(520, Math.Min(760, SystemParameters.WorkArea.Width - 80));
+        Loaded += (_, _) =>
+        {
+            if (ActualHeight >= MaxHeight - 1)
+                SizeToContent = SizeToContent.Manual;
+        };
+
         var safeTitle = string.IsNullOrWhiteSpace(title) ? "OttenHost" : title.Trim();
         Title = safeTitle.Contains("OttenHost", StringComparison.OrdinalIgnoreCase)
             ? safeTitle

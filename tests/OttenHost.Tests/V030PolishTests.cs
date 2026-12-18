@@ -120,4 +120,20 @@ public sealed class V030PolishTests
         Assert.Contains("MOVE_RETRIES", script);
         Assert.Contains("move /Y \"%BACKUP%\" \"%TARGET%\"", script);
     }
+
+    [Fact]
+    public void AppUpdateService_FormatReleaseNotesForPlainText_StripsMarkdownAndTruncates()
+    {
+        const string markdown = "### Hinzugefügt\n- **Dashboard:** Neue `Sortierung` und [Link](https://example.com)\n- Zeile 2\n- Zeile 3\n- Zeile 4";
+        var cleaned = AppUpdateService.FormatReleaseNotesForPlainText(markdown);
+        Assert.DoesNotContain("###", cleaned);
+        Assert.DoesNotContain("**", cleaned);
+        Assert.DoesNotContain("`", cleaned);
+        Assert.DoesNotContain("https://example.com", cleaned);
+        Assert.Contains("• Dashboard: Neue Sortierung und Link", cleaned);
+
+        var truncated = AppUpdateService.FormatReleaseNotesForPlainText(markdown, maxLines: 2);
+        Assert.Contains("… (vollständige Änderungen über „Release Notes“)", truncated);
+        Assert.DoesNotContain("Zeile 4", truncated);
+    }
 }

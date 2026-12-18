@@ -4,12 +4,12 @@
         Title="OttenHost"
         Style="{StaticResource OttenWindowStyle}"
         Background="{StaticResource BgWindowBrush}"
+        Width="520"
         MinWidth="440"
-        MaxWidth="580"
-        MaxHeight="600"
-        SizeToContent="WidthAndHeight"
+        MinHeight="180"
+        SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
-        ResizeMode="NoResize">
+        ResizeMode="CanResize">
     <Grid Margin="24,22" Background="{StaticResource BgWindowBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -47,7 +47,7 @@
 
         <ScrollViewer Grid.Row="1"
                       VerticalScrollBarVisibility="Auto"
-                      MaxHeight="340"
+                      HorizontalScrollBarVisibility="Disabled"
                       Margin="0,14,0,18">
             <TextBlock x:Name="MessageText"
                        Foreground="{StaticResource TextBodyBrush}"

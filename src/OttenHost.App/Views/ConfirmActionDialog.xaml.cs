@@ -21,6 +21,14 @@ public partial class ConfirmActionDialog : Window
         InitializeComponent();
         OttenHost.Controls.DarkTitleBarHelper.Enable(this);
 
+        MaxHeight = Math.Max(360, SystemParameters.WorkArea.Height - 80);
+        MaxWidth = Math.Max(540, Math.Min(760, SystemParameters.WorkArea.Width - 80));
+        Loaded += (_, _) =>
+        {
+            if (ActualHeight >= MaxHeight - 1)
+                SizeToContent = SizeToContent.Manual;
+        };
+
         Title = $"{title} – OttenHost";
         HeaderText.Text = header;
         MessageText.Text = message;

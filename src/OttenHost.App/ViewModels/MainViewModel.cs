@@ -305,7 +305,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         get
         {
             var v = typeof(MainViewModel).Assembly.GetName().Version;
-            return v is null ? "v0.3.0" : $"v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
+            return v is null ? "v0.3.1" : $"v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
         }
     }
 
@@ -1793,10 +1793,10 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
 
                     IsAppUpdateAvailable = true;
                     AvailableUpdateBannerText = $"Neue OttenHost-Version verfügbar: {info.TagName} (aktuell {AppVersion})";
-                    var trimmedNotes = info.ReleaseNotes?.Trim() ?? string.Empty;
-                    AvailableUpdateNotesPreview = trimmedNotes.Length > 280
-                        ? trimmedNotes[..277].TrimEnd() + "..."
-                        : trimmedNotes;
+                    var cleanedPreview = AppUpdateService.FormatReleaseNotesForPlainText(info.ReleaseNotes, maxLines: 2);
+                    AvailableUpdateNotesPreview = cleanedPreview.Length > 240
+                        ? cleanedPreview[..237].TrimEnd() + "..."
+                        : cleanedPreview;
                     AppUpdateStatusText = AvailableUpdateBannerText;
                 }
                 else
@@ -1847,7 +1847,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
 
         var notes = string.IsNullOrWhiteSpace(info.ReleaseNotes)
             ? "Keine Release-Notes im GitHub-Release hinterlegt."
-            : info.ReleaseNotes.Trim();
+            : AppUpdateService.FormatReleaseNotesForPlainText(info.ReleaseNotes);
 
         var res = DarkMessageDialog.Show(
             $"{notes}\n\nMöchtest du das Release auch im Browser auf GitHub öffnen?",
@@ -1916,9 +1916,10 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         if (downloadResult is not { Verified: true })
             return;
 
-        var notesSection = string.IsNullOrWhiteSpace(info.ReleaseNotes)
+        var compactNotes = AppUpdateService.FormatReleaseNotesForPlainText(info.ReleaseNotes, maxLines: 8);
+        var notesSection = string.IsNullOrWhiteSpace(compactNotes)
             ? string.Empty
-            : $"\n\nRelease-Notes ({info.TagName}):\n{info.ReleaseNotes.Trim()}";
+            : $"\n\nZusammenfassung ({info.TagName}):\n{compactNotes}";
 
         var runningNote = ProcessManager.HasAnyRunningServer()
             ? "\n\nHinweis: Laufende Game-Server laufen während des kurzen OttenHost-Neustarts unterbrechungsfrei weiter und werden danach automatisch wieder eingebunden."

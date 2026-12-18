@@ -3,6 +3,12 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2026-12-18
+
+### Behoben
+- **Dialog-Überlauf bei langen Release-Notes:** `DarkMessageDialog` und `ConfirmActionDialog` begrenzen `MaxHeight`/`MaxWidth` dynamisch auf den sichtbaren Arbeitsbereich (`SystemParameters.WorkArea`), nutzen einen echten `*`-Scrollbereich (`ScrollViewer`) mit fest angehefteter Button-Leiste unten und erlauben Größenänderungen (`ResizeMode="CanResize"`).
+- **Saubere Release-Notes-Darstellung:** Rohe Markdown-Zeichen (`###`, `**`, `` ` ``, Links) werden vor der Anzeige im Update-Banner, im Release-Notes-Dialog und im kompakten Update-Bestätigungsdialog automatisch für Plain-Text bereinigt und passend gekürzt (`AppUpdateService.FormatReleaseNotesForPlainText`).
+
 ## [0.3.0] - 2026-12-18
 
 ### Hinzugefügt

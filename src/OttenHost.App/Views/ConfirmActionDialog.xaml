@@ -4,32 +4,41 @@
         Title="Bestätigung – OttenHost"
         Style="{StaticResource OttenWindowStyle}"
         Background="{StaticResource BgWindowBrush}"
-        Width="520" SizeToContent="Height"
+        Width="540"
+        MinWidth="460"
+        MinHeight="200"
+        SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
-        ResizeMode="NoResize">
+        ResizeMode="CanResize">
     <Grid Margin="24,22" Background="{StaticResource BgWindowBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Margin="0,0,0,14">
-            <TextBlock x:Name="HeaderText"
-                       FontSize="19"
-                       FontWeight="Bold"
-                       Foreground="{StaticResource TextPrimaryBrush}"
-                       TextWrapping="Wrap" />
+        <TextBlock Grid.Row="0"
+                   x:Name="HeaderText"
+                   FontSize="19"
+                   FontWeight="Bold"
+                   Foreground="{StaticResource TextPrimaryBrush}"
+                   TextWrapping="Wrap" />
+
+        <ScrollViewer Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      Margin="0,8,0,14">
             <TextBlock x:Name="MessageText"
                        Foreground="{StaticResource TextBodyBrush}"
                        FontSize="13"
-                       TextWrapping="Wrap"
-                       Margin="0,8,0,0" />
-        </StackPanel>
+                       LineHeight="19"
+                       TextWrapping="Wrap" />
+        </ScrollViewer>
 
         <Border x:Name="WarningBanner"
-                Grid.Row="1"
+                Grid.Row="2"
                 Background="#2A1B0A"
                 BorderBrush="{StaticResource WarningAmberBrush}"
                 BorderThickness="1"
@@ -44,7 +53,7 @@
         </Border>
 
         <Border x:Name="OptionContainer"
-                Grid.Row="2"
+                Grid.Row="3"
                 Style="{StaticResource CardBorderStyle}"
                 Padding="14,12"
                 Margin="0,0,0,18"
@@ -55,7 +64,7 @@
                       Content="" />
         </Border>
 
-        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0">
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0">
             <Button x:Name="CancelButton"
                     Content="Abbrechen"
                     Style="{StaticResource SecondaryOutlineButtonStyle}"

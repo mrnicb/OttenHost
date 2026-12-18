@@ -61,10 +61,75 @@ public sealed partial class AppUpdateService
     public static string BuildUserAgent(string? currentVersion)
     {
         var ver = string.IsNullOrWhiteSpace(currentVersion)
-            ? "0.3.0"
+            ? "0.3.1"
             : currentVersion.Trim().TrimStart('v', 'V');
         return $"OttenHost/{ver}";
     }
+
+    public static string FormatReleaseNotesForPlainText(string? markdown, int? maxLines = null)
+    {
+        if (string.IsNullOrWhiteSpace(markdown))
+            return string.Empty;
+
+        var normalized = markdown.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+        var rawLines = normalized.Split('\n');
+        var cleanedLines = new List<string>(rawLines.Length);
+        var lastWasBlank = false;
+
+        foreach (var rawLine in rawLines)
+        {
+            var line = rawLine.TrimEnd();
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                if (cleanedLines.Count > 0 && !lastWasBlank)
+                {
+                    cleanedLines.Add(string.Empty);
+                    lastWasBlank = true;
+                }
+                continue;
+            }
+
+            // Strip Markdown headings (### Title -> Title)
+            line = MarkdownHeadingRegex().Replace(line, string.Empty);
+
+            // Convert list bullets (- item / * item -> • item) keeping leading indentation
+            line = MarkdownBulletRegex().Replace(line, "$1• ");
+
+            // Convert inline links [text](url) -> text
+            line = MarkdownLinkRegex().Replace(line, "$1");
+
+            // Strip bold markers and inline code backticks
+            line = line.Replace("**", string.Empty, StringComparison.Ordinal)
+                       .Replace("__", string.Empty, StringComparison.Ordinal)
+                       .Replace("`", string.Empty, StringComparison.Ordinal);
+
+            cleanedLines.Add(line);
+            lastWasBlank = false;
+        }
+
+        while (cleanedLines.Count > 0 && string.IsNullOrEmpty(cleanedLines[^1]))
+            cleanedLines.RemoveAt(cleanedLines.Count - 1);
+
+        if (maxLines.HasValue && maxLines.Value > 0 && cleanedLines.Count > maxLines.Value)
+        {
+            var truncated = cleanedLines.Take(maxLines.Value).ToList();
+            while (truncated.Count > 0 && string.IsNullOrEmpty(truncated[^1]))
+                truncated.RemoveAt(truncated.Count - 1);
+            truncated.Add("… (vollständige Änderungen über „Release Notes“)");
+            return string.Join("\n", truncated);
+        }
+
+        return string.Join("\n", cleanedLines);
+    }
+
+    [GeneratedRegex(@"^\s{0,3}#{1,6}\s+")]
+    private static partial Regex MarkdownHeadingRegex();
+
+    [GeneratedRegex(@"^(\s*)[-*]\s+")]
+    private static partial Regex MarkdownBulletRegex();
+
+    [GeneratedRegex(@"\[([^\]]+)\]\([^)]+\)")]
+    private static partial Regex MarkdownLinkRegex();
 
     public static bool ShouldNotifyUpdate(AppUpdateInfo? info, string? skippedVersion)
     {
