@@ -3,6 +3,13 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.3.4] - 2026-12-18
+
+### Hinzugefügt & Verbessert
+- **Sofort sichtbare neue Server (`ServerStatus.Installing`):** Neu erstellte Server werden jetzt direkt vor dem SteamCMD-Download gespeichert und im Dashboard sowie in der Sidebar mit dem Status `Wird installiert…` angezeigt. Die Installation läuft im `BackgroundTaskService` weiter, auch wenn der Wizard geschlossen wird (*„Im Hintergrund weiterführen“*).
+- **Live-SteamCMD-Fortschritt inkl. `content_log.txt`-Polling:** `SteamCmdService` parst Phasen (`downloading`, `verifying`/`validating`, `preallocating`, `reconfiguring`, `staging`, `committing`), Prozentwerte, Byte-Angaben (`KB`/`MB`/`GB`) sowie Bootstrapper-Ausgaben und ergänzt sie durch Polling von `logs\content_log.txt` gegen stdout-Block-Buffering. Nicht messbare Phasen zeigen eine unbestimmte Fortschritts-Animation statt `0 %`. Die Fortschrittsanzeige erscheint in der unteren Hintergrund-Leiste, auf den Dashboard-Karten/Tabellenzeilen und in der Server-Detailansicht (inkl. `Abbrechen`-Button).
+- **SteamCMD-Download-Begrenzung (MB/s):** Neue globale Einstellung `SteamCmdMaxDownloadSpeedMbPerSec` (`0` = unbegrenzt) in `SettingsView.xaml`, die vor jedem `app_update` über `+set_download_throttle <kbps> true` direkt in SteamCMD / `config\config.vdf` gesetzt wird (bei `0` wird ein altes Limit wieder aufgehoben).
+
 ## [0.3.3] - 2026-12-18
 
 ### Hinzugefügt & Verbessert

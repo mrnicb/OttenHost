@@ -305,7 +305,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         get
         {
             var v = typeof(MainViewModel).Assembly.GetName().Version;
-            return v is null ? "v0.3.3" : $"v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
+            return v is null ? "v0.3.4" : $"v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
         }
     }
 
