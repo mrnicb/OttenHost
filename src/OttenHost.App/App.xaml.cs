@@ -1,0 +1,85 @@
+using System.Windows;
+using System.Windows.Threading;
+using OttenHost.Core;
+using OttenHost.Services;
+using OttenHost.Services.Diagnostics;
+using OttenHost.ViewModels;
+
+namespace OttenHost;
+
+public partial class App : Application
+{
+    private SingleInstanceService? _singleInstance;
+    private AppLogService? _appLog;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        var paths = new AppPaths(args: e.Args);
+        paths.EnsureDirectoriesExist();
+        _appLog = new AppLogService(paths);
+
+        RegisterGlobalExceptionHandlers();
+
+        _singleInstance = new SingleInstanceService();
+        if (!_singleInstance.IsPrimaryInstance)
+        {
+            _singleInstance.SignalPrimaryInstance();
+            _appLog.Info("Startup", "Zweite Instanz gestartet – bestehendes Fenster wird aktiviert.");
+            _singleInstance.Dispose();
+            _singleInstance = null;
+            Shutdown(0);
+            return;
+        }
+
+        base.OnStartup(e);
+
+        var startMinimized = e.Args.Any(a => string.Equals(a, "--minimized", StringComparison.OrdinalIgnoreCase));
+        var mainVm = new MainViewModel(e.Args, _appLog);
+        var window = new MainWindow(mainVm, startMinimized);
+        MainWindow = window;
+
+        _singleInstance.StartListening(() => Dispatcher.Invoke(window.RestoreFromTrayOrBackground));
+        _appLog.Info("Startup", $"OttenHost gestartet (Minimized={startMinimized}, Portable={paths.IsPortable}).");
+
+        if (startMinimized)
+        {
+            window.InitializeInBackgroundAsync();
+        }
+        else
+        {
+            window.Show();
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _appLog?.Info("Shutdown", "OttenHost wird beendet.");
+        _singleInstance?.Dispose();
+        base.OnExit(e);
+    }
+
+    private void RegisterGlobalExceptionHandlers()
+    {
+        DispatcherUnhandledException += (_, args) =>
+        {
+            _appLog?.Error("UnhandledDispatcherException", "Unbehandelter UI-Fehler.", args.Exception);
+            MessageBox.Show(
+                $"Ein unerwarteter Fehler ist aufgetreten und wurde protokolliert:\n{args.Exception.Message}",
+                "OttenHost – Fehler",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            args.Handled = true;
+        };
+
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            _appLog?.Error("UnhandledDomainException", "Unbehandelter AppDomain-Fehler.", args.ExceptionObject as Exception);
+        };
+
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            _appLog?.Error("UnobservedTaskException", "Unbeobachteter Hintergrund-Task-Fehler.", args.Exception);
+            args.SetObserved();
+        };
+    }
+}

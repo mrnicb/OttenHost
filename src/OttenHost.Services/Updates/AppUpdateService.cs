@@ -1,0 +1,296 @@
+using System.Diagnostics;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace OttenHost.Services.Updates;
+
+public sealed class AppUpdateInfo
+{
+    public string CurrentVersion { get; init; } = string.Empty;
+    public string LatestVersion { get; init; } = string.Empty;
+    public string TagName { get; init; } = string.Empty;
+    public string ReleaseName { get; init; } = string.Empty;
+    public string ReleaseNotes { get; init; } = string.Empty;
+    public string ReleaseUrl { get; init; } = string.Empty;
+    public string ExeDownloadUrl { get; init; } = string.Empty;
+    public string ChecksumsDownloadUrl { get; init; } = string.Empty;
+    public bool IsUpdateAvailable { get; init; }
+}
+
+public sealed class AppUpdateDownloadResult
+{
+    public string StagedExePath { get; init; } = string.Empty;
+    public string ExpectedSha256 { get; init; } = string.Empty;
+    public string ActualSha256 { get; init; } = string.Empty;
+    public bool Verified { get; init; }
+}
+
+/// <summary>
+/// Checks GitHub Releases for newer OttenHost versions, downloads OttenHost.exe + SHA256SUMS.txt,
+/// verifies the SHA-256 hash, and launches a clean restart replacement script.
+/// </summary>
+public sealed partial class AppUpdateService
+{
+    private const string ExeAssetName = "OttenHost.exe";
+    private const string ChecksumsAssetName = "SHA256SUMS.txt";
+
+    private readonly HttpClient _httpClient;
+
+    public AppUpdateService(HttpClient? httpClient = null)
+    {
+        _httpClient = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+    }
+
+    public static bool TryParseVersion(string? raw, out Version version)
+    {
+        version = new Version(0, 0, 0);
+        if (string.IsNullOrWhiteSpace(raw))
+            return false;
+
+        var trimmed = raw.Trim().TrimStart('v', 'V');
+        var cutIdx = trimmed.IndexOfAny(['-', '+']);
+        if (cutIdx > 0)
+            trimmed = trimmed[..cutIdx];
+
+        if (!Version.TryParse(trimmed, out var parsed) || parsed is null)
+            return false;
+
+        version = new Version(
+            Math.Max(0, parsed.Major),
+            Math.Max(0, parsed.Minor),
+            parsed.Build >= 0 ? parsed.Build : 0,
+            parsed.Revision >= 0 ? parsed.Revision : 0);
+        return true;
+    }
+
+    public static bool IsNewerVersion(string currentVersion, string latestTag)
+    {
+        if (!TryParseVersion(currentVersion, out var current) || !TryParseVersion(latestTag, out var latest))
+            return false;
+
+        // Normalize Revision when omitted so 2.0.0 matches 2.0.0.0
+        var cNorm = new Version(current.Major, current.Minor, Math.Max(0, current.Build), Math.Max(0, current.Revision));
+        var lNorm = new Version(latest.Major, latest.Minor, Math.Max(0, latest.Build), Math.Max(0, latest.Revision));
+        return lNorm > cNorm;
+    }
+
+    public static string? ParseExpectedSha256(string? checksumsContent, string targetFileName = ExeAssetName)
+    {
+        if (string.IsNullOrWhiteSpace(checksumsContent))
+            return null;
+
+        foreach (var rawLine in checksumsContent.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            var line = rawLine.Trim();
+            if (line.StartsWith('#'))
+                continue;
+
+            var match = Sha256LineRegex().Match(line);
+            if (!match.Success)
+                continue;
+
+            var hash = match.Groups["hash"].Value.ToLowerInvariant();
+            var file = match.Groups["file"].Value.Trim();
+            var fileNameOnly = Path.GetFileName(file);
+            if (string.Equals(fileNameOnly, targetFileName, StringComparison.OrdinalIgnoreCase))
+                return hash;
+        }
+
+        return null;
+    }
+
+    public static string ComputeFileSha256Hex(string filePath)
+    {
+        using var fs = File.OpenRead(filePath);
+        var hash = SHA256.HashData(fs);
+        return Convert.ToHexString(hash).ToLowerInvariant();
+    }
+
+    public static bool VerifyFileSha256(string filePath, string expectedSha256Hex, out string actualSha256Hex)
+    {
+        actualSha256Hex = ComputeFileSha256Hex(filePath);
+        return string.Equals(actualSha256Hex, expectedSha256Hex.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static string BuildReplacementScript(string currentExePath, string stagedExePath, int currentPid)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("@echo off");
+        sb.AppendLine("setlocal");
+        sb.AppendLine($"set \"TARGET={currentExePath}\"");
+        sb.AppendLine($"set \"STAGED={stagedExePath}\"");
+        sb.AppendLine($"set \"BACKUP={currentExePath}.old\"");
+        sb.AppendLine(":waitloop");
+        sb.AppendLine($"tasklist /FI \"PID eq {currentPid}\" 2>NUL | find /I \"{currentPid}\" >NUL");
+        sb.AppendLine("if \"%ERRORLEVEL%\"==\"0\" (");
+        sb.AppendLine("    timeout /t 1 /nobreak >NUL");
+        sb.AppendLine("    goto waitloop");
+        sb.AppendLine(")");
+        sb.AppendLine("if exist \"%BACKUP%\" del /F /Q \"%BACKUP%\" >NUL 2>&1");
+        sb.AppendLine("if exist \"%TARGET%\" move /Y \"%TARGET%\" \"%BACKUP%\" >NUL 2>&1");
+        sb.AppendLine("move /Y \"%STAGED%\" \"%TARGET%\" >NUL 2>&1");
+        sb.AppendLine("if \"%ERRORLEVEL%\"==\"0\" (");
+        sb.AppendLine("    start \"\" \"%TARGET%\"");
+        sb.AppendLine(") else (");
+        sb.AppendLine("    if exist \"%BACKUP%\" move /Y \"%BACKUP%\" \"%TARGET%\" >NUL 2>&1");
+        sb.AppendLine(")");
+        sb.AppendLine("del /F /Q \"%~f0\" >NUL 2>&1");
+        return sb.ToString();
+    }
+
+    public async Task<AppUpdateInfo> CheckForUpdateAsync(
+        string repository,
+        string currentVersion,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(repository) || !repository.Contains('/'))
+            throw new ArgumentException("Bitte ein gültiges GitHub-Repository im Format 'owner/OttenHost' angeben.", nameof(repository));
+
+        var cleanRepo = repository.Trim().Trim('/');
+        var url = $"https://api.github.com/repos/{cleanRepo}/releases/latest";
+
+        using var req = new HttpRequestMessage(HttpMethod.Get, url);
+        req.Headers.UserAgent.ParseAdd($"OttenHost-Updater/{currentVersion.TrimStart('v', 'V')}");
+        req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+
+        using var resp = await _httpClient.SendAsync(req, cancellationToken).ConfigureAwait(false);
+        resp.EnsureSuccessStatusCode();
+
+        var body = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        using var doc = JsonDocument.Parse(body);
+        var root = doc.RootElement;
+
+        var tagName = root.TryGetProperty("tag_name", out var tagProp) ? tagProp.GetString() ?? string.Empty : string.Empty;
+        var releaseName = root.TryGetProperty("name", out var nameProp) ? nameProp.GetString() ?? tagName : tagName;
+        var notes = root.TryGetProperty("body", out var bodyProp) ? bodyProp.GetString() ?? string.Empty : string.Empty;
+        var htmlUrl = root.TryGetProperty("html_url", out var htmlProp) ? htmlProp.GetString() ?? string.Empty : string.Empty;
+
+        var exeUrl = string.Empty;
+        var checksumsUrl = string.Empty;
+
+        if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var asset in assets.EnumerateArray())
+            {
+                var name = asset.TryGetProperty("name", out var an) ? an.GetString() ?? string.Empty : string.Empty;
+                var dl = asset.TryGetProperty("browser_download_url", out var adl) ? adl.GetString() ?? string.Empty : string.Empty;
+
+                if (string.Equals(name, ExeAssetName, StringComparison.OrdinalIgnoreCase))
+                    exeUrl = dl;
+                else if (string.Equals(name, ChecksumsAssetName, StringComparison.OrdinalIgnoreCase))
+                    checksumsUrl = dl;
+            }
+        }
+
+        var isNewer = IsNewerVersion(currentVersion, tagName);
+        TryParseVersion(tagName, out var parsedLatest);
+
+        return new AppUpdateInfo
+        {
+            CurrentVersion = currentVersion,
+            LatestVersion = parsedLatest.ToString(3),
+            TagName = tagName,
+            ReleaseName = releaseName,
+            ReleaseNotes = notes,
+            ReleaseUrl = htmlUrl,
+            ExeDownloadUrl = exeUrl,
+            ChecksumsDownloadUrl = checksumsUrl,
+            IsUpdateAvailable = isNewer
+        };
+    }
+
+    public async Task<AppUpdateDownloadResult> DownloadAndVerifyUpdateAsync(
+        AppUpdateInfo info,
+        string stagingDir,
+        IProgress<(double Percent, string Status)>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        if (string.IsNullOrWhiteSpace(info.ExeDownloadUrl))
+            throw new InvalidOperationException($"Das GitHub-Release '{info.TagName}' enthält kein Asset '{ExeAssetName}'.");
+        if (string.IsNullOrWhiteSpace(info.ChecksumsDownloadUrl))
+            throw new InvalidOperationException($"Das GitHub-Release '{info.TagName}' enthält keine Prüfsumme '{ChecksumsAssetName}'.");
+
+        Directory.CreateDirectory(stagingDir);
+
+        progress?.Report((5, "Lade SHA256SUMS.txt herunter..."));
+        using var csReq = new HttpRequestMessage(HttpMethod.Get, info.ChecksumsDownloadUrl);
+        csReq.Headers.UserAgent.ParseAdd("OttenHost-Updater/2.0");
+        using var csResp = await _httpClient.SendAsync(csReq, cancellationToken).ConfigureAwait(false);
+        csResp.EnsureSuccessStatusCode();
+        var checksumsText = await csResp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+
+        var expectedHash = ParseExpectedSha256(checksumsText, ExeAssetName)
+            ?? throw new InvalidDataException($"Keine gültige SHA-256-Prüfsumme für '{ExeAssetName}' in '{ChecksumsAssetName}' gefunden.");
+
+        var stagedExePath = Path.Combine(stagingDir, $"{ExeAssetName}.new");
+        if (File.Exists(stagedExePath))
+            File.Delete(stagedExePath);
+
+        progress?.Report((10, "Lade neue OttenHost.exe herunter..."));
+        using var dlReq = new HttpRequestMessage(HttpMethod.Get, info.ExeDownloadUrl);
+        dlReq.Headers.UserAgent.ParseAdd("OttenHost-Updater/2.0");
+        using var dlResp = await _httpClient.SendAsync(dlReq, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        dlResp.EnsureSuccessStatusCode();
+
+        var totalBytes = dlResp.Content.Headers.ContentLength ?? -1L;
+        await using (var src = await dlResp.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
+        await using (var dst = new FileStream(stagedExePath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+        {
+            var buffer = new byte[81920];
+            long received = 0;
+            int read;
+            while ((read = await src.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+            {
+                await dst.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                received += read;
+                if (totalBytes > 0)
+                {
+                    var pct = 10 + (received * 80.0 / totalBytes);
+                    var mbDone = received / (1024.0 * 1024.0);
+                    var mbTotal = totalBytes / (1024.0 * 1024.0);
+                    progress?.Report((pct, $"Download: {mbDone:F1} / {mbTotal:F1} MB"));
+                }
+            }
+        }
+
+        progress?.Report((95, "Prüfe SHA-256-Signatur..."));
+        if (!VerifyFileSha256(stagedExePath, expectedHash, out var actualHash))
+        {
+            try { File.Delete(stagedExePath); } catch { }
+            throw new InvalidDataException($"SHA-256-Prüfung fehlgeschlagen! Erwartet: {expectedHash}, Erhalten: {actualHash}");
+        }
+
+        progress?.Report((100, "Update heruntergeladen und verifiziert."));
+        return new AppUpdateDownloadResult
+        {
+            StagedExePath = stagedExePath,
+            ExpectedSha256 = expectedHash,
+            ActualSha256 = actualHash,
+            Verified = true
+        };
+    }
+
+    public static void LaunchSelfUpdateHelper(string currentExePath, string stagedExePath, int currentPid)
+    {
+        var stagingDir = Path.GetDirectoryName(stagedExePath) ?? Path.GetTempPath();
+        var scriptPath = Path.Combine(stagingDir, "apply-update.cmd");
+        var script = BuildReplacementScript(currentExePath, stagedExePath, currentPid);
+        File.WriteAllText(scriptPath, script, Encoding.ASCII);
+
+        System.Diagnostics.Process.Start(new ProcessStartInfo
+        {
+            FileName = "cmd.exe",
+            Arguments = $"/C \"{scriptPath}\"",
+            CreateNoWindow = true,
+            UseShellExecute = false,
+            WorkingDirectory = stagingDir
+        });
+    }
+
+    [GeneratedRegex(@"^(?<hash>[A-Fa-f0-9]{64})\s+[* ]?(?<file>.+)$")]
+    private static partial Regex Sha256LineRegex();
+}

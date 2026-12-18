@@ -1,0 +1,43 @@
+namespace OttenHost.Core.Models;
+
+public sealed class AppSettings
+{
+    public bool AutoCheckSteamCmdUpdates { get; set; } = true;
+    public int AutoUpdateCheckIntervalMinutes { get; set; } = 60;
+    public string? DefaultServersDirectory { get; set; }
+    public string? DefaultBackupsDirectory { get; set; }
+    public bool DefaultValidateOnUpdate { get; set; } = false;
+    public int GracefulShutdownTimeoutSeconds { get; set; } = 30;
+    public bool MinimizeToTray { get; set; } = true;
+    public bool StartWithWindows { get; set; } = false;
+    public bool StartMinimizedToTray { get; set; } = false;
+    public int AutoStartStaggerSeconds { get; set; } = 15;
+    public List<string> CollapsedSidebarGames { get; set; } = [];
+    public string SelectedDashboardGameTab { get; set; } = "ALL";
+    public string DashboardViewMode { get; set; } = "Cards";
+    public string CurseForgeApiKey { get; set; } = string.Empty;
+    public string GitHubUpdateRepository { get; set; } = string.Empty;
+    public bool AutoCheckAppUpdates { get; set; } = true;
+    public DiscordWebhookSettings DiscordWebhook { get; set; } = new();
+    public DiscordBotSettings DiscordBot { get; set; } = new();
+}
+
+public sealed class DiscordWebhookSettings
+{
+    public bool Enabled { get; set; }
+    public string WebhookUrl { get; set; } = string.Empty;
+    public bool NotifyOnStart { get; set; } = true;
+    public bool NotifyOnStop { get; set; } = true;
+    public bool NotifyOnCrash { get; set; } = true;
+    public bool NotifyOnUpdate { get; set; } = true;
+    public bool NotifyOnBackup { get; set; } = false;
+}
+
+public sealed class DiscordBotSettings
+{
+    public bool Enabled { get; set; }
+    public string BotToken { get; set; } = string.Empty;
+    public string CommandPrefix { get; set; } = "!";
+    public string AllowedChannelIds { get; set; } = string.Empty;
+    public string AllowedUserIds { get; set; } = string.Empty;
+}

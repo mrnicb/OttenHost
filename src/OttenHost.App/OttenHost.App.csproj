@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>OttenHost</AssemblyName>
+    <RootNamespace>OttenHost</RootNamespace>
+    <ApplicationIcon>Assets\OttenHost.ico</ApplicationIcon>
+    <Version>2.0.0</Version>
+    <Product>OttenHost</Product>
+    <Description>Modern Multi-Game Dedicated Server Manager for Windows</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\Syntax\IniDark.xshd" />
+    <EmbeddedResource Include="Assets\Syntax\XmlDark.xshd" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OttenHost.Core\OttenHost.Core.csproj" />
+    <ProjectReference Include="..\OttenHost.GameDefinitions\OttenHost.GameDefinitions.csproj" />
+    <ProjectReference Include="..\OttenHost.Services\OttenHost.Services.csproj" />
+  </ItemGroup>
+</Project>

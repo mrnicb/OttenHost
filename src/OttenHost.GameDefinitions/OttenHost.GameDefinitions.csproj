@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>OttenHost.GameDefinitions</RootNamespace>
+    <AssemblyName>OttenHost.GameDefinitions</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OttenHost.Core\OttenHost.Core.csproj" />
+  </ItemGroup>
+</Project>
