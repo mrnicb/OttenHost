@@ -1,55 +1,46 @@
 # OttenHost
 
-**OttenHost** ist ein moderner Multi-Game Dedicated Server Manager für Windows (.NET 10 / WPF), inspiriert von CSBrad/ASAM – mit aufgeräumtem Dark-Theme-UI, Zero-Setup für SteamCMD, verlustfreiem ASAM-Import und einer erweiterbaren Spiel-Architektur.
+**OttenHost** ist ein moderner Multi-Game Dedicated Server Manager für Windows (`.NET 10` / WPF) mit Dark-Theme-UI, Zero-Setup für SteamCMD & Java, verlustfreiem Server-Import und erweiterbarer Spiel-Architektur.
 
-## Kernfunktionen (MVP)
-- **Zero-Setup SteamCMD:** Prüft beim ersten Start automatisch `%LocalAppData%\OttenHost\tools\steamcmd` (bzw. `./data/tools/steamcmd` im Portabel-Modus) und lädt SteamCMD selbstständig herunter.
-- **Unterstützte Spiele ab Werk:**
-  1. **ARK: Survival Ascended (ASA)** (App-ID `2430930`): `GameUserSettings.ini` & `Game.ini`, Mods (`-mods=...`), Cluster/Cross-ARK (`-clusterid`, `-ClusterDirOverride`), Source RCON.
-  2. **7 Days to Die Dedicated Server** (App-ID `294420`): `serverconfig.xml` (GUI + Raw XML), Telnet-Konsole, Web-Admin-Link, Savegame-Verwaltung.
-  3. **Palworld Dedicated Server** (App-ID `2394010`): `PalWorldSettings.ini` (`OptionSettings=(...)` Formular + Raw-Editor), REST-API & Source RCON, Savegame-Verwaltung.
-- **Universeller „Bestehenden Server importieren“-Assistent:** Unterstützt ASAM-Ordner, reguläre Steam-Client-Installationen (`steamapps\common`, inkl. automatischer **„Im Steam-Ordner suchen“**-Funktion über `libraryfolders.vdf`) sowie beliebige Server-Ordner für **ASA**, **Palworld** und **7 Days to Die**.
-  - **Verknüpfen (In-Place):** Übernimmt den Originalpfad ohne Dateien zu verschieben, zu kopieren oder zu löschen (inkl. Toggle für SteamCMD-Updates, um Konflikte mit dem Steam-Client zu vermeiden).
-  - **Kopieren (Klonen):** Kopiert wahlweise den gesamten Server oder nur Savegames + Configs ins OttenHost-Verzeichnis; Originalordner bleibt unangetastet.
-- **Erweiterte Backups & 1-Klick-Restore:**
-  - Intervall-Vorlagen (`15 Min`, `30 Min`, `1 Std`, `6 Std`, `24 Std` oder frei), optional *„nur sichern, wenn der Server läuft“*, *„Backup beim Stoppen“* und *„Backup vor SteamCMD-Updates“*.
-  - Crash-sichere Erstellung: sendet vor dem Packen bei laufendem Server zuerst den Save-Befehl (`SaveWorld` / `Save` / `saveworld`), wartet konfigurierbar ab und packt dann Savegames + Configs als `<Spiel>_<Map>_yyyy-MM-dd_HH-mm.zip`.
-  - Aufbewahrung nach Anzahl (`MaxBackups`) und Alter (`MaxAgeDays`), frei wählbarer globaler oder pro-Server Backup-Ordner (z. B. zweite Festplatte / NAS), Auslöser-Tags & Kurz-Notizen sowie automatisches Stoppen + Sicherheits-Snapshot vor einem Restore.
-- **Dual-Config-Editor:** Kategorisierter GUI-Editor mit Suche & Reset + syntax-highlighted Raw-Editor (AvalonEdit) mit Live-Synchronisation und automatischer `.bak`-Sicherung vor dem Speichern.
-- **Dashboard, Konsole & Automatisierung:** Live-CPU/RAM/Spieler-Metriken, sauberer Graceful-Shutdown über RCON/Telnet/REST, Auto-Backup (ZIP) + 1-Klick-Restore, geplante Neustarts mit In-Game-Warnung, Crash-Auto-Restart, Port-Konflikt-Prüfung, Discord Webhook & optionaler Discord-Bot.
+## Unterstützte Spiele
+- **ARK: Survival Ascended (ASA)** – SteamCMD `2430930`, `GameUserSettings.ini` & `Game.ini`, Cross-ARK-Cluster-Manager, Hybrid Mod-Manager, Source RCON
+- **Palworld Dedicated Server** – SteamCMD `2394010`, `PalWorldSettings.ini`, REST-API & Source RCON
+- **7 Days to Die Dedicated Server** – SteamCMD `294420`, `serverconfig.xml`, Telnet & Web-Admin
+- **Minecraft (CurseForge / Modpacks / Vanilla)** – Temurin LTS Java 17/21/25 Auto-Download, Forge/NeoForge/Fabric/Paper/FTB-Bootstrap, `server.properties`, `mods/`-Toggle (`.jar` ↔ `.jar.disabled`), Welt-Migration & Source RCON
+- **Satisfactory Dedicated Server** – SteamCMD `1690800` (Release / Experimental), `7777` (UDP+TCP) & `8888` (TCP), `Game.ini`/`Engine.ini`, HTTPS-API
+- **Erweiterbar:** Eigene Spiele per JSON-Manifest unter `%LocalAppData%\OttenHost\games\` (Vorlage: [`games/example-valheim.json.sample`](games/example-valheim.json.sample)) oder als C#-`IGameDefinition`
 
-## Speicherort & Portabler Modus
-Standardmäßig speichert OttenHost Profile, Einstellungen, Backups und SteamCMD unter:
-- `%LocalAppData%\OttenHost`
+## Highlights
+- **Dashboard Power-Tools:** Spiel-Reiter, Live-Suche (Name, Spiel, Map, Cluster), Karten- ↔ Tabellen-Ansicht, gestaffelte Bulk-Aktionen (*Alle starten / stoppen / sichern / updaten*) & 1-Klick **Server duplizieren**
+- **Universeller Server-Import:** ASAM-Ordner, Steam-Client-Installationen (`steamapps\common`) & CurseForge-`.zip`s (wählbar *In-Place* oder *Kopie*)
+- **Dual-Config-Editor & Blueprints:** GUI + Raw-Syntax-Editor mit `.bak`-Sicherung, Alt→Neu-Diff, Zwei-Wege-Profil-Sync & JSON-Vorlagen
+- **ASA-Cluster & Mod-Manager:** Cross-ARK-Zuordnung, gestaffelter Cluster-Betrieb, Mod-/Blueprint-Sync, ASA Load-Order & Offline-/CurseForge-Metadaten
+- **Backups & Papierkorb:** Isolierte Backup-Ordner pro `ServerId`, Restore-Mismatch-Warnung, Intervall-/Uhrzeit-/Wochentags-Zeitpläne & sicherer Soft-Delete-Papierkorb
+- **Live-Monitoring & Spieler-Admin:** 60-Minuten CPU/RAM/Spieler-Verlaufscharts, Live-Spielerliste (Nachricht/Kick/Ban), Konsolen-Historie (`↑`/`↓`), farbliche Log-Level & `.txt`-Export
+- **Automatisierung & Windows-Integration:** „Nur bei 0 Spielern neu starten“, Single-Instance-Mutex, System-Tray, Process-Re-Attach, Windows-Firewall (UDP/TCP) & Discord Webhook/Bot
 
-Für den **portablen Modus** lege einfach einen leeren Ordner `data` oder eine Datei `portable.flag` neben `OttenHost.exe` an (oder starte mit `OttenHost.exe --portable`). Dann liegen alle Daten in `./data`.
+## Installation & Auslieferung
+1. **Portable Single-File EXE:** `OttenHost.exe` aus den [GitHub Releases](https://github.com/mrnicb/OttenHost/releases) herunterladen und starten (keine manuelle .NET-Installation nötig).
+   - Standard-Datenpfad: `%LocalAppData%\OttenHost`
+   - Portabler Modus: Leeren Ordner `data` oder Datei `portable.flag` neben `OttenHost.exe` anlegen (oder `--portable` übergeben)
+2. **Windows-Installer (`OttenHost-Setup.exe`):** Per-User-Installation über [Inno Setup](installer/OttenHost.iss) nach `%LocalAppData%\Programs\OttenHost` – damit funktioniert der eingebaute GitHub-Auto-Updater (SHA-256-verifiziert) ohne Admin-/UAC-Prompt.
 
-## Bauen, Testen & Single-File Publish (`OttenHost.exe`)
+> **Hinweis zu Windows SmartScreen:** Unsignierte Community-Builds können beim ersten Start eine SmartScreen-Meldung (*„Der Computer wurde durch Windows geschützt“*) auslösen. Über *„Weitere Informationen → Trotzdem ausführen“* lässt sich die Datei nach Prüfung der `SHA256SUMS.txt` aus dem GitHub-Release sicher starten.
+
+## Entwicklung, Build & Tests
+
+Voraussetzung: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (Windows x64).
 
 ```powershell
-# Solution bauen
+# Solution im Release-Modus bauen
 dotnet build OttenHost.sln -c Release
 
 # Unit-Tests ausführen
-dotnet test OttenHost.sln -c Release
+dotnet test OttenHost.sln -c Release --no-build
 
-# Als einzelne, eigenständige Windows-x64 Executable veröffentlichen
+# Single-File Executable erstellen -> publish\win-x64\OttenHost.exe
 dotnet publish src\OttenHost.App\OttenHost.App.csproj -p:PublishProfile=win-x64-singlefile
 ```
-Die fertige `OttenHost.exe` (Self-Contained Single-File ohne benötigte .NET-Installation) liegt danach unter `publish\win-x64\OttenHost.exe`.
 
----
-
-## Neues Spiel hinzufügen (Erweiterungs-Anleitung)
-
-OttenHost trennt Spieldefinitionen sauber von der Core-Engine. Es gibt zwei Wege:
-
-### Option A: Per JSON-Manifest (ohne Neukompilierung)
-1. Lege eine `.json`-Datei in `%LocalAppData%\OttenHost\games\` (oder `./data/games/` bzw. `./games/`) ab. Eine fertige Vorlage liegt unter [`games/example-valheim.json.sample`](games/example-valheim.json.sample).
-2. Definiere dort `id`, `displayName`, `steamAppId`, `serverExecutableRelativePath`, Standardports, `launchArgumentsTemplate` (mit Platzhaltern wie `{Map}`, `{GamePort}`, `{SessionName}`, `{ExtraArgs}`), `configFiles` und `configSchemas`.
-3. Klicke in OttenHost unter **Globale Einstellungen → Manifeste neu laden** (oder starte die App neu).
-
-### Option B: Als C#-Provider (`IGameDefinition`)
-1. Erstelle eine neue Klasse in `src\OttenHost.GameDefinitions\`, die `OttenHost.Core.Games.IGameDefinition` implementiert (siehe [`ArkAscendedGameDefinition.cs`](src/OttenHost.GameDefinitions/ArkAscendedGameDefinition.cs) als Referenz).
-2. Implementiere Ports, Config-Dateien, Feld-Schemas für den GUI-Editor, `BuildLaunchArguments(...)`, Save/Log-Pfade und optionale RCON/Telnet-Quick-Commands.
-3. Registriere die Klasse in `GameDefinitionRegistry.RegisterBuiltIn()` in [`GameDefinitionRegistry.cs`](src/OttenHost.GameDefinitions/GameDefinitionRegistry.cs).
+## Lizenz
+Veröffentlicht unter der [MIT-Lizenz](LICENSE).

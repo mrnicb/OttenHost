@@ -34,6 +34,8 @@ public sealed class AppUpdateDownloadResult
 /// </summary>
 public sealed partial class AppUpdateService
 {
+    public const string DefaultRepository = "mrnicb/OttenHost";
+    public static readonly TimeSpan AutoCheckCooldown = TimeSpan.FromHours(6);
     private const string ExeAssetName = "OttenHost.exe";
     private const string ChecksumsAssetName = "SHA256SUMS.txt";
 
@@ -42,6 +44,26 @@ public sealed partial class AppUpdateService
     public AppUpdateService(HttpClient? httpClient = null)
     {
         _httpClient = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+    }
+
+    public static string ResolveRepository(string? repositoryOverride)
+    {
+        if (string.IsNullOrWhiteSpace(repositoryOverride))
+            return DefaultRepository;
+
+        var trimmed = repositoryOverride.Trim().Trim('/');
+        return trimmed.Contains('/') ? trimmed : DefaultRepository;
+    }
+
+    public static bool ShouldRunAutoUpdateCheck(DateTimeOffset? lastCheckUtc, DateTimeOffset nowUtc)
+        => !lastCheckUtc.HasValue || (nowUtc - lastCheckUtc.Value) >= AutoCheckCooldown;
+
+    public static string BuildUserAgent(string? currentVersion)
+    {
+        var ver = string.IsNullOrWhiteSpace(currentVersion)
+            ? "0.2.0"
+            : currentVersion.Trim().TrimStart('v', 'V');
+        return $"OttenHost/{ver}";
     }
 
     public static bool TryParseVersion(string? raw, out Version version)
@@ -142,18 +164,15 @@ public sealed partial class AppUpdateService
     }
 
     public async Task<AppUpdateInfo> CheckForUpdateAsync(
-        string repository,
+        string? repositoryOverride,
         string currentVersion,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(repository) || !repository.Contains('/'))
-            throw new ArgumentException("Bitte ein gültiges GitHub-Repository im Format 'owner/OttenHost' angeben.", nameof(repository));
-
-        var cleanRepo = repository.Trim().Trim('/');
+        var cleanRepo = ResolveRepository(repositoryOverride);
         var url = $"https://api.github.com/repos/{cleanRepo}/releases/latest";
 
         using var req = new HttpRequestMessage(HttpMethod.Get, url);
-        req.Headers.UserAgent.ParseAdd($"OttenHost-Updater/{currentVersion.TrimStart('v', 'V')}");
+        req.Headers.UserAgent.ParseAdd(BuildUserAgent(currentVersion));
         req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
 
         using var resp = await _httpClient.SendAsync(req, cancellationToken).ConfigureAwait(false);
@@ -216,9 +235,10 @@ public sealed partial class AppUpdateService
 
         Directory.CreateDirectory(stagingDir);
 
+        var ua = BuildUserAgent(info.CurrentVersion);
         progress?.Report((5, "Lade SHA256SUMS.txt herunter..."));
         using var csReq = new HttpRequestMessage(HttpMethod.Get, info.ChecksumsDownloadUrl);
-        csReq.Headers.UserAgent.ParseAdd("OttenHost-Updater/2.0");
+        csReq.Headers.UserAgent.ParseAdd(ua);
         using var csResp = await _httpClient.SendAsync(csReq, cancellationToken).ConfigureAwait(false);
         csResp.EnsureSuccessStatusCode();
         var checksumsText = await csResp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
@@ -232,7 +252,7 @@ public sealed partial class AppUpdateService
 
         progress?.Report((10, "Lade neue OttenHost.exe herunter..."));
         using var dlReq = new HttpRequestMessage(HttpMethod.Get, info.ExeDownloadUrl);
-        dlReq.Headers.UserAgent.ParseAdd("OttenHost-Updater/2.0");
+        dlReq.Headers.UserAgent.ParseAdd(ua);
         using var dlResp = await _httpClient.SendAsync(dlReq, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         dlResp.EnsureSuccessStatusCode();
 

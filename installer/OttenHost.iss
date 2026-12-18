@@ -1,6 +1,6 @@
-; OttenHost v2.0 Inno Setup 6 Script (Per-User Installation for UAC-free Auto-Updates)
+; OttenHost Inno Setup 6 Script (Per-User Installation for UAC-free Auto-Updates)
 #define MyAppName "OttenHost"
-#define MyAppVersion "2.0.0"
+#define MyAppVersion "0.2.0"
 #define MyAppPublisher "OttenHost"
 #define MyAppExeName "OttenHost.exe"
 

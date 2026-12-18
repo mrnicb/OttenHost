@@ -28,9 +28,19 @@ public sealed class Phase4PowerToolsTests : IDisposable
     public void AppUpdateService_ComparesVersionsAndVerifiesSha256Checksums()
     {
         Assert.True(AppUpdateService.IsNewerVersion("v2.0.0", "v2.1.0"));
-        Assert.True(AppUpdateService.IsNewerVersion("2.0.0", "v2.0.1-rc.1"));
-        Assert.False(AppUpdateService.IsNewerVersion("v2.0.0", "v2.0.0"));
+        Assert.True(AppUpdateService.IsNewerVersion("0.2.0", "v0.2.1-rc.1"));
+        Assert.False(AppUpdateService.IsNewerVersion("v0.2.0", "v0.2.0"));
         Assert.False(AppUpdateService.IsNewerVersion("v2.1.0", "v2.0.9"));
+
+        Assert.Equal("mrnicb/OttenHost", AppUpdateService.ResolveRepository(null));
+        Assert.Equal("mrnicb/OttenHost", AppUpdateService.ResolveRepository(""));
+        Assert.Equal("custom/Repo", AppUpdateService.ResolveRepository("custom/Repo/"));
+        Assert.Equal("OttenHost/0.2.0", AppUpdateService.BuildUserAgent("v0.2.0"));
+
+        var now = DateTimeOffset.UtcNow;
+        Assert.True(AppUpdateService.ShouldRunAutoUpdateCheck(null, now));
+        Assert.False(AppUpdateService.ShouldRunAutoUpdateCheck(now.AddHours(-2), now));
+        Assert.True(AppUpdateService.ShouldRunAutoUpdateCheck(now.AddHours(-6).AddSeconds(-1), now));
 
         Directory.CreateDirectory(_rootDir);
         var payloadPath = Path.Combine(_rootDir, "OttenHost.exe");

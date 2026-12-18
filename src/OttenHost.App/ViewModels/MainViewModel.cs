@@ -237,8 +237,12 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
 
     [ObservableProperty] private bool _isAppUpdateAvailable;
     [ObservableProperty] private string _availableUpdateBannerText = string.Empty;
-    [ObservableProperty] private string _appUpdateStatusText = "Kein Update-Check ausgeführt";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAvailableUpdateNotes))]
+    private string _availableUpdateNotesPreview = string.Empty;
+    [ObservableProperty] private string _appUpdateStatusText = "Quelle: mrnicb/OttenHost (GitHub Releases)";
     public AppUpdateInfo? AvailableUpdateInfo { get; private set; }
+    public bool HasAvailableUpdateNotes => !string.IsNullOrWhiteSpace(AvailableUpdateNotesPreview);
     public bool IsDashboardCardView => !IsDashboardTableView;
 
     public bool IsDashboardActive => CurrentSection == NavSection.Dashboard;
@@ -282,7 +286,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         get
         {
             var v = typeof(MainViewModel).Assembly.GetName().Version;
-            return v is null ? "v2.0.0" : $"v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
+            return v is null ? "v0.2.0" : $"v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
         }
     }
 
@@ -486,7 +490,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         }
 
         _ = StartAutoStartServersAsync();
-        if (Settings.AutoCheckAppUpdates && !string.IsNullOrWhiteSpace(Settings.GitHubUpdateRepository))
+        if (Settings.AutoCheckAppUpdates && AppUpdateService.ShouldRunAutoUpdateCheck(Settings.LastUpdateCheckUtc, DateTimeOffset.UtcNow))
             _ = CheckAppUpdatesAsync(showUpToDateToast: false);
     }
 
@@ -1610,32 +1614,33 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
 
     public async Task CheckAppUpdatesAsync(bool showUpToDateToast)
     {
-        var repo = Settings.GitHubUpdateRepository?.Trim();
-        if (string.IsNullOrWhiteSpace(repo))
-        {
-            AppUpdateStatusText = "Kein GitHub-Repository (z. B. owner/OttenHost) konfiguriert.";
-            if (showUpToDateToast)
-                ShowToast(AppUpdateStatusText);
-            return;
-        }
+        var repo = AppUpdateService.ResolveRepository(Settings.GitHubUpdateRepository);
 
         try
         {
-            AppUpdateStatusText = "Prüfe GitHub Releases...";
+            AppUpdateStatusText = $"Prüfe {repo}...";
             var info = await AppUpdateService.CheckForUpdateAsync(repo, AppVersion).ConfigureAwait(false);
             await _dispatcher.InvokeAsync(() =>
             {
+                Settings.LastUpdateCheckUtc = DateTimeOffset.UtcNow;
+                DataStore.SaveSettings(Settings);
+
                 AvailableUpdateInfo = info;
                 if (info.IsUpdateAvailable)
                 {
                     IsAppUpdateAvailable = true;
                     AvailableUpdateBannerText = $"Neue OttenHost-Version verfügbar: {info.TagName} (aktuell {AppVersion})";
+                    var trimmedNotes = info.ReleaseNotes?.Trim() ?? string.Empty;
+                    AvailableUpdateNotesPreview = trimmedNotes.Length > 280
+                        ? trimmedNotes[..277].TrimEnd() + "..."
+                        : trimmedNotes;
                     AppUpdateStatusText = AvailableUpdateBannerText;
                 }
                 else
                 {
                     IsAppUpdateAvailable = false;
-                    AppUpdateStatusText = $"Aktuell ({AppVersion}, letztes Release: {info.TagName})";
+                    AvailableUpdateNotesPreview = string.Empty;
+                    AppUpdateStatusText = $"Aktuell ({AppVersion}, letztes Release: {info.TagName} über {repo})";
                     if (showUpToDateToast)
                         ShowToast($"OttenHost ist auf dem neuesten Stand ({AppVersion}).");
                 }
@@ -1643,7 +1648,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         }
         catch (Exception ex)
         {
-            AppLog.Warn("AppUpdate", $"Update-Check fehlgeschlagen: {ex.Message}");
+            AppLog.Warn("AppUpdate", $"Update-Check gegen '{repo}' fehlgeschlagen: {ex.Message}");
             await _dispatcher.InvokeAsync(() =>
             {
                 AppUpdateStatusText = $"Update-Prüfung fehlgeschlagen: {ex.Message}";
@@ -1721,11 +1726,15 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         if (downloadResult is not { Verified: true })
             return;
 
+        var notesSection = string.IsNullOrWhiteSpace(info.ReleaseNotes)
+            ? string.Empty
+            : $"\n\nRelease-Notes ({info.TagName}):\n{info.ReleaseNotes.Trim()}";
+
         var (confirmed, _) = ConfirmActionDialog.Show(
             Application.Current.MainWindow,
             title: "App-Update bereit",
             header: $"OttenHost {info.TagName} jetzt installieren?",
-            message: $"Die neue Version wurde heruntergeladen und per SHA-256 erfolgreich verifiziert.\n\nSHA-256: {downloadResult.ActualSha256}\n\nOttenHost wird kurz beendet, ersetzt OttenHost.exe und startet anschließend automatisch neu.",
+            message: $"Die neue Version wurde heruntergeladen und per SHA-256 erfolgreich verifiziert.\n\nSHA-256: {downloadResult.ActualSha256}{notesSection}\n\nOttenHost wird kurz beendet, ersetzt OttenHost.exe und startet anschließend automatisch neu.",
             confirmButtonText: "Neustarten & aktualisieren",
             isDanger: false);
 

@@ -136,25 +136,25 @@
                                 Style="{StaticResource SecondaryOutlineButtonStyle}"
                                 Command="{Binding CheckAppUpdatesManualCommand}" HorizontalAlignment="Right" />
                     </DockPanel>
-                    <TextBlock Text="Prüft das konfigurierte GitHub-Repository auf neue Releases, lädt OttenHost.exe samt SHA256SUMS.txt herunter und verifiziert die SHA-256-Prüfsumme vor dem Ersetzen."
+                    <TextBlock Text="Update-Quelle: mrnicb/OttenHost (GitHub Releases) – lädt OttenHost.exe samt SHA256SUMS.txt herunter und verifiziert die SHA-256-Prüfsumme vor dem Ersetzen."
                                FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
-                    <Grid Margin="0,0,0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Text="GitHub-Repository (z. B. owner/OttenHost)" FontSize="12"
-                                       Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
-                            <TextBox Text="{Binding Settings.GitHubUpdateRepository, UpdateSourceTrigger=PropertyChanged}" />
-                        </StackPanel>
-                        <CheckBox Grid.Column="1" Content="Beim App-Start automatisch prüfen"
+                    <DockPanel Margin="0,0,0,8">
+                        <CheckBox Content="Automatisch auf Updates prüfen (max. alle 6 Stunden)"
                                   IsChecked="{Binding Settings.AutoCheckAppUpdates}"
                                   Foreground="{StaticResource TextBodyBrush}"
-                                  VerticalAlignment="Bottom" Margin="0,0,0,6" />
-                    </Grid>
+                                  VerticalAlignment="Center" />
+                    </DockPanel>
                     <TextBlock Text="{Binding AppUpdateStatusText}" FontSize="12"
-                               Foreground="{StaticResource TextSecondaryBrush}" />
+                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,8" />
+
+                    <Expander Header="Erweitert (Repository-Override)" IsExpanded="False"
+                              Foreground="{StaticResource TextMutedBrush}" FontSize="12">
+                        <StackPanel Margin="0,8,0,0">
+                            <TextBlock Text="Optionales Custom-GitHub-Repository (leer = Standard mrnicb/OttenHost)" FontSize="11.5"
+                                       Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                            <TextBox Text="{Binding Settings.GitHubUpdateRepository, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                    </Expander>
                 </StackPanel>
             </Border>
 

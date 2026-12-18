@@ -18,6 +18,7 @@ public sealed class AppSettings
     public string CurseForgeApiKey { get; set; } = string.Empty;
     public string GitHubUpdateRepository { get; set; } = string.Empty;
     public bool AutoCheckAppUpdates { get; set; } = true;
+    public DateTimeOffset? LastUpdateCheckUtc { get; set; }
     public DiscordWebhookSettings DiscordWebhook { get; set; } = new();
     public DiscordBotSettings DiscordBot { get; set; } = new();
 }

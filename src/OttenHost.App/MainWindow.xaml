@@ -595,10 +595,19 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding AvailableUpdateBannerText}"
-                               Foreground="#DBEAFE"
-                               FontWeight="SemiBold"
-                               VerticalAlignment="Center" />
+                    <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding AvailableUpdateBannerText}"
+                                   Foreground="#DBEAFE"
+                                   FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding AvailableUpdateNotesPreview}"
+                                   Foreground="#93C5FD"
+                                   FontSize="11.5"
+                                   TextWrapping="Wrap"
+                                   MaxHeight="36"
+                                   TextTrimming="CharacterEllipsis"
+                                   Margin="0,2,0,0"
+                                   Visibility="{Binding HasAvailableUpdateNotes, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Content="Jetzt aktualisieren" Style="{StaticResource PrimaryButtonStyle}"
                                 Command="{Binding ApplyAppUpdateCommand}" Padding="11,5" FontSize="12" Margin="0,0,8,0" />
