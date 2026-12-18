@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OttenHost.Core.Games;
@@ -13,6 +15,10 @@ namespace OttenHost.ViewModels;
 public sealed partial class NewServerWizardViewModel : ObservableObject
 {
     private readonly MainViewModel _main;
+    private readonly ConcurrentQueue<string> _pendingInstallLogs = new();
+    private int _installLogFlushScheduled;
+    private SteamCmdProgress? _pendingInstallProgress;
+    private int _installProgressFlushScheduled;
     private string? _activeInstallJobId;
 
     public IReadOnlyList<IGameDefinition> AvailableGames { get; }
@@ -276,17 +282,11 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
 
                 reporter.Report(0, $"Verbinde mit Steam für {profile.Name}...", isIndeterminate: true);
 
-                var prog = new Progress<SteamCmdProgress>(p =>
+                var prog = new DirectProgress<SteamCmdProgress>(p =>
                 {
                     reporter.Report(p.Percent, $"{p.Stage}: {p.Message}", p.IsIndeterminate);
                     card.ReportSteamCmdProgress(p);
-                    _ = uiDispatcher.InvokeAsync(() =>
-                    {
-                        InstallProgress = Math.Clamp(p.Percent, 0, 100);
-                        IsInstallIndeterminate = p.IsIndeterminate;
-                        InstallPercentDisplay = p.IsIndeterminate ? "…" : $"{p.Percent:F0} %";
-                        InstallStatusText = $"{p.Stage}: {p.Message}";
-                    });
+                    QueueWizardProgressUpdate(uiDispatcher, p);
                 });
 
                 var ok = await _main.SteamCmd.InstallOrUpdateServerAsync(
@@ -297,11 +297,7 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
                     line =>
                     {
                         _main.ProcessManager.AppendSystemLog(profile.Id, line, LogSource.SteamCmd);
-                        _ = uiDispatcher.InvokeAsync(() =>
-                        {
-                            InstallLogs.Add(line);
-                            if (InstallLogs.Count > 300) InstallLogs.RemoveAt(0);
-                        });
+                        QueueWizardInstallLog(uiDispatcher, line);
                     },
                     ct);
 
@@ -366,6 +362,75 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
             card.ActiveSteamCmdJobId = job.Id;
 
         await Task.CompletedTask;
+    }
+
+    private void QueueWizardProgressUpdate(Dispatcher uiDispatcher, SteamCmdProgress progress)
+    {
+        Volatile.Write(ref _pendingInstallProgress, progress);
+        if (Interlocked.CompareExchange(ref _installProgressFlushScheduled, 1, 0) != 0)
+            return;
+
+        _ = uiDispatcher.InvokeAsync(() =>
+        {
+            try
+            {
+                while (Interlocked.Exchange(ref _pendingInstallProgress, null) is { } latest)
+                {
+                    InstallProgress = Math.Clamp(latest.Percent, 0, 100);
+                    IsInstallIndeterminate = latest.IsIndeterminate;
+                    InstallPercentDisplay = latest.IsIndeterminate ? "…" : SteamCmdService.FormatPercent(latest.Percent);
+                    InstallStatusText = $"{latest.Stage}: {latest.Message}";
+                }
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _installProgressFlushScheduled, 0);
+                if (Volatile.Read(ref _pendingInstallProgress) is { } retry)
+                    QueueWizardProgressUpdate(uiDispatcher, retry);
+            }
+        }, DispatcherPriority.DataBind);
+    }
+
+    private void QueueWizardInstallLog(Dispatcher uiDispatcher, string line)
+    {
+        _pendingInstallLogs.Enqueue(line);
+        while (_pendingInstallLogs.Count > 600)
+            _pendingInstallLogs.TryDequeue(out _);
+
+        if (Interlocked.CompareExchange(ref _installLogFlushScheduled, 1, 0) != 0)
+            return;
+
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(100).ConfigureAwait(false);
+            await uiDispatcher.InvokeAsync(() =>
+            {
+                var added = 0;
+                while (added < 150 && _pendingInstallLogs.TryDequeue(out var entry))
+                {
+                    InstallLogs.Add(entry);
+                    while (InstallLogs.Count > 300)
+                        InstallLogs.RemoveAt(0);
+                    added++;
+                }
+
+                Interlocked.Exchange(ref _installLogFlushScheduled, 0);
+                if (!_pendingInstallLogs.IsEmpty &&
+                    Interlocked.CompareExchange(ref _installLogFlushScheduled, 1, 0) == 0)
+                {
+                    _ = uiDispatcher.InvokeAsync(() =>
+                    {
+                        while (_pendingInstallLogs.TryDequeue(out var rest))
+                        {
+                            InstallLogs.Add(rest);
+                            while (InstallLogs.Count > 300)
+                                InstallLogs.RemoveAt(0);
+                        }
+                        Interlocked.Exchange(ref _installLogFlushScheduled, 0);
+                    }, DispatcherPriority.Background);
+                }
+            }, DispatcherPriority.Background);
+        });
     }
 
     [RelayCommand]

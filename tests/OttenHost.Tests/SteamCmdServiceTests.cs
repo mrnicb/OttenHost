@@ -126,4 +126,59 @@ public sealed class SteamCmdServiceTests
         Assert.Equal(expectedKbps, SteamCmdService.ConvertMbPerSecToKbps(mbPerSec));
         Assert.Equal($"+set_download_throttle {expectedKbps} true", SteamCmdService.BuildThrottleArgument(mbPerSec));
     }
+
+    [Fact]
+    public void ProgressTracker_BurstDeliversTrailingHighestValue_AndBlocksRegressionInSamePhase()
+    {
+        var emitted = new List<SteamCmdProgress>();
+        using var tracker = new SteamCmdProgressTracker(p =>
+        {
+            lock (emitted)
+                emitted.Add(p);
+        }, TimeSpan.FromMilliseconds(250));
+
+        // Burst within throttle window: 82.3 -> 86.72 -> 87.59
+        Assert.True(tracker.TrySubmit(new SteamCmdProgress(82.3, "Download", "82.3 %")));
+        Assert.True(tracker.TrySubmit(new SteamCmdProgress(86.72, "Download", "86.7 %")));
+        Assert.True(tracker.TrySubmit(new SteamCmdProgress(87.59, "Download", "87.6 %")));
+
+        // Out-of-order lower value or indeterminate event in same phase must be ignored
+        Assert.False(tracker.TrySubmit(new SteamCmdProgress(82.3, "Download", "82.3 %")));
+        Assert.False(tracker.TrySubmit(new SteamCmdProgress(0, "Download", "Download läuft...", IsIndeterminate: true)));
+
+        // Flush guarantees trailing latest value (87.59 %) is delivered immediately
+        tracker.Flush();
+
+        lock (emitted)
+        {
+            Assert.NotEmpty(emitted);
+            Assert.Equal(82.3, emitted[0].Percent, precision: 2);
+            Assert.Equal(87.59, emitted[^1].Percent, precision: 2);
+            Assert.DoesNotContain(emitted.Skip(1), p => p.Percent < 86.0);
+        }
+
+        Assert.NotNull(tracker.LatestAccepted);
+        Assert.Equal(87.59, tracker.LatestAccepted.Percent, precision: 2);
+
+        // Fallback source may not roll back from Download to earlier phase
+        Assert.False(tracker.TrySubmit(new SteamCmdProgress(0, "Konfiguriere", "Update wird konfiguriert...", IsIndeterminate: true), fromFallbackSource: true));
+
+        // Real stage transition (Download -> Verifiziere) resets monotonicity and emits immediately
+        Assert.True(tracker.TrySubmit(new SteamCmdProgress(12.0, "Verifiziere", "12.0 %")));
+        lock (emitted)
+        {
+            Assert.Equal("Verifiziere", emitted[^1].Stage);
+            Assert.Equal(12.0, emitted[^1].Percent, precision: 2);
+        }
+    }
+
+    [Fact]
+    public void FormatPercent_IsConsistentAcrossUiAndLogs()
+    {
+        Assert.Equal("0.0 %", SteamCmdService.FormatPercent(0));
+        Assert.Equal("82.3 %", SteamCmdService.FormatPercent(82.3));
+        Assert.Equal("87.6 %", SteamCmdService.FormatPercent(87.59));
+        Assert.Equal("100 %", SteamCmdService.FormatPercent(99.96));
+        Assert.Equal("100 %", SteamCmdService.FormatPercent(100));
+    }
 }

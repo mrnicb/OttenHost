@@ -555,7 +555,7 @@ public sealed partial class ClustersViewModel : ObservableObject
                     await _dispatcher.InvokeAsync(() => _processManager.SetStatus(card.Profile.Id, ServerStatus.Updating));
                     card.BeginSteamCmdProgress(isInitialInstall: false, $"{prefix} – Starte SteamCMD...");
 
-                    var prog = new Progress<SteamCmdProgress>(p =>
+                    var prog = new DirectProgress<SteamCmdProgress>(p =>
                     {
                         reporter.Report(basePct + slice * (0.15 + (p.Percent / 100.0) * 0.80), $"{prefix} – {p.Stage}: {p.Message}", isIndeterminate: enabledTargets.Count == 1 && p.IsIndeterminate);
                         card.ReportSteamCmdProgress(p);

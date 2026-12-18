@@ -16,6 +16,7 @@ public sealed class BackgroundTaskService
 {
     private sealed class JobEntry
     {
+        public object SyncRoot { get; } = new();
         public required BackgroundJobInfo Info { get; init; }
         public required CancellationTokenSource Cts { get; init; }
     }
@@ -24,10 +25,15 @@ public sealed class BackgroundTaskService
     {
         public void Report(double percent, string statusText, bool isIndeterminate = false)
         {
-            entry.Info.ProgressPercent = Math.Clamp(percent, 0, 100);
-            entry.Info.StatusText = statusText;
-            entry.Info.IsIndeterminate = isIndeterminate;
-            owner.JobUpdated?.Invoke(Clone(entry.Info));
+            BackgroundJobInfo snapshot;
+            lock (entry.SyncRoot)
+            {
+                entry.Info.ProgressPercent = Math.Clamp(percent, 0, 100);
+                entry.Info.StatusText = statusText;
+                entry.Info.IsIndeterminate = isIndeterminate;
+                snapshot = Clone(entry.Info);
+            }
+            owner.JobUpdated?.Invoke(snapshot);
         }
     }
 
@@ -75,25 +81,38 @@ public sealed class BackgroundTaskService
             try
             {
                 await work(reporter, cts.Token);
-                info.Status = cts.IsCancellationRequested ? BackgroundJobStatus.Cancelled : BackgroundJobStatus.Completed;
-                if (info.Status == BackgroundJobStatus.Completed)
-                    info.ProgressPercent = 100;
+                lock (entry.SyncRoot)
+                {
+                    info.Status = cts.IsCancellationRequested ? BackgroundJobStatus.Cancelled : BackgroundJobStatus.Completed;
+                    if (info.Status == BackgroundJobStatus.Completed)
+                        info.ProgressPercent = 100;
+                }
             }
             catch (OperationCanceledException)
             {
-                info.Status = BackgroundJobStatus.Cancelled;
-                info.StatusText = "Abgebrochen.";
+                lock (entry.SyncRoot)
+                {
+                    info.Status = BackgroundJobStatus.Cancelled;
+                    info.StatusText = "Abgebrochen.";
+                }
             }
             catch (Exception ex)
             {
-                info.Status = BackgroundJobStatus.Failed;
-                info.ErrorMessage = ex.Message;
-                info.StatusText = $"Fehler: {ex.Message}";
+                lock (entry.SyncRoot)
+                {
+                    info.Status = BackgroundJobStatus.Failed;
+                    info.ErrorMessage = ex.Message;
+                    info.StatusText = $"Fehler: {ex.Message}";
+                }
             }
             finally
             {
-                info.CompletedAt = DateTimeOffset.UtcNow;
-                var snapshot = Clone(info);
+                BackgroundJobInfo snapshot;
+                lock (entry.SyncRoot)
+                {
+                    info.CompletedAt = DateTimeOffset.UtcNow;
+                    snapshot = Clone(info);
+                }
                 JobUpdated?.Invoke(snapshot);
                 JobCompleted?.Invoke(snapshot);
                 _jobs.TryRemove(info.Id, out _);
@@ -110,8 +129,13 @@ public sealed class BackgroundTaskService
         {
             try
             {
-                entry.Info.StatusText = "Wird abgebrochen...";
-                JobUpdated?.Invoke(Clone(entry.Info));
+                BackgroundJobInfo snapshot;
+                lock (entry.SyncRoot)
+                {
+                    entry.Info.StatusText = "Wird abgebrochen...";
+                    snapshot = Clone(entry.Info);
+                }
+                JobUpdated?.Invoke(snapshot);
                 entry.Cts.Cancel();
                 return true;
             }

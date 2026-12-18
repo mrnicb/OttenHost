@@ -42,6 +42,9 @@ public sealed partial class ServerCardViewModel : ObservableObject
     private readonly Action? _onPinChanged;
     private readonly ConcurrentQueue<LogLine> _pendingLogs = new();
     private int _logFlushScheduled;
+    private SteamCmdProgress? _pendingSteamCmdProgress;
+    private int _steamCmdProgressFlushScheduled;
+    private int _steamCmdSessionVersion;
     private bool _isStartInProgress;
 
     public sealed record JavaOptionItem(int MajorVersion, string Label);
@@ -77,7 +80,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
     [ObservableProperty] private string _steamCmdStatusText = string.Empty;
     [ObservableProperty] private string? _activeSteamCmdJobId;
 
-    public string SteamCmdPercentDisplay => IsSteamCmdIndeterminate ? "…" : $"{SteamCmdProgressPercent:F0} %";
+    public string SteamCmdPercentDisplay => IsSteamCmdIndeterminate ? "…" : SteamCmdService.FormatPercent(SteamCmdProgressPercent);
     public string SteamCmdBannerTitle => IsInstalling ? "Server wird installiert…" : "SteamCMD-Update läuft…";
     public bool CanCancelSteamCmdJob => IsSteamCmdBusy && !string.IsNullOrWhiteSpace(ActiveSteamCmdJobId);
 
@@ -311,6 +314,8 @@ public sealed partial class ServerCardViewModel : ObservableObject
 
     public void BeginSteamCmdProgress(bool isInitialInstall, string initialMessage, string? jobId = null)
     {
+        Interlocked.Increment(ref _steamCmdSessionVersion);
+        Volatile.Write(ref _pendingSteamCmdProgress, null);
         _dispatcher.InvokeAsync(() =>
         {
             IsSteamCmdBusy = true;
@@ -325,19 +330,52 @@ public sealed partial class ServerCardViewModel : ObservableObject
 
     public void ReportSteamCmdProgress(SteamCmdProgress p)
     {
-        _dispatcher.InvokeAsync(() =>
+        var session = Volatile.Read(ref _steamCmdSessionVersion);
+        Volatile.Write(ref _pendingSteamCmdProgress, p);
+
+        if (Interlocked.CompareExchange(ref _steamCmdProgressFlushScheduled, 1, 0) != 0)
+            return;
+
+        _ = _dispatcher.InvokeAsync(() =>
         {
-            if (!IsSteamCmdBusy)
-                IsSteamCmdBusy = true;
-            SteamCmdProgressPercent = Math.Clamp(p.Percent, 0, 100);
-            IsSteamCmdIndeterminate = p.IsIndeterminate;
-            SteamCmdStage = p.Stage;
-            SteamCmdStatusText = p.Message;
-        });
+            try
+            {
+                while (true)
+                {
+                    var latest = Interlocked.Exchange(ref _pendingSteamCmdProgress, null);
+                    if (latest is null)
+                        break;
+
+                    if (session != Volatile.Read(ref _steamCmdSessionVersion))
+                        continue;
+
+                    if (!IsSteamCmdBusy)
+                        IsSteamCmdBusy = true;
+
+                    SteamCmdProgressPercent = Math.Clamp(latest.Percent, 0, 100);
+                    IsSteamCmdIndeterminate = latest.IsIndeterminate;
+                    SteamCmdStage = latest.Stage;
+                    SteamCmdStatusText = latest.Message;
+                }
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _steamCmdProgressFlushScheduled, 0);
+                if (Volatile.Read(ref _pendingSteamCmdProgress) is not null &&
+                    session == Volatile.Read(ref _steamCmdSessionVersion))
+                {
+                    var retry = Interlocked.Exchange(ref _pendingSteamCmdProgress, null);
+                    if (retry is not null)
+                        ReportSteamCmdProgress(retry);
+                }
+            }
+        }, DispatcherPriority.DataBind);
     }
 
     public void EndSteamCmdProgress()
     {
+        Interlocked.Increment(ref _steamCmdSessionVersion);
+        Volatile.Write(ref _pendingSteamCmdProgress, null);
         _dispatcher.InvokeAsync(() =>
         {
             IsSteamCmdBusy = false;
@@ -560,7 +598,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
                 BeginSteamCmdProgress(isInitialInstall: false, $"Starte SteamCMD für {Profile.Name}...", jobId);
                 reporter.Report(0, $"Starte SteamCMD für {Profile.Name}...", isIndeterminate: true);
 
-                var progress = new Progress<SteamCmdProgress>(p =>
+                var progress = new DirectProgress<SteamCmdProgress>(p =>
                 {
                     reporter.Report(p.Percent, $"{p.Stage}: {p.Message}", p.IsIndeterminate);
                     ReportSteamCmdProgress(p);

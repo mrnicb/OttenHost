@@ -45,6 +45,12 @@ public sealed partial class SteamCmdService
     public static string BuildThrottleArgument(double mbPerSec)
         => $"+set_download_throttle {ConvertMbPerSecToKbps(mbPerSec)} true";
 
+    public static string FormatPercent(double percent)
+    {
+        var clamped = Math.Clamp(percent, 0, 100);
+        return clamped >= 99.95 ? "100 %" : $"{clamped.ToString("F1", CultureInfo.InvariantCulture)} %";
+    }
+
     public static string FormatBytes(long bytes)
     {
         if (bytes < 0)
@@ -128,8 +134,8 @@ public sealed partial class SteamCmdService
                 }
 
                 var msg = totalBytes is > 0 && doneBytes.HasValue
-                    ? $"{pct.ToString("F1", CultureInfo.InvariantCulture)} % ({FormatBytes(doneBytes.Value)} / {FormatBytes(totalBytes.Value)})"
-                    : $"{pct.ToString("F1", CultureInfo.InvariantCulture)} % – {trimmed}";
+                    ? $"{FormatPercent(pct)} ({FormatBytes(doneBytes.Value)} / {FormatBytes(totalBytes.Value)})"
+                    : $"{FormatPercent(pct)} – {trimmed}";
 
                 return new SteamCmdProgress(pct, stage, msg, IsIndeterminate: false, doneBytes, totalBytes);
             }
@@ -157,8 +163,8 @@ public sealed partial class SteamCmdService
                 return new SteamCmdProgress(0, stage, trimmed, IsIndeterminate: true, doneBytes, totalBytes);
 
             var msg = totalBytes is > 0 && doneBytes.HasValue
-                ? $"{genericPct.ToString("F1", CultureInfo.InvariantCulture)} % ({FormatBytes(doneBytes.Value)} / {FormatBytes(totalBytes.Value)})"
-                : $"{genericPct.ToString("F1", CultureInfo.InvariantCulture)} % – {trimmed}";
+                ? $"{FormatPercent(genericPct)} ({FormatBytes(doneBytes.Value)} / {FormatBytes(totalBytes.Value)})"
+                : $"{FormatPercent(genericPct)} – {trimmed}";
             return new SteamCmdProgress(genericPct, stage, msg, IsIndeterminate: false, doneBytes, totalBytes);
         }
 
@@ -373,25 +379,25 @@ public sealed partial class SteamCmdService
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var attemptLines = new List<string>();
-                var hasNumericProgress = 0;
+                using var tracker = new SteamCmdProgressTracker(p => progress?.Report(p), TimeSpan.FromMilliseconds(75));
 
                 if (attempt == 1)
                 {
                     if (throttleKbps > 0)
                         onLog?.Invoke($"Download-Limit aktiv: {maxSpeedMb.ToString("F1", CultureInfo.InvariantCulture)} MB/s ({throttleKbps} Kbps)");
                     onLog?.Invoke($"Starte SteamCMD: {args}");
-                    progress?.Report(new SteamCmdProgress(0, "Verbinde", $"Verbinde mit Steam für {game.DisplayName} (App-ID {game.SteamAppId})...", IsIndeterminate: true));
+                    tracker.TrySubmit(new SteamCmdProgress(0, "Verbinde", $"Verbinde mit Steam für {game.DisplayName} (App-ID {game.SteamAppId})...", IsIndeterminate: true));
                 }
                 else
                 {
                     onLog?.Invoke($"Temporärer SteamCMD-Fehler erkannt – starte automatischen Wiederholungsversuch ({attempt}/{maxAttempts})...");
-                    progress?.Report(new SteamCmdProgress(0, "Wiederholung", $"SteamCMD-Wiederholung ({attempt}/{maxAttempts}) für {game.DisplayName}...", IsIndeterminate: true));
+                    tracker.TrySubmit(new SteamCmdProgress(0, "Wiederholung", $"SteamCMD-Wiederholung ({attempt}/{maxAttempts}) für {game.DisplayName}...", IsIndeterminate: true));
                 }
 
                 var contentLogPath = Path.Combine(_paths.SteamCmdDir, "logs", "content_log.txt");
                 var contentLogOffset = GetSafeFileLength(contentLogPath);
                 using var pollCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                var pollTask = PollContentLogAsync(contentLogPath, contentLogOffset, game.SteamAppId, () => Volatile.Read(ref hasNumericProgress) != 0, progress, pollCts.Token);
+                var pollTask = PollContentLogAsync(contentLogPath, contentLogOffset, game.SteamAppId, tracker, pollCts.Token);
 
                 try
                 {
@@ -401,20 +407,14 @@ public sealed partial class SteamCmdService
                         onLog?.Invoke(line);
                         var parsed = ParseOutputLine(line);
                         if (parsed is not null)
-                        {
-                            if (!parsed.IsIndeterminate && parsed.Percent > 0 && parsed.Percent < 100)
-                                Volatile.Write(ref hasNumericProgress, 1);
-                            else if (parsed.IsIndeterminate && parsed.Stage is "Speicher reservieren" or "Verifiziere" or "Konfiguriere")
-                                Volatile.Write(ref hasNumericProgress, 0);
-
-                            progress?.Report(parsed);
-                        }
+                            tracker.TrySubmit(parsed, fromFallbackSource: false);
                     }, cancellationToken);
                 }
                 finally
                 {
                     await pollCts.CancelAsync();
                     try { await pollTask; } catch { }
+                    tracker.Flush();
                 }
 
                 if (exitCode == 0)
@@ -596,19 +596,15 @@ public sealed partial class SteamCmdService
         string contentLogPath,
         long startOffset,
         int appId,
-        Func<bool> hasNumericStdoutProgress,
-        IProgress<SteamCmdProgress>? progress,
+        SteamCmdProgressTracker tracker,
         CancellationToken cancellationToken)
     {
-        if (progress is null)
-            return;
-
         var offset = startOffset;
         while (!cancellationToken.IsCancellationRequested)
         {
             try
             {
-                await Task.Delay(1500, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(750, cancellationToken).ConfigureAwait(false);
                 if (!File.Exists(contentLogPath))
                     continue;
 
@@ -624,12 +620,9 @@ public sealed partial class SteamCmdService
                 string? line;
                 while ((line = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false)) is not null)
                 {
-                    if (hasNumericStdoutProgress())
-                        continue;
-
                     var parsed = ParseContentLogLine(line, appId);
                     if (parsed is not null)
-                        progress.Report(parsed);
+                        tracker.TrySubmit(parsed, fromFallbackSource: true);
                 }
                 offset = fs.Position;
             }

@@ -104,7 +104,7 @@ public sealed partial class BackgroundJobItemViewModel : ObservableObject
     [ObservableProperty] private bool _isIndeterminate;
     [ObservableProperty] private bool _isCancellable;
 
-    public string ProgressDisplay => IsIndeterminate ? "..." : $"{ProgressPercent:F0} %";
+    public string ProgressDisplay => IsIndeterminate ? "…" : SteamCmdService.FormatPercent(ProgressPercent);
 
     public BackgroundJobItemViewModel(BackgroundJobInfo info, BackgroundTaskService service)
     {
@@ -204,6 +204,8 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
 
     public ObservableCollection<BackgroundJobItemViewModel> ActiveBackgroundJobs { get; } = [];
     public bool HasActiveBackgroundJobs => ActiveBackgroundJobs.Count > 0;
+    private readonly ConcurrentDictionary<string, BackgroundJobInfo> _pendingJobUpdates = new(StringComparer.OrdinalIgnoreCase);
+    private int _jobUpdateFlushScheduled;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasServers))]
@@ -2222,7 +2224,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
                     await _dispatcher.InvokeAsync(() => ProcessManager.SetStatus(card.Profile.Id, ServerStatus.Updating));
                     card.BeginSteamCmdProgress(isInitialInstall: false, $"{prefix} – Starte SteamCMD...");
 
-                    var prog = new Progress<SteamCmdProgress>(p =>
+                    var prog = new DirectProgress<SteamCmdProgress>(p =>
                     {
                         var mapped = basePct + slice * (0.15 + (p.Percent / 100.0) * 0.80);
                         reporter.Report(mapped, $"{prefix} – {p.Stage}: {p.Message}", isIndeterminate: enabledTargets.Count == 1 && p.IsIndeterminate);
@@ -2453,29 +2455,51 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
 
     private void OnBackgroundJobUpdated(BackgroundJobInfo info)
     {
-        _dispatcher.InvokeAsync(() =>
-        {
-            var existing = ActiveBackgroundJobs.FirstOrDefault(j => j.Id == info.Id);
-            if (info.Status is BackgroundJobStatus.Completed or BackgroundJobStatus.Cancelled or BackgroundJobStatus.Failed)
-            {
-                if (existing is not null)
-                {
-                    ActiveBackgroundJobs.Remove(existing);
-                    OnPropertyChanged(nameof(HasActiveBackgroundJobs));
-                }
-                return;
-            }
+        _pendingJobUpdates[info.Id] = info;
+        if (Interlocked.CompareExchange(ref _jobUpdateFlushScheduled, 1, 0) != 0)
+            return;
 
-            if (existing is null)
+        _ = _dispatcher.InvokeAsync(() =>
+        {
+            try
             {
-                ActiveBackgroundJobs.Add(new BackgroundJobItemViewModel(info, BackgroundTasks));
-                OnPropertyChanged(nameof(HasActiveBackgroundJobs));
+                while (!_pendingJobUpdates.IsEmpty)
+                {
+                    foreach (var key in _pendingJobUpdates.Keys.ToList())
+                    {
+                        if (!_pendingJobUpdates.TryRemove(key, out var latest))
+                            continue;
+
+                        var existing = ActiveBackgroundJobs.FirstOrDefault(j => j.Id == latest.Id);
+                        if (latest.Status is BackgroundJobStatus.Completed or BackgroundJobStatus.Cancelled or BackgroundJobStatus.Failed)
+                        {
+                            if (existing is not null)
+                            {
+                                ActiveBackgroundJobs.Remove(existing);
+                                OnPropertyChanged(nameof(HasActiveBackgroundJobs));
+                            }
+                            continue;
+                        }
+
+                        if (existing is null)
+                        {
+                            ActiveBackgroundJobs.Add(new BackgroundJobItemViewModel(latest, BackgroundTasks));
+                            OnPropertyChanged(nameof(HasActiveBackgroundJobs));
+                        }
+                        else
+                        {
+                            existing.Update(latest);
+                        }
+                    }
+                }
             }
-            else
+            finally
             {
-                existing.Update(info);
+                Interlocked.Exchange(ref _jobUpdateFlushScheduled, 0);
+                if (!_pendingJobUpdates.IsEmpty && _pendingJobUpdates.Values.FirstOrDefault() is { } pending)
+                    OnBackgroundJobUpdated(pending);
             }
-        });
+        }, DispatcherPriority.DataBind);
     }
 
     private void OnBackgroundJobCompleted(BackgroundJobInfo info)

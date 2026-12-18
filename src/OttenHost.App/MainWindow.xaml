@@ -731,7 +731,7 @@
                                     <ColumnDefinition Width="210" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="200" />
-                                    <ColumnDefinition Width="52" />
+                                    <ColumnDefinition Width="62" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
