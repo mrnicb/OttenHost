@@ -1,5 +1,9 @@
 # OttenHost
 
+## Hinweis zur Entwicklung
+Dieses Projekt wurde maßgeblich KI-gestützt entwickelt, iterativ getestet und auf realen Game-Server-Setups erprobt.
+
+
 **OttenHost** ist ein moderner Multi-Game Dedicated Server Manager für Windows (`.NET 10` / WPF) mit Dark-Theme-UI, Zero-Setup für SteamCMD & Java, verlustfreiem Server-Import und erweiterbarer Spiel-Architektur.
 
 ## Unterstützte Spiele
