@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using OttenHost.Services.Artwork;
@@ -8,8 +9,12 @@ using OttenHost.Services.Artwork;
 namespace OttenHost.Controls;
 
 /// <summary>
-/// Reusable icon badge displaying custom server icon, Minecraft server-icon.png,
-/// cached Steam artwork (downloaded lazily in background), or a crisp WPF vector fallback.
+/// Reusable square icon badge with strict priority:
+/// 1. Custom server icon (CustomIconPath)
+/// 2. Minecraft server-icon.png (unlocked via BitmapCacheOption.OnLoad)
+/// 3. Optional local server executable icon (extracted strictly in-memory, never copied/exported)
+/// 4. Crisp WPF vector fallback from GameIcons.xaml
+/// Wide Steam store banners are intentionally never shown in this badge.
 /// </summary>
 public partial class GameIconBadge : UserControl
 {
@@ -41,6 +46,10 @@ public partial class GameIconBadge : UserControl
         DependencyProperty.Register(nameof(InstallDirectory), typeof(string), typeof(GameIconBadge),
             new PropertyMetadata(string.Empty, OnIconInputChanged));
 
+    public static readonly DependencyProperty ExecutableRelativePathProperty =
+        DependencyProperty.Register(nameof(ExecutableRelativePath), typeof(string), typeof(GameIconBadge),
+            new PropertyMetadata(string.Empty, OnIconInputChanged));
+
     public static readonly DependencyProperty CustomIconPathProperty =
         DependencyProperty.Register(nameof(CustomIconPath), typeof(string), typeof(GameIconBadge),
             new PropertyMetadata(string.Empty, OnIconInputChanged));
@@ -69,6 +78,12 @@ public partial class GameIconBadge : UserControl
     {
         get => (string)GetValue(InstallDirectoryProperty);
         set => SetValue(InstallDirectoryProperty, value);
+    }
+
+    public string ExecutableRelativePath
+    {
+        get => (string)GetValue(ExecutableRelativePathProperty);
+        set => SetValue(ExecutableRelativePathProperty, value);
     }
 
     public string CustomIconPath
@@ -113,13 +128,10 @@ public partial class GameIconBadge : UserControl
 
     private void OnArtworkUpdated(string key)
     {
-        _ = Dispatcher.InvokeAsync(() =>
-        {
-            var matchSteam = SteamClientAppId > 0 && string.Equals(key, $"steam:{SteamClientAppId}", StringComparison.OrdinalIgnoreCase);
-            var matchCustom = key.StartsWith("custom:", StringComparison.OrdinalIgnoreCase);
-            if (matchSteam || matchCustom)
-                UpdateIcon();
-        });
+        if (!key.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        _ = Dispatcher.InvokeAsync(UpdateIcon);
     }
 
     private void UpdateIcon()
@@ -134,13 +146,18 @@ public partial class GameIconBadge : UserControl
             return;
         }
 
-        // Render crisp vector fallback immediately.
+        // Optional local server executable icon (extracted purely in-memory on Windows).
+        var localExe = service?.ResolveLocalExecutablePath(InstallDirectory, ExecutableRelativePath);
+        if (localExe is not null && TryExtractExeIcon(localExe, out var exeIcon))
+        {
+            IconImage.Source = exeIcon;
+            IconImage.Stretch = Stretch.Uniform;
+            return;
+        }
+
+        // Crisp WPF vector fallback from GameIcons.xaml.
         IconImage.Source = ResolveVectorFallback(GameId);
         IconImage.Stretch = Stretch.Uniform;
-
-        // Lazily fetch official Steam artwork in background if not cached yet.
-        if (service is not null && SteamClientAppId > 0 && resolvedPath is null)
-            _ = service.EnsureSteamArtworkAsync(SteamClientAppId);
     }
 
     private static bool TryLoadBitmapUnlocked(string filePath, out BitmapImage? bitmap)
@@ -164,6 +181,29 @@ public partial class GameIconBadge : UserControl
             img.EndInit();
             img.Freeze();
             bitmap = img;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool TryExtractExeIcon(string exePath, out ImageSource? iconSource)
+    {
+        iconSource = null;
+        try
+        {
+            using var icon = System.Drawing.Icon.ExtractAssociatedIcon(exePath);
+            if (icon is null)
+                return false;
+
+            var source = Imaging.CreateBitmapSourceFromHIcon(
+                icon.Handle,
+                Int32Rect.Empty,
+                BitmapSizeOptions.FromEmptyOptions());
+            source.Freeze();
+            iconSource = source;
             return true;
         }
         catch

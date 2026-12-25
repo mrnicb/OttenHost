@@ -5,23 +5,24 @@ using OttenHost.Core;
 namespace OttenHost.Services.Artwork;
 
 /// <summary>
-/// Resolves and caches game/server icons with priority:
-/// 1. Custom server icon (CustomIconPath)
-/// 2. Minecraft server-icon.png inside InstallDirectory
-/// 3. Cached official Steam CDN artwork (downloaded lazily in background)
-/// 4. null (caller renders WPF vector fallback)
+/// Manages square badge icons and wide Steam store banners separately.
+/// Badge icon priority (NEVER returns wide Steam store banners):
+/// 1. Custom server icon (<c>CustomIconPath</c>)
+/// 2. Minecraft <c>server-icon.png</c> inside <c>InstallDirectory</c>
+/// 3. Optional local server executable path (for in-memory icon extraction)
+/// 4. null (caller renders crisp WPF vector fallback from GameIcons.xaml)
 /// </summary>
 public sealed class GameArtworkService : IDisposable
 {
     private static readonly string[] AllowedCustomExtensions = [".png", ".jpg", ".jpeg", ".ico"];
-    private static readonly string[] CachedSteamExtensions = [".jpg", ".png"];
-    private static readonly TimeSpan FailedRetryCooldown = TimeSpan.FromMinutes(30);
+    private static readonly string[] CachedBannerExtensions = [".jpg", ".png"];
+    private static readonly TimeSpan FailedRetryCooldown = TimeSpan.FromMinutes(5);
 
     private readonly AppPaths _paths;
     private readonly HttpClient _httpClient;
     private readonly bool _ownsHttpClient;
     private readonly ConcurrentDictionary<int, DateTimeOffset> _failedSteamAppIds = new();
-    private readonly ConcurrentDictionary<int, Task<string?>> _inFlightDownloads = new();
+    private readonly ConcurrentDictionary<int, Task<string?>> _inFlightBannerDownloads = new();
 
     public event Action<string>? ArtworkUpdated;
 
@@ -36,11 +37,53 @@ public sealed class GameArtworkService : IDisposable
         else
         {
             _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
-            _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("OttenHost/0.6.0");
+            _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("OttenHost/0.6.1");
             _ownsHttpClient = true;
         }
+
+        // Remove legacy wide Steam header banners that v0.6.0 mistakenly cached into cache/icons/.
+        CleanupLegacySteamBannerCaches();
     }
 
+    /// <summary>
+    /// Deletes legacy <c>steam_*.jpg</c>, <c>steam_*.png</c>, and <c>steam_*.tmp</c> banner files
+    /// from <see cref="AppPaths.IconCacheDir"/> without touching <c>custom_*</c> user icons.
+    /// </summary>
+    public int CleanupLegacySteamBannerCaches()
+    {
+        if (!Directory.Exists(_paths.IconCacheDir))
+            return 0;
+
+        var removed = 0;
+        foreach (var file in Directory.EnumerateFiles(_paths.IconCacheDir, "steam_*", SearchOption.TopDirectoryOnly))
+        {
+            var ext = Path.GetExtension(file);
+            if (!ext.Equals(".jpg", StringComparison.OrdinalIgnoreCase) &&
+                !ext.Equals(".jpeg", StringComparison.OrdinalIgnoreCase) &&
+                !ext.Equals(".png", StringComparison.OrdinalIgnoreCase) &&
+                !ext.Equals(".tmp", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            try
+            {
+                File.Delete(file);
+                removed++;
+            }
+            catch
+            {
+                // Best-effort cleanup
+            }
+        }
+
+        return removed;
+    }
+
+    /// <summary>
+    /// Resolves a square image file path suitable for <c>GameIconBadge</c>.
+    /// Intentionally excludes wide Steam store banners.
+    /// </summary>
     public string? ResolveIconPath(string? gameId, int steamClientAppId, string? installDirectory, string? customIconPath)
     {
         if (!string.IsNullOrWhiteSpace(customIconPath) && File.Exists(customIconPath))
@@ -54,22 +97,65 @@ public sealed class GameArtworkService : IDisposable
                 return mcIcon;
         }
 
-        if (steamClientAppId > 0)
+        return null;
+    }
+
+    /// <summary>
+    /// Resolves a local server executable path when available on disk so the UI can extract
+    /// its native Windows icon purely in-memory without copying or committing binaries.
+    /// </summary>
+    public string? ResolveLocalExecutablePath(string? installDirectory, string? executableRelativePath)
+    {
+        if (string.IsNullOrWhiteSpace(installDirectory) || string.IsNullOrWhiteSpace(executableRelativePath))
+            return null;
+
+        try
         {
-            var cached = FindCachedSteamIcon(steamClientAppId);
-            if (cached is not null)
-                return cached;
+            var fullPath = Path.Combine(installDirectory, executableRelativePath);
+            return File.Exists(fullPath) && fullPath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                ? fullPath
+                : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Resolves a cached wide Steam Store banner from <see cref="AppPaths.BannerCacheDir"/>.
+    /// </summary>
+    public string? ResolveBannerPath(int steamClientAppId)
+    {
+        if (steamClientAppId <= 0 || !Directory.Exists(_paths.BannerCacheDir))
+            return null;
+
+        foreach (var ext in CachedBannerExtensions)
+        {
+            var path = Path.Combine(_paths.BannerCacheDir, $"banner_{steamClientAppId}{ext}");
+            if (!File.Exists(path))
+                continue;
+
+            try
+            {
+                if (new FileInfo(path).Length > 0)
+                    return path;
+            }
+            catch
+            {
+                // Ignore transient IO error
+            }
         }
 
         return null;
     }
 
-    public Task<string?> EnsureSteamArtworkAsync(int steamClientAppId, CancellationToken cancellationToken = default)
+    public Task<string?> EnsureSteamBannerAsync(int steamClientAppId, CancellationToken cancellationToken = default)
     {
         if (steamClientAppId <= 0)
             return Task.FromResult<string?>(null);
 
-        var existing = FindCachedSteamIcon(steamClientAppId);
+        var existing = ResolveBannerPath(steamClientAppId);
         if (existing is not null)
             return Task.FromResult<string?>(existing);
 
@@ -79,14 +165,24 @@ public sealed class GameArtworkService : IDisposable
             return Task.FromResult<string?>(null);
         }
 
-        return _inFlightDownloads.GetOrAdd(steamClientAppId, id => DownloadSteamArtworkCoreAsync(id, cancellationToken));
+        return _inFlightBannerDownloads.GetOrAdd(steamClientAppId, id => DownloadSteamBannerCoreAsync(id, cancellationToken));
     }
 
-    private async Task<string?> DownloadSteamArtworkCoreAsync(int steamClientAppId, CancellationToken ct)
+    public async Task PrefetchBannersAsync(IEnumerable<int> steamClientAppIds, CancellationToken cancellationToken = default)
+    {
+        var tasks = steamClientAppIds
+            .Where(id => id > 0)
+            .Distinct()
+            .Select(id => EnsureSteamBannerAsync(id, cancellationToken));
+
+        await Task.WhenAll(tasks).ConfigureAwait(false);
+    }
+
+    private async Task<string?> DownloadSteamBannerCoreAsync(int steamClientAppId, CancellationToken ct)
     {
         try
         {
-            Directory.CreateDirectory(_paths.IconCacheDir);
+            Directory.CreateDirectory(_paths.BannerCacheDir);
 
             string[] urls =
             [
@@ -108,14 +204,14 @@ public sealed class GameArtworkService : IDisposable
 
                     var mediaType = response.Content.Headers.ContentType?.MediaType;
                     var ext = string.Equals(mediaType, "image/png", StringComparison.OrdinalIgnoreCase) ? ".png" : ".jpg";
-                    var targetPath = Path.Combine(_paths.IconCacheDir, $"steam_{steamClientAppId}{ext}");
+                    var targetPath = Path.Combine(_paths.BannerCacheDir, $"banner_{steamClientAppId}{ext}");
                     var tmpPath = targetPath + ".tmp";
 
                     await File.WriteAllBytesAsync(tmpPath, bytes, ct).ConfigureAwait(false);
                     File.Move(tmpPath, targetPath, overwrite: true);
 
                     _failedSteamAppIds.TryRemove(steamClientAppId, out _);
-                    ArtworkUpdated?.Invoke($"steam:{steamClientAppId}");
+                    ArtworkUpdated?.Invoke($"banner:{steamClientAppId}");
                     return targetPath;
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -133,7 +229,7 @@ public sealed class GameArtworkService : IDisposable
         }
         finally
         {
-            _inFlightDownloads.TryRemove(steamClientAppId, out _);
+            _inFlightBannerDownloads.TryRemove(steamClientAppId, out _);
         }
     }
 
@@ -183,28 +279,6 @@ public sealed class GameArtworkService : IDisposable
         {
             // Best-effort cleanup
         }
-    }
-
-    private string? FindCachedSteamIcon(int steamClientAppId)
-    {
-        foreach (var ext in CachedSteamExtensions)
-        {
-            var path = Path.Combine(_paths.IconCacheDir, $"steam_{steamClientAppId}{ext}");
-            if (!File.Exists(path))
-                continue;
-
-            try
-            {
-                if (new FileInfo(path).Length > 0)
-                    return path;
-            }
-            catch
-            {
-                // Ignore transient IO error
-            }
-        }
-
-        return null;
     }
 
     private static string SanitizeKey(string raw)

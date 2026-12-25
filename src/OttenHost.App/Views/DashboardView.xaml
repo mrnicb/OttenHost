@@ -473,6 +473,7 @@
                                     <controls:GameIconBadge GameId="{Binding GameId}"
                                                             SteamClientAppId="{Binding SteamClientAppId}"
                                                             InstallDirectory="{Binding InstallDirectory}"
+                                                            ExecutableRelativePath="{Binding ExecutableRelativePath}"
                                                             CustomIconPath="{Binding CustomIconPath}"
                                                             BadgeSize="40"
                                                             BadgeCornerRadius="10"

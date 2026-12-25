@@ -63,14 +63,11 @@ public static class DemoScreenshotRunner
             // Wait for MainWindow initialization & lazy view creation
             await WaitIdleAsync(window.Dispatcher, 600);
 
-            // Pre-fetch Steam artwork in background (gracefully falls back to vector icons if offline)
+            // Pre-fetch Steam store banners cleanly into cache/banners/ (never into badge icons)
             try
             {
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                await Task.WhenAll(
-                    vm.ArtworkService.EnsureSteamArtworkAsync(2399830, cts.Token),
-                    vm.ArtworkService.EnsureSteamArtworkAsync(1623730, cts.Token),
-                    vm.ArtworkService.EnsureSteamArtworkAsync(526870, cts.Token));
+                await vm.ArtworkService.PrefetchBannersAsync([2399830, 1623730, 526870], cts.Token);
             }
             catch
             {

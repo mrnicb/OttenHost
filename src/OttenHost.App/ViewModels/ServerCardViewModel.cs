@@ -185,6 +185,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
         if (!HasOnlinePlayers && !IsRefreshingPlayers)
             LastPlayerRefreshDisplay = IsRunningOrStarting ? Loc.Get("Mon_PlayersNotQueried") : Loc.Get("Mon_PlayersOffline");
         RefreshBackupStatus();
+        ConfigEditor.NotifyLanguageChanged();
     }
 
     [ObservableProperty] private string _logFilter = string.Empty;
@@ -290,6 +291,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
     public string GameId => Game.Id;
     public int SteamClientAppId => Game.SteamClientAppId;
     public string InstallDirectory => Profile.InstallDirectory;
+    public string ExecutableRelativePath => Profile.ExecutableOverride ?? Game.ServerExecutableRelativePath;
     public string CustomIconPath => Profile.CustomIconPath;
     public bool HasCustomIcon => !string.IsNullOrWhiteSpace(Profile.CustomIconPath);
     public string GameAccentHex => Game.AccentHex;

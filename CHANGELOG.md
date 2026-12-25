@@ -3,6 +3,18 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.6.1] - 2026-12-25
+
+### English
+- **Reactive Config Editor Localization (`ConfigSchemaLocalizer`):** Fixed the language-switching bug where toolbar buttons, category names, warning banners, diff titles, status lines, and parameter metadata inside **Configuration (GUI & Raw)** stayed in German when switching to English. All 18 categories and common Minecraft, ASA, Palworld, 7DTD, and Satisfactory parameters now switch live between `DE` and `EN` with automatic cache invalidation on `LanguageChanged`.
+- **Clean Game-Artwork Separation & Legacy Cache Reset (`GameArtworkService` & `GameIconBadge`):** Automatically deletes legacy wide `steam_*.jpg`/`steam_*.png`/`steam_*.tmp` banner files from `cache/icons/` while preserving `custom_*` icons, separates optional Steam store banners into `cache/banners/`, and keeps `GameIconBadge` strictly square with priority *Custom icon → Minecraft `server-icon.png` → local `.exe` icon (extracted in-memory, never copied/exported) → crisp vector fallback*.
+- **Demo Mode & Refreshed Screenshots:** Includes `--data-dir=<path>` and `--demo-screenshots=<dir>` (`scripts/capture-screenshots.ps1`) along with refreshed `v0.6.0+` screenshots in `docs/screenshots/` and updated README galleries.
+
+### Deutsch
+- **Reaktive Lokalisierung im Config-Editor (`ConfigSchemaLocalizer`):** Behebt den Sprachwechsel-Bug, bei dem Toolbar-Buttons, Kategorien, Warnbanner, Diff-Titel, Statuszeilen und Parameter-Beschreibungen in **Konfiguration (GUI & Raw)** bei `EN` auf Deutsch blieben. Alle 18 Kategorien sowie die wichtigsten Minecraft-, ASA-, Palworld-, 7DTD- und Satisfactory-Parameter wechseln jetzt live zwischen `DE` und `EN` inkl. Cache-Invalidierung bei `LanguageChanged`.
+- **Saubere Icon-/Banner-Trennung & Cache-Reset (`GameArtworkService` & `GameIconBadge`):** Entfernt veraltete breite `steam_*.jpg`/`steam_*.png`/`steam_*.tmp`-Banner-Caches aus `cache/icons/` (ohne `custom_*`-Icons anzufassen), trennt optionale Steam-Store-Banner sauber in `cache/banners/` und nutzt in `GameIconBadge` strikt quadratische Icons in der Reihenfolge *Custom-Icon → Minecraft `server-icon.png` → lokales `.exe`-Icon (nur im Arbeitsspeicher extrahiert, nie kopiert/exportiert) → Vektor-Fallback*.
+- **Demo-Modus & aktualisierte Screenshots:** Enthält `--data-dir=<pfad>`, `--demo-screenshots=<ordner>` (`scripts/capture-screenshots.ps1`) sowie die frischen Screenshots in `docs/screenshots/` und aktualisierte README-Galerien.
+
 ## [0.6.0] - 2026-12-25
 
 ### English

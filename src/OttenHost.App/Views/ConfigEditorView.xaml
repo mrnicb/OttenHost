@@ -20,7 +20,7 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <!-- Top Row: File switcher, Search, Nur geänderte, View Modes -->
+                <!-- Top Row: File switcher, Search, Modified only, View Modes -->
                 <Grid Grid.Row="0" Margin="0,0,0,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="210" />
@@ -39,8 +39,8 @@
                         <TextBox x:Name="ConfigSearchBox"
                                  Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                                  Padding="10,7,28,7"
-                                 ToolTip="Live-Suche nach Parametername, Key oder Beschreibung (Ctrl+F)" />
-                        <TextBlock Text="Parameter / Key suchen (Ctrl+F)..."
+                                 ToolTip="{DynamicResource Config_SearchTip}" />
+                        <TextBlock Text="{DynamicResource Config_SearchPlaceholder}"
                                    Foreground="{DynamicResource TextMutedBrush}"
                                    FontSize="12"
                                    IsHitTestVisible="False"
@@ -67,7 +67,7 @@
                                 BorderThickness="0"
                                 Foreground="{DynamicResource TextMutedBrush}"
                                 Cursor="Hand"
-                                ToolTip="Suche leeren"
+                                ToolTip="{DynamicResource Config_ClearSearchTip}"
                                 Command="{Binding ClearSearchCommand}">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource BaseButtonStyle}">
@@ -83,9 +83,9 @@
                     </Grid>
 
                     <CheckBox Grid.Column="2"
-                              Content="Nur geänderte"
+                              Style="{StaticResource ToggleSwitchCheckBoxStyle}"
+                              Content="{DynamicResource Config_ModifiedOnly}"
                               IsChecked="{Binding ShowModifiedOnly}"
-                              Foreground="{DynamicResource TextBodyBrush}"
                               VerticalAlignment="Center"
                               Margin="0,0,14,0" />
 
@@ -102,7 +102,7 @@
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsGuiMode}" Value="True">
                                                 <Setter Property="Background" Value="{DynamicResource AccentBlueBrush}" />
-                                                <Setter Property="Foreground" Value="#FFFFFF" />
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -116,7 +116,7 @@
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsRawMode}" Value="True">
                                                 <Setter Property="Background" Value="{DynamicResource AccentBlueBrush}" />
-                                                <Setter Property="Foreground" Value="#FFFFFF" />
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -130,7 +130,7 @@
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsSplitMode}" Value="True">
                                                 <Setter Property="Background" Value="{DynamicResource AccentBlueBrush}" />
-                                                <Setter Property="Foreground" Value="#FFFFFF" />
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -142,22 +142,22 @@
 
                 <!-- Middle Row: Action Buttons (always fully visible, wraps cleanly on narrow windows) -->
                 <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,6">
-                    <Button Content="Als Blueprint speichern" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                    <Button Content="{DynamicResource Config_SaveAsBlueprint}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                             Command="{Binding SaveAsBlueprintCommand}" Padding="11,5" Margin="0,0,6,4" />
-                    <Button Content="Diff (Alt → Neu)" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                    <Button Content="{DynamicResource Config_DiffBtn}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                             Command="{Binding ToggleDiffPreviewCommand}" Padding="11,5" Margin="0,0,6,4" />
-                    <Button Content=".bak Diff" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                    <Button Content="{DynamicResource Config_BakDiffBtn}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                             Command="{Binding ShowBackupDiffCommand}"
                             Visibility="{Binding HasBackupFile, Converter={StaticResource BoolToVis}}"
                             Padding="11,5" Margin="0,0,6,4" />
-                    <Button Content="Reset" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                    <Button Content="{DynamicResource Config_ResetBtn}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                             Command="{Binding ResetAllToDefaultCommand}" Padding="11,5" Margin="0,0,6,4" />
-                    <Button Content="Verwerfen" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                    <Button Content="{DynamicResource Config_DiscardBtn}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                             Command="{Binding DiscardChangesCommand}" IsEnabled="{Binding HasUnsavedChanges}"
                             Padding="11,5" Margin="0,0,8,4" />
-                    <Button Content="Speichern (.bak)" Style="{StaticResource PrimaryButtonStyle}"
+                    <Button Content="{DynamicResource Config_SaveBakBtn}" Style="{StaticResource PrimaryButtonStyle}"
                             Command="{Binding SaveConfigCommand}" Padding="13,5" Margin="0,0,6,4" />
-                    <Button Content="Speichern &amp; Neustarten" Style="{StaticResource WarningButtonStyle}"
+                    <Button Content="{DynamicResource Config_SaveRestartBtn}" Style="{StaticResource WarningButtonStyle}"
                             Command="{Binding SaveAndRestartCommand}"
                             Visibility="{Binding IsServerRunning, Converter={StaticResource BoolToVis}}"
                             Padding="13,5" Margin="0,0,0,4" />
@@ -183,7 +183,7 @@
             <Border Background="#451A03" BorderBrush="{StaticResource WarningAmberBrush}" BorderThickness="1"
                     CornerRadius="8" Padding="12,8" Margin="0,0,0,10"
                     Visibility="{Binding IsServerRunning, Converter={StaticResource BoolToVis}}">
-                <TextBlock Text="Server läuft – Änderungen in den Dateien können beim Herunterfahren vom Spiel überschrieben werden und greifen erst nach einem Neustart."
+                <TextBlock Text="{DynamicResource Detail_RunningBanner}"
                            Foreground="#FDE68A" FontSize="12" TextWrapping="Wrap" />
             </Border>
 
@@ -198,10 +198,10 @@
                 <StackPanel>
                     <DockPanel Margin="0,0,0,8">
                         <TextBlock Text="{Binding DiffTitle}" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <Button DockPanel.Dock="Right" Content="Schließen" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                        <Button DockPanel.Dock="Right" Content="{DynamicResource Config_CloseBtn}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                 Command="{Binding ToggleDiffPreviewCommand}" Padding="8,2" FontSize="11" HorizontalAlignment="Right" />
                     </DockPanel>
-                    <TextBlock Text="Keine Änderungen gegenüber der letzten gespeicherten Version."
+                    <TextBlock Text="{DynamicResource Config_DiffEmpty}"
                                Foreground="{DynamicResource TextMutedBrush}" FontSize="12"
                                Visibility="{Binding DiffEntries.Count, Converter={StaticResource ZeroToVis}}" />
                     <ItemsControl ItemsSource="{Binding DiffEntries}" MaxHeight="160">
@@ -246,7 +246,7 @@
                 <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" Padding="8">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
-                            <TextBlock Text="KATEGORIEN" FontSize="10.5" FontWeight="Bold"
+                            <TextBlock Text="{DynamicResource Config_CategoriesHeader}" FontSize="10.5" FontWeight="Bold"
                                        Foreground="{DynamicResource TextMutedBrush}" Margin="8,4,0,8" />
                             <ItemsControl ItemsSource="{Binding Categories}">
                                 <ItemsControl.ItemTemplate>
@@ -273,7 +273,7 @@
                                                     <ColumnDefinition Width="*" />
                                                     <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                                                <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"
                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                                                 <TextBlock Grid.Column="1" Text="{Binding Count}" FontSize="11"
                                                            Foreground="{DynamicResource TextMutedBrush}" Margin="6,0,0,0" />
@@ -335,19 +335,19 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
 
-                                    <!-- Label, Badges & German Description -->
+                                    <!-- Label, Badges & Localized Description -->
                                     <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
                                         <WrapPanel Orientation="Horizontal" Margin="0,0,0,3">
-                                            <TextBlock Text="{Binding Schema.DisplayName}" FontWeight="SemiBold"
+                                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"
                                                        Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,8,0" />
                                             <Border Background="#1E3A5F" CornerRadius="4" Padding="6,1" Margin="0,0,6,0"
                                                     Visibility="{Binding IsModifiedFromLoaded, Converter={StaticResource BoolToVis}}">
-                                                <TextBlock Text="Geändert" FontSize="10" FontWeight="SemiBold" Foreground="#93C5FD" />
+                                                <TextBlock Text="{DynamicResource Config_BadgeModified}" FontSize="10" FontWeight="SemiBold" Foreground="#93C5FD" />
                                             </Border>
                                             <Border Background="{DynamicResource BgInputBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
                                                     BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="0,0,6,0"
                                                     Visibility="{Binding IsDefaultUnset, Converter={StaticResource BoolToVis}}">
-                                                <TextBlock Text="Standard (nicht gesetzt)" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
+                                                <TextBlock Text="{DynamicResource Config_BadgeDefaultUnset}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
                                             </Border>
                                             <Border Background="#1B2E26" CornerRadius="4" Padding="6,1"
                                                     Visibility="{Binding HasDirectionHint, Converter={StaticResource BoolToVis}}">
@@ -355,12 +355,12 @@
                                             </Border>
                                         </WrapPanel>
 
-                                        <TextBlock Text="{Binding Schema.Description}" FontSize="12"
+                                        <TextBlock Text="{Binding Description}" FontSize="12"
                                                    Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
 
                                         <TextBlock FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,0">
                                             <Run Text="{Binding Schema.Key, Mode=OneWay}" FontFamily="Consolas" />
-                                            <Run Text="  ·  Standard: " /><Run Text="{Binding DefaultLabel, Mode=OneWay}" />
+                                            <Run Text="{DynamicResource Config_DefaultPrefix}" /><Run Text="{Binding DefaultLabel, Mode=OneWay}" />
                                         </TextBlock>
                                     </StackPanel>
 
@@ -390,7 +390,7 @@
                                                 </Grid.ColumnDefinitions>
                                                 <TextBox Grid.Column="0"
                                                          Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                         ToolTip="{Binding Schema.Description}" />
+                                                         ToolTip="{Binding Description}" />
                                                 <Slider Grid.Column="1"
                                                         Minimum="{Binding SliderMin}"
                                                         Maximum="{Binding SliderMax}"
@@ -413,7 +413,7 @@
 
                                             <!-- Plain String -->
                                             <TextBox Text="{Binding Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                     ToolTip="{Binding Schema.Description}"
+                                                     ToolTip="{Binding Description}"
                                                      Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}" />
                                         </Grid>
 
@@ -426,7 +426,7 @@
                                     </StackPanel>
 
                                     <Button Grid.Column="2" Content="↺" Style="{StaticResource SecondaryOutlineButtonStyle}"
-                                            ToolTip="Auf Standard zurücksetzen"
+                                            ToolTip="{DynamicResource Config_ResetFieldTip}"
                                             Command="{Binding ResetToDefaultCommand}"
                                             Padding="10,6" Margin="10,0,0,0" VerticalAlignment="Center" />
                                 </Grid>

@@ -31,7 +31,28 @@ public sealed class GameArtworkServiceTests : IDisposable
     }
 
     [Fact]
-    public void ResolveIconPath_FollowsExactPriorityOrder()
+    public void Constructor_CleansLegacySteamBannerFilesFromIconCache_AndKeepsCustomIcons()
+    {
+        var legacyJpg = Path.Combine(_paths.IconCacheDir, "steam_2399830.jpg");
+        var legacyPng = Path.Combine(_paths.IconCacheDir, "steam_1623730.png");
+        var legacyTmp = Path.Combine(_paths.IconCacheDir, "steam_526870.tmp");
+        var customKeep = Path.Combine(_paths.IconCacheDir, "custom_srv-1.png");
+
+        File.WriteAllBytes(legacyJpg, new byte[256]);
+        File.WriteAllBytes(legacyPng, new byte[256]);
+        File.WriteAllBytes(legacyTmp, new byte[64]);
+        File.WriteAllBytes(customKeep, new byte[256]);
+
+        using var service = new GameArtworkService(_paths);
+
+        Assert.False(File.Exists(legacyJpg));
+        Assert.False(File.Exists(legacyPng));
+        Assert.False(File.Exists(legacyTmp));
+        Assert.True(File.Exists(customKeep));
+    }
+
+    [Fact]
+    public void ResolveIconPath_ExcludesWideSteamBanners_AndFollowsSquareBadgePriority()
     {
         using var service = new GameArtworkService(_paths);
 
@@ -40,8 +61,9 @@ public sealed class GameArtworkServiceTests : IDisposable
         var mcIcon = Path.Combine(mcDir, "server-icon.png");
         File.WriteAllBytes(mcIcon, new byte[256]);
 
-        var steamCache = Path.Combine(_paths.IconCacheDir, "steam_2399830.jpg");
-        File.WriteAllBytes(steamCache, new byte[256]);
+        // Banner stored in cache/banners/ must NEVER be returned as a badge icon.
+        var bannerPath = Path.Combine(_paths.BannerCacheDir, "banner_2399830.jpg");
+        File.WriteAllBytes(bannerPath, new byte[512]);
 
         var customSource = Path.Combine(_tempRoot, "custom.png");
         File.WriteAllBytes(customSource, new byte[256]);
@@ -49,27 +71,42 @@ public sealed class GameArtworkServiceTests : IDisposable
 
         // 1. Custom icon wins over everything
         Assert.Equal(importedCustom, service.ResolveIconPath("minecraft", 2399830, mcDir, importedCustom));
-        // 2. Minecraft server-icon.png wins over Steam cache
+        // 2. Minecraft server-icon.png wins when no custom icon is set
         Assert.Equal(mcIcon, service.ResolveIconPath("minecraft", 2399830, mcDir, null));
-        // 3. Cached Steam icon used for Steam games
-        Assert.Equal(steamCache, service.ResolveIconPath("asa", 2399830, mcDir, null));
-        // 4. Null triggers WPF vector fallback when nothing exists
-        Assert.Null(service.ResolveIconPath("minecraft", 0, Path.Combine(_tempRoot, "empty"), null));
+        // 3. Steam banner must never be returned as badge icon (returns null -> local exe / vector fallback)
+        Assert.Null(service.ResolveIconPath("asa", 2399830, mcDir, null));
         Assert.Null(service.ResolveIconPath("palworld", 1623730, null, null));
+        // 4. Separate banner resolver finds it cleanly
+        Assert.Equal(bannerPath, service.ResolveBannerPath(2399830));
     }
 
     [Fact]
-    public async Task EnsureSteamArtworkAsync_HandlesOfflineFailureGracefullyWithoutThrowing()
+    public void ResolveLocalExecutablePath_FindsExistingExeOnly()
+    {
+        using var service = new GameArtworkService(_paths);
+        var serverDir = Path.Combine(_paths.DefaultServersDir, "AsaExe");
+        var exeDir = Path.Combine(serverDir, "ShooterGame", "Binaries", "Win64");
+        Directory.CreateDirectory(exeDir);
+        var exePath = Path.Combine(exeDir, "ArkAscendedServer.exe");
+        File.WriteAllBytes(exePath, new byte[64]);
+
+        Assert.Equal(exePath, service.ResolveLocalExecutablePath(serverDir, @"ShooterGame\Binaries\Win64\ArkAscendedServer.exe"));
+        Assert.Null(service.ResolveLocalExecutablePath(serverDir, @"ShooterGame\Binaries\Win64\Missing.exe"));
+        Assert.Null(service.ResolveLocalExecutablePath(serverDir, "notes.txt"));
+    }
+
+    [Fact]
+    public async Task EnsureSteamBannerAsync_HandlesOfflineFailureGracefullyWithoutThrowing()
     {
         using var http = new HttpClient(new FailingHandler());
         using var service = new GameArtworkService(_paths, http);
 
-        var result = await service.EnsureSteamArtworkAsync(2399830);
+        var result = await service.EnsureSteamBannerAsync(2399830);
         Assert.Null(result);
     }
 
     [Fact]
-    public async Task EnsureSteamArtworkAsync_DownloadsCachesAndFiresEvent()
+    public async Task EnsureSteamBannerAsync_CachesInBannersDirAndFiresEvent()
     {
         var fakeBytes = new byte[512];
         new Random(42).NextBytes(fakeBytes);
@@ -79,11 +116,14 @@ public sealed class GameArtworkServiceTests : IDisposable
         using var service = new GameArtworkService(_paths, http);
         service.ArtworkUpdated += key => notifiedKey = key;
 
-        var cachedPath = await service.EnsureSteamArtworkAsync(1623730);
+        var cachedPath = await service.EnsureSteamBannerAsync(1623730);
         Assert.NotNull(cachedPath);
         Assert.True(File.Exists(cachedPath));
-        Assert.Equal("steam:1623730", notifiedKey);
-        Assert.Equal(cachedPath, service.ResolveIconPath("palworld", 1623730, null, null));
+        Assert.StartsWith(_paths.BannerCacheDir, cachedPath);
+        Assert.Equal("banner:1623730", notifiedKey);
+        Assert.Equal(cachedPath, service.ResolveBannerPath(1623730));
+        // Badge icon lookup still stays strictly free of wide banners
+        Assert.Null(service.ResolveIconPath("palworld", 1623730, null, null));
     }
 
     [Fact]

@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using OttenHost.Core.Config;
 using OttenHost.Core.Games;
 using OttenHost.Core.Models;
+using OttenHost.Localization;
 using OttenHost.Services.Config;
 using OttenHost.Views;
 
@@ -29,13 +30,15 @@ public sealed class ConfigDiffEntry
 
 public sealed partial class ConfigCategoryItemViewModel : ObservableObject
 {
-    public string Name { get; }
+    public string Key { get; }
+    [ObservableProperty] private string _displayName;
     [ObservableProperty] private int _count;
     [ObservableProperty] private bool _isSelected;
 
-    public ConfigCategoryItemViewModel(string name, int count, bool isSelected)
+    public ConfigCategoryItemViewModel(string key, string displayName, int count, bool isSelected)
     {
-        Name = name;
+        Key = key;
+        _displayName = displayName;
         _count = count;
         _isSelected = isSelected;
     }
@@ -142,9 +145,13 @@ public sealed partial class ConfigFieldItemViewModel : ObservableObject
     public bool IsModifiedFromDefault => !string.Equals(_value, Schema.DefaultValue, StringComparison.OrdinalIgnoreCase);
     public bool IsModifiedFromLoaded => !string.Equals(_value.Replace("\r\n", "\n"), LoadedValue.Replace("\r\n", "\n"), StringComparison.Ordinal);
 
-    public string DirectionHint => Schema.DirectionHint ?? string.Empty;
-    public bool HasDirectionHint => !string.IsNullOrWhiteSpace(Schema.DirectionHint);
-    public string DefaultLabel => string.IsNullOrEmpty(Schema.DefaultValue) ? "(leer)" : Schema.DefaultValue;
+    [ObservableProperty] private string _displayName = string.Empty;
+    [ObservableProperty] private string _description = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDirectionHint))]
+    private string _directionHint = string.Empty;
+    [ObservableProperty] private string _defaultLabel = string.Empty;
+    public bool HasDirectionHint => !string.IsNullOrWhiteSpace(DirectionHint);
 
     public ConfigFieldItemViewModel(
         ConfigFieldSchema schema,
@@ -164,6 +171,30 @@ public sealed partial class ConfigFieldItemViewModel : ObservableObject
         IsUnknownKey = isUnknownKey;
         _onChanged = onChanged;
         _validationMessage = isMultiValue ? null : ConfigValidationHelper.ValidateFieldValue(schema, initialValue);
+        RefreshLocalization(Loc.CurrentLanguageCode);
+    }
+
+    public void RefreshLocalization(string languageCode)
+    {
+        if (IsUnknownKey)
+        {
+            DisplayName = Schema.DisplayName;
+            Description = IsMultiValue
+                ? Loc.Format("Config_RepeatedIniDesc", Schema.Section ?? "Root")
+                : string.IsNullOrWhiteSpace(Schema.Section)
+                    ? Loc.Get("Config_UnknownKeyRootDesc")
+                    : Loc.Format("Config_UnknownKeySectionDesc", Schema.Section);
+            DirectionHint = string.Empty;
+        }
+        else
+        {
+            var localized = ConfigSchemaLocalizer.LocalizeField(Schema, languageCode);
+            DisplayName = localized.DisplayName;
+            Description = localized.Description;
+            DirectionHint = localized.DirectionHint;
+        }
+
+        DefaultLabel = ConfigSchemaLocalizer.FormatDefaultLabel(Schema.DefaultValue, languageCode);
     }
 
     public void SetSilently(string newValue, bool presentInFile)
@@ -220,7 +251,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
     private readonly List<ConfigFieldItemViewModel> _allFields = [];
 
     [ObservableProperty] private ConfigFileDefinition? _selectedFile;
-    [ObservableProperty] private string _selectedCategory = "Alle";
+    [ObservableProperty] private string _selectedCategory = ConfigSchemaLocalizer.AllCategoryKey;
     [ObservableProperty] private string _searchText = string.Empty;
     [ObservableProperty] private bool _showModifiedOnly;
     [ObservableProperty] private ConfigViewMode _viewMode = ConfigViewMode.Gui;
@@ -231,8 +262,11 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
     [ObservableProperty] private string _currentFilePath = string.Empty;
     [ObservableProperty] private bool _hasUnsavedChanges;
     [ObservableProperty] private bool _isDiffPanelVisible;
-    [ObservableProperty] private string _diffTitle = "Was wurde geändert? (Alt → Neu)";
+    [ObservableProperty] private string _diffTitle = string.Empty;
     [ObservableProperty] private bool _hasBackupFile;
+    private string _statusBannerKey = string.Empty;
+    private string[] _statusBannerArgs = [];
+    private bool _isShowingBackupDiff;
 
     public bool IsGuiMode => ViewMode == ConfigViewMode.Gui;
     public bool IsRawMode => ViewMode == ConfigViewMode.Raw;
@@ -242,7 +276,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
     public bool IsServerRunning => _isServerRunning();
     public string StatusBannerTooltip => string.IsNullOrWhiteSpace(CurrentFilePath)
         ? StatusBanner
-        : $"{StatusBanner}\nVollständiger Pfad: {CurrentFilePath}";
+        : $"{StatusBanner}\n{Loc.Format("Config_FullPathTooltip", CurrentFilePath)}";
 
     partial void OnStatusBannerChanged(string value) => OnPropertyChanged(nameof(StatusBannerTooltip));
     partial void OnCurrentFilePathChanged(string value) => OnPropertyChanged(nameof(StatusBannerTooltip));
@@ -285,6 +319,43 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
         OnPropertyChanged(nameof(IsServerRunning));
     }
 
+    public void NotifyLanguageChanged()
+    {
+        ConfigSchemaLocalizer.InvalidateCache();
+        var lang = Loc.CurrentLanguageCode;
+
+        foreach (var field in _allFields)
+            field.RefreshLocalization(lang);
+
+        RebuildCategories();
+        RebuildFilteredFields();
+        RefreshStatusBannerText();
+
+        if (_isShowingBackupDiff)
+            DiffTitle = Loc.Get("Config_DiffBakTitle");
+        else
+            RefreshDiffEntries();
+
+        OnPropertyChanged(nameof(StatusBannerTooltip));
+    }
+
+    private void SetStatusBanner(string resourceKey, params string[] args)
+    {
+        _statusBannerKey = resourceKey;
+        _statusBannerArgs = args;
+        RefreshStatusBannerText();
+    }
+
+    private void RefreshStatusBannerText()
+    {
+        if (string.IsNullOrEmpty(_statusBannerKey))
+            return;
+
+        StatusBanner = _statusBannerArgs.Length > 0
+            ? Loc.Format(_statusBannerKey, [.. _statusBannerArgs])
+            : Loc.Get(_statusBannerKey);
+    }
+
     partial void OnSelectedFileChanged(ConfigFileDefinition? oldValue, ConfigFileDefinition? newValue)
     {
         if (_suppressFileSwitch)
@@ -293,8 +364,8 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
         if (oldValue is not null && HasUnsavedChanges && !ReferenceEquals(oldValue, newValue))
         {
             var res = DarkMessageDialog.Show(
-                $"In \"{oldValue.DisplayName}\" liegen ungespeicherte Änderungen vor.\n\nVor dem Dateiwechsel speichern?",
-                "Ungespeicherte Änderungen",
+                Loc.Format("Config_UnsavedSwitchMsg", oldValue.DisplayName),
+                Loc.Get("Config_UnsavedSwitchTitle"),
                 MessageBoxButton.YesNoCancel,
                 MessageBoxImage.Warning);
 
@@ -445,7 +516,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
         if (category is null) return;
         foreach (var c in Categories)
             c.IsSelected = ReferenceEquals(c, category);
-        SelectedCategory = category.Name;
+        SelectedCategory = category.Key;
     }
 
     [RelayCommand]
@@ -475,11 +546,12 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
             HasUnsavedChanges = false;
             IsDiffPanelVisible = false;
 
-            StatusBanner = loaded.LoadedFromTemplate
-                ? "Aus Standard-Vorlage geladen (wird beim Speichern erstellt)."
-                : loaded.FileExists
-                    ? $"Geladen: {loaded.FullPath}"
-                    : "Datei existiert noch nicht — wird beim Speichern neu angelegt.";
+            if (loaded.LoadedFromTemplate)
+                SetStatusBanner("Config_StatusTemplate");
+            else if (loaded.FileExists)
+                SetStatusBanner("Config_StatusLoaded", loaded.FullPath);
+            else
+                SetStatusBanner("Config_StatusMissing");
 
             _allFields.Clear();
             var schema = _game.GetConfigSchema(SelectedFile.Key);
@@ -536,8 +608,8 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
                         Key = multi.Key,
                         Section = sec,
                         DisplayName = $"{keyName} ({multi.Value.Count}×)",
-                        Category = "Mod / Unbekannte Keys",
-                        Description = $"Wiederholter INI-Eintrag in [{sec ?? "Root"}] (eine Zeile pro Eintrag).",
+                        Category = ConfigSchemaLocalizer.UnknownCategoryKey,
+                        Description = Loc.Format("Config_RepeatedIniDesc", sec ?? "Root"),
                         FieldType = ConfigFieldType.Multiline,
                         DefaultValue = string.Join("\n", multi.Value)
                     },
@@ -562,10 +634,10 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
                         Key = single.Key,
                         Section = sec,
                         DisplayName = keyName,
-                        Category = "Mod / Unbekannte Keys",
+                        Category = ConfigSchemaLocalizer.UnknownCategoryKey,
                         Description = string.IsNullOrWhiteSpace(sec)
-                            ? "Zusätzlicher Key aus der Konfigurationsdatei."
-                            : $"Zusätzlicher/Mod-Key aus Sektion [{sec}].",
+                            ? Loc.Get("Config_UnknownKeyRootDesc")
+                            : Loc.Format("Config_UnknownKeySectionDesc", sec),
                         FieldType = guessedType,
                         DefaultValue = loaded.DefaultTemplateValues.TryGetValue(single.Key, out var tpl) ? tpl : single.Value
                     },
@@ -618,7 +690,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
 
             var fieldError = _allFields.FirstOrDefault(f => f.HasValidationError);
             ValidationError = fieldError is not null
-                ? $"{fieldError.Schema.DisplayName}: {fieldError.ValidationMessage}"
+                ? $"{fieldError.DisplayName}: {fieldError.ValidationMessage}"
                 : null;
             HasUnsavedChanges = !string.Equals(RawText, _loadedRawText, StringComparison.Ordinal);
             RefreshDiffEntries();
@@ -635,13 +707,19 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
 
     private void RebuildCategories()
     {
+        var lang = Loc.CurrentLanguageCode;
         Categories.Clear();
-        Categories.Add(new ConfigCategoryItemViewModel("Alle", _allFields.Count, SelectedCategory == "Alle"));
+        Categories.Add(new ConfigCategoryItemViewModel(
+            ConfigSchemaLocalizer.AllCategoryKey,
+            ConfigSchemaLocalizer.LocalizeCategory(ConfigSchemaLocalizer.AllCategoryKey, lang),
+            _allFields.Count,
+            string.Equals(SelectedCategory, ConfigSchemaLocalizer.AllCategoryKey, StringComparison.OrdinalIgnoreCase)));
 
         foreach (var group in _allFields.GroupBy(f => f.Schema.Category, StringComparer.OrdinalIgnoreCase))
         {
             Categories.Add(new ConfigCategoryItemViewModel(
                 group.Key,
+                ConfigSchemaLocalizer.LocalizeCategory(group.Key, lang),
                 group.Count(),
                 string.Equals(SelectedCategory, group.Key, StringComparison.OrdinalIgnoreCase)));
         }
@@ -649,7 +727,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
         if (!Categories.Any(c => c.IsSelected) && Categories.Count > 0)
         {
             Categories[0].IsSelected = true;
-            SelectedCategory = "Alle";
+            SelectedCategory = ConfigSchemaLocalizer.AllCategoryKey;
         }
     }
 
@@ -658,7 +736,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
         FilteredFields.Clear();
         foreach (var field in _allFields)
         {
-            if (!string.Equals(SelectedCategory, "Alle", StringComparison.OrdinalIgnoreCase) &&
+            if (!string.Equals(SelectedCategory, ConfigSchemaLocalizer.AllCategoryKey, StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(field.Schema.Category, SelectedCategory, StringComparison.OrdinalIgnoreCase))
                 continue;
 
@@ -666,9 +744,9 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
                 continue;
 
             if (!string.IsNullOrWhiteSpace(SearchText) &&
-                !field.Schema.DisplayName.Contains(SearchText, StringComparison.OrdinalIgnoreCase) &&
+                !field.DisplayName.Contains(SearchText, StringComparison.OrdinalIgnoreCase) &&
                 !field.Schema.Key.Contains(SearchText, StringComparison.OrdinalIgnoreCase) &&
-                !field.Schema.Description.Contains(SearchText, StringComparison.OrdinalIgnoreCase))
+                !field.Description.Contains(SearchText, StringComparison.OrdinalIgnoreCase))
                 continue;
 
             FilteredFields.Add(field);
@@ -677,16 +755,19 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
 
     private void RefreshDiffEntries()
     {
+        _isShowingBackupDiff = false;
         DiffEntries.Clear();
-        DiffTitle = "Ungespeicherte Änderungen (Alt → Neu)";
+        DiffTitle = Loc.Get("Config_DiffUnsavedTitle");
+        var emptyLabel = Loc.Get("Config_ValueEmpty");
+        var unsetLabel = Loc.Get("Config_ValueUnset");
         foreach (var field in _allFields.Where(f => f.IsModifiedFromLoaded))
         {
             DiffEntries.Add(new ConfigDiffEntry
             {
                 Key = field.Schema.Key,
-                DisplayName = field.Schema.DisplayName,
-                OldValue = field.IsPresentInFile && string.IsNullOrEmpty(field.LoadedValue) ? "(leer)" : (!field.IsPresentInFile ? "(nicht gesetzt)" : field.LoadedValue),
-                NewValue = string.IsNullOrEmpty(field.Value) ? "(leer)" : field.Value
+                DisplayName = field.DisplayName,
+                OldValue = field.IsPresentInFile && string.IsNullOrEmpty(field.LoadedValue) ? emptyLabel : (!field.IsPresentInFile ? unsetLabel : field.LoadedValue),
+                NewValue = string.IsNullOrEmpty(field.Value) ? emptyLabel : field.Value
             });
         }
     }
@@ -707,7 +788,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
         var bakRaw = _configService.ReadBackupContent(CurrentFilePath);
         if (bakRaw is null)
         {
-            DarkMessageDialog.Show("Für diese Datei liegt noch keine .bak-Sicherung vor.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Information);
+            DarkMessageDialog.Show(Loc.Get("Config_NoBackupMsg"), "OttenHost", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -715,8 +796,11 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
         var bakParsed = adapter.Parse(bakRaw);
         var currentParsed = adapter.Parse(RawText);
 
+        _isShowingBackupDiff = true;
         DiffEntries.Clear();
-        DiffTitle = $"Vergleich mit letzter Sicherung (.bak → Aktuell)";
+        DiffTitle = Loc.Get("Config_DiffBakTitle");
+        var unsetLabel = Loc.Get("Config_ValueUnset");
+        var removedLabel = Loc.Get("Config_ValueRemoved");
 
         var allKeys = bakParsed.Keys.Union(currentParsed.Keys, StringComparer.OrdinalIgnoreCase);
         foreach (var k in allKeys)
@@ -725,13 +809,13 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
             currentParsed.TryGetValue(k, out var newV);
             if (!string.Equals(oldV, newV, StringComparison.Ordinal))
             {
-                var label = _allFields.FirstOrDefault(f => string.Equals(f.Schema.Key, k, StringComparison.OrdinalIgnoreCase))?.Schema.DisplayName ?? k;
+                var label = _allFields.FirstOrDefault(f => string.Equals(f.Schema.Key, k, StringComparison.OrdinalIgnoreCase))?.DisplayName ?? k;
                 DiffEntries.Add(new ConfigDiffEntry
                 {
                     Key = k,
                     DisplayName = label,
-                    OldValue = oldV ?? "(nicht gesetzt)",
-                    NewValue = newV ?? "(entfernt)"
+                    OldValue = oldV ?? unsetLabel,
+                    NewValue = newV ?? removedLabel
                 });
             }
         }
@@ -744,7 +828,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
     {
         if (HasUnsavedChanges)
         {
-            var confirm = DarkMessageDialog.Show("Ungespeicherte Änderungen an dieser Konfigurationsdatei verwerfen?", "Änderungen verwerfen", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            var confirm = DarkMessageDialog.Show(Loc.Get("Config_DiscardConfirmMsg"), Loc.Get("Config_DiscardConfirmTitle"), MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (confirm != MessageBoxResult.Yes) return;
         }
 
@@ -754,7 +838,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
     [RelayCommand]
     public void ResetAllToDefault()
     {
-        var confirm = DarkMessageDialog.Show("Alle bekannten Felder auf ihre Standardwerte zurücksetzen?", "Zurücksetzen", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        var confirm = DarkMessageDialog.Show(Loc.Get("Config_ResetConfirmMsg"), Loc.Get("Config_ResetConfirmTitle"), MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (confirm != MessageBoxResult.Yes) return;
 
         foreach (var f in _allFields.Where(x => !x.IsUnknownKey))
@@ -780,7 +864,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
         {
             var dlg = new OnlineSaveConfirmDialog(
                 _profile.Name,
-                "Der Server läuft aktuell. Änderungen in der Konfigurationsdatei können beim Beenden vom Spiel überschrieben werden und werden erst nach einem Neustart wirksam.")
+                Loc.Get("Detail_RunningBanner"))
             {
                 Owner = Application.Current.MainWindow
             };
@@ -811,7 +895,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
         if (!string.IsNullOrWhiteSpace(rawErr))
         {
             ValidationError = rawErr;
-            DarkMessageDialog.Show($"Syntaxfehler in \"{SelectedFile.DisplayName}\":\n{rawErr}", "Validierung fehlgeschlagen", MessageBoxButton.OK, MessageBoxImage.Warning);
+            DarkMessageDialog.Show(Loc.Format("Config_SyntaxErrorMsg", SelectedFile.DisplayName, rawErr), Loc.Get("Config_ValidationFailedTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return false;
         }
 
@@ -819,8 +903,8 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
         if (invalidField is not null)
         {
             var confirm = DarkMessageDialog.Show(
-                $"Mindestens ein Feld enthält einen ungültigen Wert:\n• {invalidField.Schema.DisplayName}: {invalidField.ValidationMessage}\n\nTrotzdem speichern?",
-                "Validierungshinweis",
+                Loc.Format("Config_InvalidFieldConfirmMsg", invalidField.DisplayName, invalidField.ValidationMessage ?? string.Empty),
+                Loc.Get("Config_ValidationHintTitle"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
             if (confirm != MessageBoxResult.Yes)
@@ -850,16 +934,17 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
                     _onProfileSynced?.Invoke();
             }
 
-            var syncNote = syncedFields.Count > 0 ? $" • Profil synchronisiert ({syncedFields.Count})" : string.Empty;
-            StatusBanner = bak is not null
-                ? $"Gespeichert ({DateTime.Now:HH:mm:ss}) • Sicherung: {Path.GetFileName(bak)}{syncNote}"
-                : $"Gespeichert ({DateTime.Now:HH:mm:ss}){syncNote}";
+            var syncNote = syncedFields.Count > 0 ? Loc.Format("Config_StatusSyncedSuffix", syncedFields.Count) : string.Empty;
+            if (bak is not null)
+                SetStatusBanner("Config_StatusSavedWithBak", DateTime.Now.ToString("HH:mm:ss"), Path.GetFileName(bak), syncNote);
+            else
+                SetStatusBanner("Config_StatusSaved", DateTime.Now.ToString("HH:mm:ss"), syncNote);
             return true;
         }
         catch (Exception ex)
         {
             ValidationError = ex.Message;
-            DarkMessageDialog.Show($"Konfiguration konnte nicht gespeichert werden:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
+            DarkMessageDialog.Show(Loc.Format("Config_SaveErrorMsg", ex.Message), "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
             return false;
         }
     }
