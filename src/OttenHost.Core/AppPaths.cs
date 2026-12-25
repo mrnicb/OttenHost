@@ -15,6 +15,7 @@ public sealed class AppPaths
     public string JavaToolsDir => Path.Combine(ToolsDir, "java");
     public string DefaultServersDir => Path.Combine(DataRoot, "servers");
     public string DefaultBackupsDir => Path.Combine(DataRoot, "backups");
+    public string DefaultArchivesDir => Path.Combine(DataRoot, "archives");
     public string CustomGamesDir => Path.Combine(DataRoot, "games");
     public string BlueprintsDir => Path.Combine(DataRoot, "blueprints");
     public string LogsDir => Path.Combine(DataRoot, "logs");
@@ -63,6 +64,7 @@ public sealed class AppPaths
         Directory.CreateDirectory(JavaToolsDir);
         Directory.CreateDirectory(DefaultServersDir);
         Directory.CreateDirectory(DefaultBackupsDir);
+        Directory.CreateDirectory(DefaultArchivesDir);
         Directory.CreateDirectory(CustomGamesDir);
         Directory.CreateDirectory(BlueprintsDir);
         Directory.CreateDirectory(LogsDir);

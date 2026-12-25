@@ -8,6 +8,7 @@ public sealed class AppSettings
     public int AutoUpdateCheckIntervalMinutes { get; set; } = 60;
     public string? DefaultServersDirectory { get; set; }
     public string? DefaultBackupsDirectory { get; set; }
+    public string? DefaultArchivesDirectory { get; set; }
     public bool DefaultValidateOnUpdate { get; set; } = false;
     public double SteamCmdMaxDownloadSpeedMbPerSec { get; set; } = 0;
     public int GracefulShutdownTimeoutSeconds { get; set; } = 30;

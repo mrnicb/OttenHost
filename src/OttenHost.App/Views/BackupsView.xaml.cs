@@ -16,4 +16,10 @@ public partial class BackupsView : UserControl
         if (DataContext is MainViewModel vm)
             vm.BackupFilterServerId = "ALL";
     }
+
+    private void RefreshArchives_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel vm)
+            vm.Archives.Refresh();
+    }
 }

@@ -28,4 +28,21 @@ public partial class SettingsView : UserControl
             vm.RefreshAllBackups();
         }
     }
+
+    private void BrowseDefaultArchivesDir_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm)
+            return;
+
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Standard-Archiv-Ordner auswählen"
+        };
+        if (dialog.ShowDialog() == true)
+        {
+            vm.Settings.DefaultArchivesDirectory = dialog.FolderName;
+            vm.DataStore.SaveSettings(vm.Settings);
+            vm.Archives.Refresh();
+        }
+    }
 }

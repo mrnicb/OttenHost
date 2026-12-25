@@ -3,6 +3,13 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.5.3] - 2026-12-25
+
+### Hinzugefügt / Added
+- **Server-Archivierung (`ServerArchiveService` & `ZstdSharp.Port`):** Offline-Server lassen sich nun atomar (`.tmp` → Verifizierung → finaler Name) als **`.tar.zst` (Zstandard, Standard)** oder **`.zip` (Windows-kompatibel)** archivieren — wahlweise **Vollständig** (ohne `logs/`, `crash-reports/`, `cache/`, `*.lock`/`*.lck`) oder **Kompakt** (nur Spielstände, Configs & Mod-Listen für SteamCMD-Spiele, spart 80–95 % Speicherplatz) mit den Stufen *Ausgewogen* und *Maximal*.
+- **Sicherheit & Pfadschutz:** DPAPI-sicheres `archive-manifest.json` (niemals Klartext-Passwörter/Tokens im Archiv), `ServerPathGuard`-Schutz gegen Löschen gemeinsam genutzter Quellordner oder stilles Überschreiben beim Wiederherstellen, strikter Zip-Slip-Schutz (inkl. Blockade von TAR-Symlinks/Hardlinks) sowie sauberes `.tmp`-Cleanup bei Abbruch.
+- **UI-Integration (`ArchiveServerDialog`, `BackupsView`, `SettingsView`):** Neuer Button **„Archivieren…“** im Server-Detail-Header (wenn `Offline`), zweiter Tab **„Archivierte Server“** unter *Backups & Restore* mit Ersparnis-Anzeige (`Originalgröße → Archivgröße`), *Wiederherstellen* (inkl. SteamCMD-Update-Hinweis bei kompakten SteamCMD-Archiven), *Ordner öffnen*, *Löschen* sowie optionaler Archiv-Ordner-Auswahl in den Einstellungen.
+
 ## [0.5.2] - 2026-12-25
 
 ### Behoben & Gehärtet / Fixed & Hardened

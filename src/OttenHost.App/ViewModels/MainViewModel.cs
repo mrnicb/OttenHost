@@ -12,6 +12,7 @@ using OttenHost.Core.Models;
 using OttenHost.GameDefinitions;
 using OttenHost.Localization;
 using OttenHost.Services;
+using OttenHost.Services.Archive;
 using OttenHost.Services.Automation;
 using OttenHost.Services.Backup;
 using OttenHost.Services.Blueprints;
@@ -169,6 +170,8 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     public DiscordBotService DiscordBot { get; }
     public ServerProcessManager ProcessManager { get; }
     public TrashService TrashService { get; }
+    public ServerArchiveService ArchiveService { get; }
+    public ArchivesViewModel Archives { get; }
     public AutomationSchedulerService Scheduler { get; }
     public HangWatchdogService HangWatchdog { get; }
     public BackgroundTaskService BackgroundTasks { get; } = new();
@@ -350,6 +353,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
                 srv.NotifyStatusLocalized();
             foreach (var item in TrashedServers)
                 item.NotifyLocalized();
+            Archives.NotifyLocalized();
         }
     }
 
@@ -382,6 +386,8 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         DataStore = new JsonDataStore(Paths);
         TrashService = new TrashService(Paths, DataStore);
         _settings = DataStore.LoadSettings(out _recoveredSettingsFromBackup);
+        ArchiveService = new ServerArchiveService(Paths, () => Settings, TrashService);
+        Archives = new ArchivesViewModel(this, ArchiveService);
         Loc.ApplyLanguage(_settings.UiLanguage);
         if (_recoveredSettingsFromBackup)
             AppLog.Warn("Storage", "settings.json war beschädigt und wurde aus einer automatischen .bak-Sicherung wiederhergestellt.");
@@ -390,6 +396,8 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
             _settings.DefaultServersDirectory = Paths.DefaultServersDir;
         if (string.IsNullOrWhiteSpace(_settings.DefaultBackupsDirectory))
             _settings.DefaultBackupsDirectory = Paths.DefaultBackupsDir;
+        if (string.IsNullOrWhiteSpace(_settings.DefaultArchivesDirectory))
+            _settings.DefaultArchivesDirectory = Paths.DefaultArchivesDir;
 
         _selectedDashboardGameTab = string.IsNullOrWhiteSpace(_settings.SelectedDashboardGameTab)
             ? "ALL"
@@ -687,6 +695,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     public void NavigateBackups()
     {
         RefreshAllBackups();
+        Archives.Refresh();
         CurrentSection = NavSection.Backups;
     }
 
@@ -1771,6 +1780,64 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         OnPropertyChanged(nameof(HasBulkActionsForCurrentTab));
         OnPropertyChanged(nameof(CanBulkUpdateCurrentTab));
         OnPropertyChanged(nameof(BulkUpdateButtonLabel));
+    }
+
+    [RelayCommand]
+    public void ArchiveSelectedServer()
+    {
+        var server = SelectedServer;
+        if (server is null)
+            return;
+
+        if (server.IsRunningOrStarting)
+        {
+            DarkMessageDialog.Show(
+                Loc.Get("Archive_MustBeOffline"),
+                Loc.Get("Archive_DialogHeader"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        var game = Registry.GetById(server.Profile.GameId);
+        if (game is null)
+            return;
+
+        var dialog = new ArchiveServerDialog(
+            server.Profile,
+            game,
+            ArchiveService,
+            Servers.Select(s => s.Profile).ToList(),
+            TrashService.GetAll())
+        {
+            Owner = Application.Current.MainWindow
+        };
+
+        if (dialog.ShowDialog() != true || dialog.Result is not { } result)
+            return;
+
+        Servers.Remove(server);
+        _serverIndex.TryRemove(server.Id, out _);
+        _lastStateSnapshot.TryRemove(server.Id, out _);
+        if (SelectedServer == server)
+        {
+            SelectedServer = null;
+            CurrentSection = NavSection.Dashboard;
+        }
+
+        SaveProfiles();
+        RebuildServerGroups();
+        RebuildDashboardTabs();
+        Clusters.Refresh();
+        RefreshPortConflicts();
+        RefreshAllBackups();
+        Archives.Refresh();
+
+        if (result.Warnings.Count > 0)
+            AppLog.Warn("Archive", string.Join(Environment.NewLine, result.Warnings));
+
+        var savings = ServerArchiveService.FormatSavings(result.Manifest.OriginalSizeBytes, result.Manifest.ArchiveSizeBytes);
+        ShowToast(Loc.Format("Archive_CompletedToast", server.Name, savings));
     }
 
     [RelayCommand]

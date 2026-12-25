@@ -99,6 +99,11 @@
 
                     <!-- Utility-Aktionen (rechtsbündig) -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Content="{DynamicResource Archive_Btn}" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                Command="{Binding DataContext.ArchiveSelectedServerCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                IsEnabled="{Binding CanStart}"
+                                ToolTip="{DynamicResource Archive_BtnTip}"
+                                Margin="0,0,8,0" />
                         <Button Content="{DynamicResource Common_Duplicate}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                 Command="{Binding DataContext.DuplicateSelectedServerCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                 Margin="0,0,8,0" />
