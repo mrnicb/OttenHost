@@ -110,7 +110,7 @@ public sealed partial class ServerCardViewModel
     public ObservableCollection<OnlinePlayerInfo> OnlinePlayers { get; } = [];
     [ObservableProperty] private string _playerBroadcastMessage = string.Empty;
     [ObservableProperty] private bool _isRefreshingPlayers;
-    [ObservableProperty] private string _lastPlayerRefreshDisplay = "Noch nicht abgefragt";
+    [ObservableProperty] private string _lastPlayerRefreshDisplay = Loc.Get("Mon_PlayersNotQueried");
     [ObservableProperty] private bool _hasOnlinePlayers;
 
     // Minecraft Access Lists (whitelist.json, ops.json, banned-players.json)
@@ -257,7 +257,7 @@ public sealed partial class ServerCardViewModel
 
         HasUnsavedModChanges = false;
         RebuildFilteredAsaMods();
-        ModStatusMessage = $"{AsaModItems.Count} Mod(s) ({AsaModItems.Count(m => m.Enabled)} aktiv)";
+        ModStatusMessage = Loc.Format("Mods_AsaCountStatus", AsaModItems.Count, AsaModItems.Count(m => m.Enabled));
     }
 
     private void RebuildFilteredAsaMods()
@@ -452,7 +452,7 @@ public sealed partial class ServerCardViewModel
             MinecraftMods.Add(mod);
 
         RebuildFilteredMinecraftMods();
-        ModStatusMessage = $"{MinecraftMods.Count(m => m.IsEnabled)} aktiv, {MinecraftMods.Count(m => !m.IsEnabled)} deaktiviert";
+        ModStatusMessage = Loc.Format("Mods_McCountStatus", MinecraftMods.Count(m => m.IsEnabled), MinecraftMods.Count(m => !m.IsEnabled));
     }
 
     private void RebuildFilteredMinecraftMods()
@@ -590,7 +590,7 @@ public sealed partial class ServerCardViewModel
         {
             OnlinePlayers.Clear();
             HasOnlinePlayers = false;
-            LastPlayerRefreshDisplay = "Server ist offline";
+            LastPlayerRefreshDisplay = Loc.Get("Mon_PlayersOffline");
             return;
         }
 
@@ -620,7 +620,7 @@ public sealed partial class ServerCardViewModel
                 PlayerCount = OnlinePlayers.Count;
                 LastPlayerRefreshDisplay = usedConsoleFallback
                     ? Loc.Format("Mc_Players_ConsoleFallback", DateTime.Now.ToString("HH:mm:ss"), OnlinePlayers.Count)
-                    : $"Aktualisiert: {DateTime.Now:HH:mm:ss} ({OnlinePlayers.Count} Spieler)";
+                    : Loc.Format("Mon_PlayersUpdated", DateTime.Now.ToString("HH:mm:ss"), OnlinePlayers.Count);
             });
         }
         catch (Exception ex)
@@ -646,7 +646,7 @@ public sealed partial class ServerCardViewModel
 
             await _dispatcher.InvokeAsync(() =>
             {
-                LastPlayerRefreshDisplay = $"Abfrage fehlgeschlagen: {ex.Message}";
+                LastPlayerRefreshDisplay = Loc.Format("Mon_PlayersFailed", ex.Message);
             });
         }
         finally
@@ -939,17 +939,24 @@ public sealed partial class ServerCardViewModel
 
         var cmd = MinecraftAccessListService.GetReloadCommand(action, playerName, reason);
 
-        if (_remoteAdmin.IsConfigured(Profile, Game))
+        if (_playerAdmin is not null)
         {
             try
             {
-                await _remoteAdmin.ExecuteCommandAsync(Profile, Game, cmd).ConfigureAwait(false);
+                var response = await _playerAdmin.ExecuteMinecraftAdminCommandAsync(Profile, Game, cmd).ConfigureAwait(false);
+                var viaStdIn = response.Contains("(StdIn)", StringComparison.OrdinalIgnoreCase);
+                if (viaStdIn)
+                {
+                    _processManager.AppendSystemLog(Profile.Id, $"Live-Sync (StdIn): {cmd}", LogSource.System);
+                    return Loc.Format("Mc_AccessLists_SyncStdIn", cmd);
+                }
+
                 _processManager.AppendSystemLog(Profile.Id, $"Live-Sync: {cmd}", LogSource.Rcon);
                 return Loc.Format("Mc_AccessLists_SyncRcon", cmd);
             }
             catch
             {
-                // Fall back to StandardInput
+                return Loc.Get("Mc_AccessLists_SyncPending");
             }
         }
 

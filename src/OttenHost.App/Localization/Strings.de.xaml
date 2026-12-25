@@ -6,9 +6,9 @@
     <sys:String x:Key="Common_Start">Start</sys:String>
     <sys:String x:Key="Common_Stop">Stop</sys:String>
     <sys:String x:Key="Common_Restart">Neustart</sys:String>
-    <sys:String x:Key="Common_Kill">Kill</sys:String>
-    <sys:String x:Key="Common_Update">Update</sys:String>
-    <sys:String x:Key="Common_Validate">Validate</sys:String>
+    <sys:String x:Key="Common_Kill">Sofort beenden</sys:String>
+    <sys:String x:Key="Common_Update">Aktualisieren</sys:String>
+    <sys:String x:Key="Common_Validate">Dateien prüfen</sys:String>
     <sys:String x:Key="Common_Folder">Ordner</sys:String>
     <sys:String x:Key="Common_Duplicate">Duplizieren</sys:String>
     <sys:String x:Key="Common_Clone">Klonen</sys:String>
@@ -20,14 +20,18 @@
     <sys:String x:Key="Common_Refresh">Aktualisieren</sys:String>
     <sys:String x:Key="Common_All">Alle</sys:String>
     <sys:String x:Key="Common_Browse">Durchsuchen...</sys:String>
-    <sys:String x:Key="Common_Restore">Restore</sys:String>
+    <sys:String x:Key="Common_Restore">Wiederherstellen</sys:String>
     <sys:String x:Key="Common_BackupNow">Jetzt sichern</sys:String>
     <sys:String x:Key="Common_BackupShort">Sichern</sys:String>
     <sys:String x:Key="Common_Export">Exportieren</sys:String>
     <sys:String x:Key="Common_Skip">Überspringen</sys:String>
     <sys:String x:Key="Common_Enabled">Aktiviert</sys:String>
+    <sys:String x:Key="Common_Disabled">Deaktiviert</sys:String>
     <sys:String x:Key="Common_ManageArrow">Verwalten →</sys:String>
     <sys:String x:Key="Common_ShowAll">Alle anzeigen</sys:String>
+    <sys:String x:Key="Common_SelectFolder">Ordner wählen…</sys:String>
+    <sys:String x:Key="Common_Unknown">Unbekannt</sys:String>
+    <sys:String x:Key="Common_SaveSettings">Einstellungen speichern</sys:String>
 
     <!-- Dialog standard buttons -->
     <sys:String x:Key="Dialog_OK">OK</sys:String>
@@ -47,16 +51,30 @@
     <!-- Navigation / MainWindow -->
     <sys:String x:Key="Nav_Dashboard">Dashboard</sys:String>
     <sys:String x:Key="Nav_Dashboard_Tip">Dashboard (Server-Übersicht)</sys:String>
-    <sys:String x:Key="Nav_Backups">Backups &amp; Restore</sys:String>
+    <sys:String x:Key="Nav_Backups">Backups &amp; Wiederherstellung</sys:String>
     <sys:String x:Key="Nav_Clusters">Cluster</sys:String>
     <sys:String x:Key="Nav_Clusters_Tip">Cluster-Verwaltung</sys:String>
     <sys:String x:Key="Nav_Trash">Papierkorb</sys:String>
-    <sys:String x:Key="Nav_Blueprints">Blueprints</sys:String>
+    <sys:String x:Key="Nav_Trash_Count">Papierkorb ({0})</sys:String>
+    <sys:String x:Key="Nav_Blueprints">Vorlagen (Blueprints)</sys:String>
     <sys:String x:Key="Nav_Blueprints_Tip">Blueprints &amp; Vorlagen</sys:String>
     <sys:String x:Key="Nav_Settings">Globale Einstellungen</sys:String>
     <sys:String x:Key="Nav_ServerInstances">SERVER-INSTANZEN</sys:String>
+    <sys:String x:Key="Nav_FilterAll">Alle ({0})</sys:String>
+    <sys:String x:Key="Nav_FilterOnline">Online ({0})</sys:String>
+    <sys:String x:Key="Nav_FilterOffline">Offline ({0})</sys:String>
+    <sys:String x:Key="Nav_NoInstances">Keine Instanzen angelegt</sys:String>
+    <sys:String x:Key="Nav_NoFilteredServers">Keine Server im gewählten Filter</sys:String>
+    <sys:String x:Key="Nav_CollapseSidebar">Seitenleiste einklappen</sys:String>
+    <sys:String x:Key="Nav_ExpandSidebar">Seitenleiste ausklappen</sys:String>
+    <sys:String x:Key="Nav_SteamCmdReady">SteamCMD bereit</sys:String>
+    <sys:String x:Key="Nav_SteamCmdMissing">SteamCMD fehlt</sys:String>
+    <sys:String x:Key="Nav_DataModePortable">Portabler Modus (./data)</sys:String>
+    <sys:String x:Key="Nav_DataModeLocal">LocalAppData</sys:String>
+    <sys:String x:Key="Nav_AppSubtitle">Serververwaltung</sys:String>
     <sys:String x:Key="Main_UpdateNow">Jetzt aktualisieren</sys:String>
-    <sys:String x:Key="Main_ReleaseNotes">Release Notes</sys:String>
+    <sys:String x:Key="Main_ReleaseNotes">Versionshinweise</sys:String>
+    <sys:String x:Key="Main_UpdateSource">Quelle: mrnicb/OttenHost (GitHub Releases)</sys:String>
 
     <!-- Dashboard -->
     <sys:String x:Key="Dash_Subtitle">Alle verwalteten Dedicated Server, Live-Metriken &amp; Schnellaktionen auf einen Blick</sys:String>
@@ -329,4 +347,191 @@
     <sys:String x:Key="Mc_AccessLists_SyncPending">Lokal gespeichert (Live-Sync nicht erreichbar – aktiv nach Reload/Neustart).</sys:String>
     <sys:String x:Key="Mc_AccessLists_LevelPrefix">Level {0}</sys:String>
     <sys:String x:Key="Mc_Players_ConsoleFallback">Aktualisiert: {0} ({1} Spieler via Konsolen-Tracking)</sys:String>
+
+    <!-- Dashboard Sorting, Bulk & Tooltips -->
+    <sys:String x:Key="Dash_Sort_OnlineFirst">Online zuerst</sys:String>
+    <sys:String x:Key="Dash_Sort_NameAsc">Name (A–Z)</sys:String>
+    <sys:String x:Key="Dash_Sort_GameAsc">Spiel</sys:String>
+    <sys:String x:Key="Dash_Sort_PlayersDesc">Spielerzahl</sys:String>
+    <sys:String x:Key="Dash_Bulk_UpdateAllSteam">Alle Steam-Server aktualisieren</sys:String>
+    <sys:String x:Key="Dash_Bulk_UpdateGame">Alle {0}-Server aktualisieren</sys:String>
+    <sys:String x:Key="Dash_SearchTooltip">Live-Suche nach Servername, Spiel, Map oder Cluster-Name (Strg+F)</sys:String>
+    <sys:String x:Key="Dash_ClearSearchTooltip">Suche leeren</sys:String>
+    <sys:String x:Key="Dash_SortTooltip">Sortierung (angepinnte Server bleiben immer oben)</sys:String>
+    <sys:String x:Key="Dash_Bulk_StartAllTip">Startet alle gestoppten Server im aktiven Tab gestaffelt</sys:String>
+    <sys:String x:Key="Dash_Bulk_StopAllTip">Stoppt alle laufenden Server im aktiven Tab sauber</sys:String>
+    <sys:String x:Key="Dash_Bulk_BackupAllTip">Erstellt nacheinander für jeden Server im aktiven Tab ein ZIP-Backup</sys:String>
+    <sys:String x:Key="Dash_Bulk_UpdateTip">Aktualisiert alle berechtigten SteamCMD-Server nacheinander</sys:String>
+    <sys:String x:Key="Dash_BackupNowTip">Crash-sicheres Sofort-Backup (Spielstände + Konfigurationen als ZIP)</sys:String>
+    <sys:String x:Key="Dash_PinAdd">Server oben anpinnen</sys:String>
+    <sys:String x:Key="Dash_PinRemove">Anpinnen lösen</sys:String>
+
+    <!-- Server Detail Header, Overview & Game Extras -->
+    <sys:String x:Key="Detail_KillTip">Prozess sofort beenden</sys:String>
+    <sys:String x:Key="Detail_ValidateTip">SteamCMD +app_update … validate ausführen</sys:String>
+    <sys:String x:Key="Detail_Banner_Installing">Server wird installiert…</sys:String>
+    <sys:String x:Key="Detail_Banner_Updating">SteamCMD-Update läuft…</sys:String>
+    <sys:String x:Key="Detail_SaveStatus_Saved">Alle Änderungen gespeichert</sys:String>
+    <sys:String x:Key="Detail_SaveStatus_Unsaved">Ungespeicherte Änderungen vorhanden</sys:String>
+    <sys:String x:Key="Detail_SaveStatus_SyncedAt">Synchronisiert um {0}</sys:String>
+    <sys:String x:Key="Detail_SaveStatus_SavedAt">Gespeichert um {0}</sys:String>
+    <sys:String x:Key="Detail_SaveStatus_SavedSynced">Gespeichert &amp; synchronisiert ({0})</sys:String>
+    <sys:String x:Key="Detail_FirewallTip">Legt UDP/TCP-Regeln für alle aktiven Server-Ports in der Windows-Firewall an</sys:String>
+    <sys:String x:Key="Detail_RconEnabled">RCON aktiv</sys:String>
+    <sys:String x:Key="Detail_TelnetEnabled">Telnet aktiv</sys:String>
+    <sys:String x:Key="Detail_RestApiEnabled">REST-API aktiv</sys:String>
+    <sys:String x:Key="Detail_ModsLabel">Mods (kommagetrennte Mod-IDs)</sys:String>
+    <sys:String x:Key="Detail_ClusterIdLabel">Cluster-ID (Cross-ARK)</sys:String>
+    <sys:String x:Key="Detail_ClusterDirLabel">Cluster-Ordner (-ClusterDirOverride)</sys:String>
+    <sys:String x:Key="Detail_WebAdminPortLabel">Web-Admin-Port (7DTD)</sys:String>
+    <sys:String x:Key="Detail_OpenWebAdmin">Web-Admin im Browser öffnen</sys:String>
+    <sys:String x:Key="Detail_RestApiPortLabel">REST-API-Port (Palworld)</sys:String>
+    <sys:String x:Key="Detail_ReliablePortLabel">Reliable-Port (TCP, Standard 8888)</sys:String>
+    <sys:String x:Key="Detail_SteamBranchLabel">SteamCMD-Branch (leer = Release / experimental)</sys:String>
+    <sys:String x:Key="Detail_SatisfactoryTokenLabel">Satisfactory HTTPS API-Token (optional)</sys:String>
+    <sys:String x:Key="Detail_ExtraLaunchArgsLabel">Zusätzliche Startparameter (ExtraLaunchArgs)</sys:String>
+    <sys:String x:Key="Detail_AllowSteamCmdUpdatesTip">Bei verknüpften Steam-Client-Installationen (steamapps\common) deaktivieren, um Konflikte zu vermeiden.</sys:String>
+    <sys:String x:Key="Detail_Tab_Backups">Backups</sys:String>
+    <sys:String x:Key="Detail_Tab_Mods">Mods</sys:String>
+    <sys:String x:Key="Detail_Tab_Monitoring">Monitoring &amp; Spieler</sys:String>
+
+    <!-- Weekdays -->
+    <sys:String x:Key="Day_Mon">Mo</sys:String>
+    <sys:String x:Key="Day_Tue">Di</sys:String>
+    <sys:String x:Key="Day_Wed">Mi</sys:String>
+    <sys:String x:Key="Day_Thu">Do</sys:String>
+    <sys:String x:Key="Day_Fri">Fr</sys:String>
+    <sys:String x:Key="Day_Sat">Sa</sys:String>
+    <sys:String x:Key="Day_Sun">So</sys:String>
+
+    <!-- Minecraft Java, RAM Tooltips & JVM Presets -->
+    <sys:String x:Key="Mc_JavaVersionLabel">Java-Version (Temurin LTS 17 / 21 / 25)</sys:String>
+    <sys:String x:Key="Mc_JavaOpt_Auto">Auto (empfohlen nach MC-Version)</sys:String>
+    <sys:String x:Key="Mc_JavaOpt_17">Java 17 LTS (MC 1.18 – 1.20.4)</sys:String>
+    <sys:String x:Key="Mc_JavaOpt_21">Java 21 LTS (MC 1.20.5 – 1.21.11)</sys:String>
+    <sys:String x:Key="Mc_JavaOpt_25">Java 25 LTS (MC 26.1+ / ATM11)</sys:String>
+    <sys:String x:Key="Mc_JavaRecommended">Empfohlen: Java {0} {1}</sys:String>
+    <sys:String x:Key="Mc_JavaReasonDefault">(Standard)</sys:String>
+    <sys:String x:Key="Mc_JavaReasonForVersion">(für MC {0})</sys:String>
+    <sys:String x:Key="Mc_LoaderAutoDetect">Loader wird beim Start automatisch erkannt</sys:String>
+    <sys:String x:Key="Mc_MinRamLabel">Min. RAM (-Xms MB)</sys:String>
+    <sys:String x:Key="Mc_MaxRamLabel">Max. RAM (-Xmx MB)</sys:String>
+    <sys:String x:Key="Mc_MinRamTooltip">Start-Arbeitsspeicher für die JVM in MB (z. B. 4096 = 4 GB). Tipp: Min. = Max. verhindert Speicher-Neuzuweisungen und reduziert Lag-Spikes.</sys:String>
+    <sys:String x:Key="Mc_MaxRamTooltip">Maximaler Arbeitsspeicher für die JVM in MB (z. B. 8192 = 8 GB). Richtwert: Vanilla 2–4 GB, größere Modpacks meist 6–10 GB; Min. = Max. reduziert GC-Ruckler.</sys:String>
+    <sys:String x:Key="Mc_JvmPreset_Default_Label">Standard (Keine Zusatz-Flags)</sys:String>
+    <sys:String x:Key="Mc_JvmPreset_Default_Desc">Startet ohne zusätzliche GC-Parameter (Standard-JVM oder eigene Einträge in user_jvm_args.txt). Ideal für unveränderte Vanilla-Server oder eigene Experten-Flags.</sys:String>
+    <sys:String x:Key="Mc_JvmPreset_AikarsFlags_Label">Aikar's Flags (G1GC) — Empfohlen</sys:String>
+    <sys:String x:Key="Mc_JvmPreset_AikarsFlags_Desc">Bewährtes G1GC-Tuning für Forge, NeoForge, Fabric und Paper (automatisch angepasst für &lt;12 GB bzw. ≥12 GB RAM). Beste Allround-Wahl für Stabilität und Kompatibilität.</sys:String>
+    <sys:String x:Key="Mc_JvmPreset_GenerationalZgc_Label">Generational ZGC — Minimale Lag-Spikes (Java 21+)</sys:String>
+    <sys:String x:Key="Mc_JvmPreset_GenerationalZgc_Desc">Modernes ZGC mit extrem kurzen Pausezeiten (ab Java 21; ab Java 24 automatisch ohne veraltetes Flag). Sinnvoll bei vielen Spielern und ≥8 GB RAM.</sys:String>
+    <sys:String x:Key="Mc_JvmPreset_Java25Compact_Label">Java 25 Compact Headers — Spart RAM (erzwingt Java 25)</sys:String>
+    <sys:String x:Key="Mc_JvmPreset_Java25Compact_Desc">Kombiniert ZGC mit -XX:+UseCompactObjectHeaders für spürbar weniger RAM-Verbrauch. Hinweis: Erzwingt Java 25 – ältere Modpacks (z. B. 1.18–1.20) sind damit evtl. inkompatibel.</sys:String>
+    <sys:String x:Key="Mc_EulaAccept">Minecraft EULA akzeptieren (schreibt eula=true beim Speichern/Start)</sys:String>
+    <sys:String x:Key="Mc_BootstrapBtn">Erstinstallation / startserver.bat ausführen</sys:String>
+    <sys:String x:Key="Mc_BootstrapTip">Führt FTB startserver.bat / start.bat / serverinstall_*.exe aus, um run.bat &amp; Loader-Dateien zu erzeugen</sys:String>
+    <sys:String x:Key="Mc_MigrationBtn">Welt &amp; Config aus anderem Server übernehmen</sys:String>
+    <sys:String x:Key="Mc_MigrationTip">Kopiert Welt (level-name), server.properties, Whitelist, Ops &amp; Bans verlustfrei aus einem anderen Minecraft-Server</sys:String>
+
+    <!-- Backup Tab & Status Line -->
+    <sys:String x:Key="Backup_ScheduleTitle">Backup-Zeitplan &amp; Speicherort</sys:String>
+    <sys:String x:Key="Backup_OpenFolder">Backup-Ordner öffnen</sys:String>
+    <sys:String x:Key="Backup_IntervalPreset">Intervall-Vorlage</sys:String>
+    <sys:String x:Key="Backup_Preset_15m">15 Minuten</sys:String>
+    <sys:String x:Key="Backup_Preset_30m">30 Minuten</sys:String>
+    <sys:String x:Key="Backup_Preset_1h">1 Stunde</sys:String>
+    <sys:String x:Key="Backup_Preset_6h">6 Stunden</sys:String>
+    <sys:String x:Key="Backup_Preset_24h">24 Stunden</sys:String>
+    <sys:String x:Key="Backup_Preset_Custom">Benutzerdefiniert</sys:String>
+    <sys:String x:Key="Backup_MaxBackupsKeep">Letzte X Backups behalten</sys:String>
+    <sys:String x:Key="Backup_MaxAgeDays">Max. Alter in Tagen (0 = Aus)</sys:String>
+    <sys:String x:Key="Backup_OnlyWhenRunning">Nur sichern, wenn der Server läuft</sys:String>
+    <sys:String x:Key="Backup_OnStop">Backup beim Stoppen des Servers</sys:String>
+    <sys:String x:Key="Backup_BeforeUpdate">Backup vor SteamCMD-Update</sys:String>
+    <sys:String x:Key="Backup_SaveWaitSeconds">Save-Wartezeit (Sek.):</sys:String>
+    <sys:String x:Key="Backup_FixedTimes">Feste Backup-Uhrzeiten (HH:mm):</sys:String>
+    <sys:String x:Key="Backup_FixedTimesTip">Kommagetrennte Uhrzeiten, z. B. 03:00, 15:00</sys:String>
+    <sys:String x:Key="Backup_Days">Tage:</sys:String>
+    <sys:String x:Key="Backup_CustomDirLabel">Backup-Ordner (leer = Global/Standard):</sys:String>
+    <sys:String x:Key="Backup_Status_Last">Letztes Backup:</sys:String>
+    <sys:String x:Key="Backup_Status_Next">Nächstes geplantes Backup:</sys:String>
+    <sys:String x:Key="Backup_Status_LastError">Letzter Fehler:</sys:String>
+    <sys:String x:Key="Backup_Status_None">Noch keins</sys:String>
+    <sys:String x:Key="Backup_Status_Disabled">Deaktiviert</sys:String>
+    <sys:String x:Key="Backup_Status_WhenRunning">Wenn der Server läuft</sys:String>
+    <sys:String x:Key="Backup_Status_NotScheduled">Nicht geplant</sys:String>
+    <sys:String x:Key="Backup_EmptyState">Noch keine Backups vorhanden. Erstelle links oben ein manuelles Backup oder aktiviere Auto-Backup.</sys:String>
+    <sys:String x:Key="Backup_NoteOptional">Optionale Notiz:</sys:String>
+    <sys:String x:Key="Backup_NotePlaceholderTip">z. B. Vor Bosskampf oder Mod-Wechsel</sys:String>
+    <sys:String x:Key="Backup_NoteShortTip">Kurz-Notiz</sys:String>
+    <sys:String x:Key="Backup_SaveNoteTip">Notiz speichern</sys:String>
+    <sys:String x:Key="Backup_CreateZipNow">Jetzt sichern (ZIP)</sys:String>
+    <sys:String x:Key="Backups_FilteredTip">Erstellt ein Sofort-Backup für den oben ausgewählten Server</sys:String>
+    <sys:String x:Key="Backups_EmptyGlobal">Noch keine Backups für diese Auswahl vorhanden.</sys:String>
+
+    <!-- Mods Tab -->
+    <sys:String x:Key="Mods_AsaTitle">ASA Mod-Verwaltung</sys:String>
+    <sys:String x:Key="Mods_Unsaved">Ungespeichert</sys:String>
+    <sys:String x:Key="Mods_EnableAll">Alle an</sys:String>
+    <sys:String x:Key="Mods_DisableAll">Alle aus</sys:String>
+    <sys:String x:Key="Mods_CopyIds">IDs kopieren</sys:String>
+    <sys:String x:Key="Mods_LoadMeta">Metadaten laden</sys:String>
+    <sys:String x:Key="Mods_LoadMetaTip">Offline-Katalog oder CurseForge-API-Key verwenden</sys:String>
+    <sys:String x:Key="Mods_SaveAndSync">Mods speichern &amp; synchronisieren (.bak)</sys:String>
+    <sys:String x:Key="Mods_FilterPlaceholder">Mods filtern…</sys:String>
+    <sys:String x:Key="Mods_FilterTip">Mod-Liste nach ID, Name oder Notiz filtern (Strg+F)</sys:String>
+    <sys:String x:Key="Mods_BulkIdsTip">Mod-IDs kommagetrennt oder mehrzeilig einfügen (z. B. 928597, 928793, 929420)</sys:String>
+    <sys:String x:Key="Mods_AddBulkIds">+ Bulk-IDs hinzufügen</sys:String>
+    <sys:String x:Key="Mods_ToggleTip">Mod aktivieren/deaktivieren</sys:String>
+    <sys:String x:Key="Mods_NameTip">Mod-Name (editierbar)</sys:String>
+    <sys:String x:Key="Mods_NoteTip">Eigene Notiz / Kurzbeschreibung</sys:String>
+    <sys:String x:Key="Mods_MoveUpTip">Nach oben (Ladereihenfolge)</sys:String>
+    <sys:String x:Key="Mods_MoveDownTip">Nach unten (Ladereihenfolge)</sys:String>
+    <sys:String x:Key="Mods_McTitle">Minecraft mods/ Verzeichnis</sys:String>
+    <sys:String x:Key="Mods_McFilterPlaceholder">Mods filtern (oder .jar hierhin ziehen)…</sys:String>
+    <sys:String x:Key="Mods_McFilterTip">Nach Mod-Dateiname filtern (Strg+F)</sys:String>
+    <sys:String x:Key="Mods_AddJar">.jar hinzufügen…</sys:String>
+    <sys:String x:Key="Mods_OpenFolder">mods/ öffnen</sys:String>
+    <sys:String x:Key="Mods_StatusActiveJar">Aktiv (.jar)</sys:String>
+    <sys:String x:Key="Mods_StatusDisabled">Deaktiviert</sys:String>
+    <sys:String x:Key="Mods_BtnDisable">Deaktivieren</sys:String>
+    <sys:String x:Key="Mods_BtnEnable">Aktivieren</sys:String>
+    <sys:String x:Key="Mods_AsaCountStatus">{0} Mod(s) ({1} aktiv)</sys:String>
+    <sys:String x:Key="Mods_McCountStatus">{0} aktiv, {1} deaktiviert</sys:String>
+
+    <!-- Monitoring & Players Tab -->
+    <sys:String x:Key="Mon_ChartCpu">CPU-VERLAUF (60 MIN.)</sys:String>
+    <sys:String x:Key="Mon_ChartRam">RAM-VERLAUF (60 MIN.)</sys:String>
+    <sys:String x:Key="Mon_ChartPlayers">SPIELER-VERLAUF (60 MIN.)</sys:String>
+    <sys:String x:Key="Mon_PlayersTitle">Live-Spielerliste (RCON / Telnet / REST / API)</sys:String>
+    <sys:String x:Key="Mon_PlayersRefresh">Spielerliste aktualisieren</sys:String>
+    <sys:String x:Key="Mon_BroadcastTip">Nachricht für Rundruf (Broadcast) oder Direktnachricht an Spieler</sys:String>
+    <sys:String x:Key="Mon_BroadcastSend">Nachricht an alle senden</sys:String>
+    <sys:String x:Key="Mon_PlayersEmpty">Keine Spieler online oder Liste noch nicht abgefragt.</sys:String>
+    <sys:String x:Key="Mon_PlayersNotQueried">Noch nicht abgefragt</sys:String>
+    <sys:String x:Key="Mon_PlayersOffline">Server ist offline</sys:String>
+    <sys:String x:Key="Mon_PlayersUpdated">Aktualisiert: {0} ({1} Spieler)</sys:String>
+    <sys:String x:Key="Mon_PlayersFailed">Abfrage fehlgeschlagen: {0}</sys:String>
+    <sys:String x:Key="Mon_PlayerMessage">Nachricht</sys:String>
+    <sys:String x:Key="Mon_PlayerKick">Kicken</sys:String>
+    <sys:String x:Key="Mon_PlayerBan">Bannen</sys:String>
+
+    <!-- Console Tab -->
+    <sys:String x:Key="Con_FilterTip">Logzeilen filtern (z. B. Error, Player, Rcon)</sys:String>
+    <sys:String x:Key="Con_AutoScroll">Auto-Scroll</sys:String>
+    <sys:String x:Key="Con_ExportLog">Log exportieren (.txt)</sys:String>
+    <sys:String x:Key="Con_Clear">Konsole leeren</sys:String>
+    <sys:String x:Key="Con_QuickParam">Schnellbefehl-Parameter (für Broadcast/Kick/Ban):</sys:String>
+    <sys:String x:Key="Con_InputTip">RCON/Telnet-Befehl eingeben (↑ / ↓ für Verlauf, Enter zum Senden)</sys:String>
+    <sys:String x:Key="Con_Send">RCON / Befehl senden</sys:String>
+
+    <!-- Wizard & Trash Extra -->
+    <sys:String x:Key="Wizard_NoBlueprint">— Kein Blueprint (Standardwerte) —</sys:String>
+    <sys:String x:Key="Wizard_SuggestPortsTip">Nächste freie Ports ohne Konflikt mit bestehenden Servern wählen</sys:String>
+    <sys:String x:Key="Wizard_ClusterIdOptional">Cluster-ID (optional)</sys:String>
+    <sys:String x:Key="Wizard_ClusterDirOptional">Cluster-Ordner (optional)</sys:String>
+    <sys:String x:Key="Trash_Calculating">Wird berechnet…</sys:String>
+    <sys:String x:Key="Trash_NoPath">(Kein Pfad)</sys:String>
+    <sys:String x:Key="Trash_BadgeLinked">Verknüpft (In-Place)</sys:String>
+    <sys:String x:Key="Trash_BadgeManaged">Kopie / OttenHost-verwaltet</sys:String>
+    <sys:String x:Key="Blueprints_SearchTip">Nach Blueprint-Name, Beschreibung oder Tags suchen (Strg+F)</sys:String>
 </ResourceDictionary>

@@ -3,6 +3,17 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.5.1] - 2026-12-25
+
+### Hinzugefügt & Verbessert / Added & Improved
+- **3-stufiges Server-Re-Attach (`ServerProcessManager` / `JsonDataStore` / `WindowsPortProcessInspector`):** Laufende Server werden beim App-Start nun zuverlässig über `running-servers.json` (±2 s Toleranz, Legacy-Fallback auf `runtime-state.json`), Pfad-/CommandLine-Abgleich sowie einen TCP-GamePort-Fallback für Java/Forge/NeoForge wieder eingebunden.
+- **Pre-Start-Konfigurationsabgleich & Port-Konfliktschutz (`PreStartConfigSyncService`):** Synchronisiert vor dem Start Ports, `max-players`, RCON-Einstellungen und Passwörter (geschwärzt im Log) in `server.properties`, `user_jvm_args.txt` (inkl. Java-21/25-Guard) und bestehende ASA-/Palworld-/7DTD-/Satisfactory-Configs. Fremde Prozesse auf dem Ziel-GamePort blockieren den Start mit einer klaren Meldung (Port, Prozessname, PID).
+- **Minecraft-Admin-StdIn-Fallback (`PlayerAdminService`):** Broadcast, Kick, Ban und Zugriffslisten-Live-Sync (`ExecuteMinecraftAdminCommandAsync`) fallen bei deaktiviertem oder nicht erreichbarem RCON automatisch auf `StandardInput` zurück und liefern ansonsten eine verständliche Fehlermeldung.
+- **Auto-Backup-Fix & Minecraft-sichere Live-Backups (`BackupService` / `AutomationSchedulerService`):** Verhindert verlorene Zeitpläne nach App-Neustarts durch Uptime-Anchoring (`StartedAt`), ergänzt Retry-Cooldown (5 Min.), `BackupScheduleStatus` sowie Überlappungsschutz. Laufende Minecraft-Backups senden `save-off` → `save-all` → garantiert `save-on` im `finally`-Block und überspringen `session.lock`/`*.lock`/`*.lck` sowie gesperrte Dateien.
+- **Backup-Tab-Statuszeile & SteamCMD-Sichtbarkeit:** Zeigt im Backup-Tab nun *Letztes Backup*, *Nächstes geplantes Backup* und ggf. *Letzter Fehler* sowie einen sauberen Leerzustand an; `Backup vor SteamCMD-Update` wird für Nicht-Steam-Spiele ausgeblendet.
+- **JVM-Preset-Info-Box & RAM-Tooltips:** Beschreibende, lokalisierte Dropdown-Labels plus dynamische 1–2-zeilige Info-Box unterhalb der JVM-Preset-Auswahl (inkl. Java-25-Hinweis für ältere Modpacks) sowie praxisnahe Tooltips für Min./Max. RAM in `ServerDetailView` und `NewServerWizardWindow`.
+- **Einheitliche Lokalisierung (DE/EN-Bereinigung):** Vollständiger Abgleich von `Strings.de.xaml` und `Strings.en.xaml` (100 % Key-Parität), Live-Sprachumschaltung ohne gemischte Texte in Sidebar, Dashboard, Server-Details, Backup-, Mod-, Monitoring- und Konsolen-Tab sowie in den Dialogen und ViewModels.
+
 ## [0.5.0] - 2026-12-25
 
 ### Hinzugefügt & Verbessert / Added & Improved

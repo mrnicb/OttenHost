@@ -26,7 +26,13 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
     private CancellationTokenSource? _mcBuildsCts;
 
     public IReadOnlyList<IGameDefinition> AvailableGames { get; }
-    public IReadOnlyList<MinecraftJvmPresetOption> JvmPresetOptions => MinecraftJvmPresets.All;
+    public IReadOnlyList<MinecraftJvmPresetOption> JvmPresetOptions =>
+    [
+        new(MinecraftJvmPresets.Default, Loc.Get("Mc_JvmPreset_Default_Label"), Loc.Get("Mc_JvmPreset_Default_Desc")),
+        new(MinecraftJvmPresets.AikarsFlags, Loc.Get("Mc_JvmPreset_AikarsFlags_Label"), Loc.Get("Mc_JvmPreset_AikarsFlags_Desc")),
+        new(MinecraftJvmPresets.GenerationalZgc, Loc.Get("Mc_JvmPreset_GenerationalZgc_Label"), Loc.Get("Mc_JvmPreset_GenerationalZgc_Desc")),
+        new(MinecraftJvmPresets.Java25Compact, Loc.Get("Mc_JvmPreset_Java25Compact_Label"), Loc.Get("Mc_JvmPreset_Java25Compact_Desc"))
+    ];
     public IReadOnlyList<MinecraftLoaderType> AvailableMinecraftLoaders { get; } = Enum.GetValues<MinecraftLoaderType>();
     public ObservableCollection<string> AvailableMaps { get; } = [];
     public ObservableCollection<string> AvailableMinecraftVersions { get; } = [];
@@ -34,7 +40,7 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
     public ObservableCollection<ServerBlueprint> AvailableBlueprints { get; } = [];
     public ObservableCollection<string> InstallLogs { get; } = [];
 
-    private static readonly ServerBlueprint NoBlueprintSentinel = new() { Id = string.Empty, Name = "— Kein Blueprint (Standardwerte) —" };
+    private readonly ServerBlueprint _noBlueprintSentinel = new() { Id = string.Empty, Name = Loc.Get("Wizard_NoBlueprint") };
 
     [ObservableProperty] private IGameDefinition _selectedGame;
     [ObservableProperty] private ServerBlueprint? _selectedBlueprint;
@@ -145,10 +151,10 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
         OnPropertyChanged(nameof(SupportsSatisfactoryApi));
 
         AvailableBlueprints.Clear();
-        AvailableBlueprints.Add(NoBlueprintSentinel);
+        AvailableBlueprints.Add(_noBlueprintSentinel);
         foreach (var bp in _main.BlueprintService.ListBlueprints(game.Id))
             AvailableBlueprints.Add(bp);
-        SelectedBlueprint = NoBlueprintSentinel;
+        SelectedBlueprint = _noBlueprintSentinel;
     }
 
     public bool SupportsMods => SelectedGame.SupportsMods;
@@ -292,12 +298,12 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
         }
     }
 
-    public IReadOnlyList<ServerCardViewModel.JavaOptionItem> JavaVersionOptions { get; } =
+    public IReadOnlyList<ServerCardViewModel.JavaOptionItem> JavaVersionOptions =>
     [
-        new(0, "Auto (17 / 21 / 25 je nach MC-Version)"),
-        new(17, "Java 17 LTS (MC 1.18 – 1.20.4)"),
-        new(21, "Java 21 LTS (MC 1.20.5 – 1.21.11)"),
-        new(25, "Java 25 LTS (MC 26.1+ / ATM11)")
+        new(0, Loc.Get("Mc_JavaOpt_Auto")),
+        new(17, Loc.Get("Mc_JavaOpt_17")),
+        new(21, Loc.Get("Mc_JavaOpt_21")),
+        new(25, Loc.Get("Mc_JavaOpt_25"))
     ];
     public IReadOnlyList<string> SteamBranchOptions { get; } = ["", "experimental"];
 

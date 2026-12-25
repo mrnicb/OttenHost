@@ -123,7 +123,7 @@
                                         Style="{StaticResource SecondaryOutlineButtonStyle}"
                                         Command="{Binding SuggestFreePortsCommand}"
                                         VerticalAlignment="Bottom"
-                                        ToolTip="Nächste freie Ports ohne Konflikt mit bestehenden Servern wählen" />
+                                        ToolTip="{DynamicResource Wizard_SuggestPortsTip}" />
                             </Grid>
 
                             <Grid Margin="0,0,0,10">
@@ -143,7 +143,7 @@
                             </Grid>
 
                             <StackPanel Visibility="{Binding SupportsMods, Converter={StaticResource BoolToVis}}" Margin="0,2,0,10">
-                                <TextBlock Text="Mods (kommagetrennte Mod-IDs)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                <TextBlock Text="{DynamicResource Detail_ModsLabel}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
                                 <TextBox Text="{Binding Mods}" />
                             </StackPanel>
 
@@ -154,11 +154,11 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
-                                    <TextBlock Text="Cluster-ID (optional)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                    <TextBlock Text="{DynamicResource Wizard_ClusterIdOptional}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
                                     <TextBox Text="{Binding ClusterId}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Text="Cluster-Ordner (optional)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                    <TextBlock Text="{DynamicResource Wizard_ClusterDirOptional}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
                                     <TextBox Text="{Binding ClusterDirectory}" />
                                 </StackPanel>
                             </Grid>
@@ -170,11 +170,11 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
-                                    <TextBlock Text="Reliable-Port (TCP, Standard 8888)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                    <TextBlock Text="{DynamicResource Detail_ReliablePortLabel}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
                                     <TextBox Text="{Binding ReliablePort}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Text="SteamCMD-Branch (leer = Release, oder experimental)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                    <TextBlock Text="{DynamicResource Detail_SteamBranchLabel}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
                                     <ComboBox ItemsSource="{Binding SteamBranchOptions}" SelectedItem="{Binding SteamBetaBranch}" IsEditable="True" />
                                 </StackPanel>
                             </Grid>
@@ -189,16 +189,16 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="Java-Version (Temurin 17 / 21 / 25)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                        <TextBlock Text="{DynamicResource Mc_JavaVersionLabel}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
                                         <ComboBox ItemsSource="{Binding JavaVersionOptions}" DisplayMemberPath="Label" SelectedValuePath="MajorVersion" SelectedValue="{Binding JavaMajorVersion}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <TextBlock Text="Min. RAM (-Xms MB)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
-                                        <TextBox Text="{Binding MinRamMb}" />
+                                        <TextBlock Text="{DynamicResource Mc_MinRamLabel}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                        <TextBox Text="{Binding MinRamMb}" ToolTip="{DynamicResource Mc_MinRamTooltip}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="4">
-                                        <TextBlock Text="Max. RAM (-Xmx MB)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
-                                        <TextBox Text="{Binding MaxRamMb}" />
+                                        <TextBlock Text="{DynamicResource Mc_MaxRamLabel}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                        <TextBox Text="{Binding MaxRamMb}" ToolTip="{DynamicResource Mc_MaxRamTooltip}" />
                                     </StackPanel>
                                 </Grid>
 
@@ -208,13 +208,21 @@
                                               DisplayMemberPath="Label"
                                               SelectedValuePath="Key"
                                               SelectedValue="{Binding JvmPreset}"
-                                              ToolTip="{Binding SelectedJvmPresetDescription}" />
-                                    <TextBlock Text="{Binding SelectedJvmPresetDescription}"
-                                               FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"
-                                               Margin="0,4,0,0" TextWrapping="Wrap" />
+                                              ToolTip="{DynamicResource Mc_JvmPresetTooltip}" />
+                                    <Border Background="#111C30"
+                                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="6"
+                                            Padding="10,7"
+                                            Margin="0,6,0,0">
+                                        <TextBlock Text="{Binding SelectedJvmPresetDescription}"
+                                                   FontSize="11.5"
+                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   TextWrapping="Wrap" />
+                                    </Border>
                                 </StackPanel>
 
-                                <CheckBox Content="Minecraft EULA akzeptieren (schreibt eula=true beim Start)"
+                                <CheckBox Content="{DynamicResource Mc_EulaAccept}"
                                           IsChecked="{Binding EulaAccepted}" Foreground="{StaticResource TextBodyBrush}"
                                           Margin="0,0,0,10" />
 

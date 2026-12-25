@@ -15,7 +15,11 @@ public partial class ServerDetailView : UserControl
     private void ProfileSetting_OnChanged(object sender, RoutedEventArgs e)
     {
         if (IsLoaded && sender is UIElement el && el.IsKeyboardFocusWithin && DataContext is ServerCardViewModel vm)
+        {
             vm.MarkProfileDirty();
+            if (e.OriginalSource is CheckBox)
+                vm.RefreshBackupStatus();
+        }
     }
 
     private void MapComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)

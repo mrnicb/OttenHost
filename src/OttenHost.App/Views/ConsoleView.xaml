@@ -21,13 +21,13 @@
                 </Grid.ColumnDefinitions>
 
                 <TextBox Text="{Binding LogFilter, UpdateSourceTrigger=PropertyChanged}"
-                         ToolTip="Logzeilen filtern (z.B. Error, Player, Rcon)"
+                         ToolTip="{DynamicResource Con_FilterTip}"
                          Margin="0,0,12,0" />
-                <CheckBox Grid.Column="1" Content="Auto-Scroll" IsChecked="{Binding AutoScrollLogs}"
+                <CheckBox Grid.Column="1" Content="{DynamicResource Con_AutoScroll}" IsChecked="{Binding AutoScrollLogs}"
                           Foreground="{StaticResource TextBodyBrush}" Margin="0,0,14,0" VerticalAlignment="Center" />
-                <Button Grid.Column="2" Content="Log exportieren (.txt)" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                <Button Grid.Column="2" Content="{DynamicResource Con_ExportLog}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                         Command="{Binding ExportConsoleLogCommand}" Margin="0,0,8,0" />
-                <Button Grid.Column="3" Content="Konsole leeren" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                <Button Grid.Column="3" Content="{DynamicResource Con_Clear}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                         Command="{Binding ClearConsoleCommand}" />
             </Grid>
         </Border>
@@ -40,7 +40,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="Schnellbefehl-Parameter (für Broadcast/Kick/Ban):"
+                    <TextBlock Text="{DynamicResource Con_QuickParam}"
                                Foreground="{StaticResource TextMutedBrush}" FontWeight="SemiBold"
                                VerticalAlignment="Center" Margin="0,0,12,0" />
                     <TextBox Grid.Column="1" Text="{Binding QuickCommandArg, UpdateSourceTrigger=PropertyChanged}" />
@@ -107,10 +107,10 @@
             <TextBox x:Name="CommandInputBox"
                      Text="{Binding ConsoleInput, UpdateSourceTrigger=PropertyChanged}"
                      FontFamily="Consolas"
-                     ToolTip="RCON/Telnet-Befehl eingeben (↑ / ↓ für Befehlshistorie, Enter zum Senden)"
+                     ToolTip="{DynamicResource Con_InputTip}"
                      PreviewKeyDown="CommandInputBox_OnPreviewKeyDown"
                      Margin="0,0,10,0" />
-            <Button Grid.Column="1" Content="RCON / Befehl senden" Style="{StaticResource PrimaryButtonStyle}"
+            <Button Grid.Column="1" Content="{DynamicResource Con_Send}" Style="{StaticResource PrimaryButtonStyle}"
                     Command="{Binding SendConsoleCommandCommand}" />
         </Grid>
     </Grid>

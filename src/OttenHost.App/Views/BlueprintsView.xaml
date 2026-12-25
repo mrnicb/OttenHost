@@ -50,7 +50,7 @@
                     </StackPanel>
 
                     <TextBox x:Name="BlueprintSearchBox" Grid.Column="1" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                             ToolTip="Nach Blueprint-Name, Beschreibung oder Tags suchen (Ctrl+F)" />
+                             ToolTip="{DynamicResource Blueprints_SearchTip}" />
                 </Grid>
             </Border>
 

@@ -50,7 +50,7 @@
                         Style="{StaticResource PrimaryButtonStyle}"
                         Command="{Binding CreateBackupForFilteredServerCommand}"
                         IsEnabled="{Binding CanBackupFilteredServer}"
-                        ToolTip="Erstellt ein Sofort-Backup für den oben ausgewählten Server"
+                        ToolTip="{DynamicResource Backups_FilteredTip}"
                         Padding="16,7" />
             </Grid>
         </Border>
@@ -87,6 +87,15 @@
                         <TextBlock Grid.Column="6" Text="{DynamicResource Backups_Col_Actions}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" />
                     </Grid>
                 </Border>
+
+                <TextBlock Grid.Row="1"
+                           Text="{DynamicResource Backups_EmptyGlobal}"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           FontSize="12.5"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Margin="20"
+                           Visibility="{Binding AllBackups.Count, Converter={StaticResource ZeroToVis}}" />
 
                 <ListView Grid.Row="1" ItemsSource="{Binding AllBackups}"
                           Background="Transparent" BorderThickness="0"

@@ -193,7 +193,8 @@ public partial class MainWindow : Window
         {
             var tab = FindVisibleVisualChild<TabControl>(this);
             var header = (tab?.SelectedItem as TabItem)?.Header?.ToString() ?? string.Empty;
-            if (header.Contains("Konfiguration", StringComparison.OrdinalIgnoreCase))
+            if (header.Contains("Konfiguration", StringComparison.OrdinalIgnoreCase) ||
+                header.Contains("Configuration", StringComparison.OrdinalIgnoreCase))
             {
                 server.ConfigEditor.SaveConfigCommand.Execute(null);
                 return true;

@@ -191,12 +191,12 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     private readonly ConcurrentDictionary<string, (ServerStatus Status, int? Players)> _lastStateSnapshot = new(StringComparer.OrdinalIgnoreCase);
 
     public sealed record DashboardSortOption(string Key, string Label);
-    public IReadOnlyList<DashboardSortOption> DashboardSortOptions { get; } =
+    public IReadOnlyList<DashboardSortOption> DashboardSortOptions =>
     [
-        new("OnlineFirst", "Online zuerst"),
-        new("NameAsc", "Name (A–Z)"),
-        new("GameAsc", "Spiel"),
-        new("PlayersDesc", "Spielerzahl")
+        new("OnlineFirst", Loc.Get("Dash_Sort_OnlineFirst")),
+        new("NameAsc", Loc.Get("Dash_Sort_NameAsc")),
+        new("GameAsc", Loc.Get("Dash_Sort_GameAsc")),
+        new("PlayersDesc", Loc.Get("Dash_Sort_PlayersDesc"))
     ];
 
     [ObservableProperty] private AppSettings _settings;
@@ -206,7 +206,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     [ObservableProperty] private bool _isToastVisible;
     [ObservableProperty] private string _toastMessage = string.Empty;
     [ObservableProperty] private bool _isSteamCmdInstalled;
-    [ObservableProperty] private string _discordBotStatus = "Deaktiviert";
+    [ObservableProperty] private string _discordBotStatus = Loc.Get("Common_Disabled");
 
     public ObservableCollection<BackgroundJobItemViewModel> ActiveBackgroundJobs { get; } = [];
     public bool HasActiveBackgroundJobs => ActiveBackgroundJobs.Count > 0;
@@ -229,9 +229,9 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     public bool IsFilterAll => SidebarFilter == SidebarServerFilter.All;
     public bool IsFilterOnline => SidebarFilter == SidebarServerFilter.Online;
     public bool IsFilterOffline => SidebarFilter == SidebarServerFilter.Offline;
-    public string FilterAllLabel => $"Alle ({Servers.Count})";
-    public string FilterOnlineLabel => $"Online ({Servers.Count(IsOnlineForFilter)})";
-    public string FilterOfflineLabel => $"Offline ({Servers.Count(s => !IsOnlineForFilter(s))})";
+    public string FilterAllLabel => Loc.Format("Nav_FilterAll", Servers.Count);
+    public string FilterOnlineLabel => Loc.Format("Nav_FilterOnline", Servers.Count(IsOnlineForFilter));
+    public string FilterOfflineLabel => Loc.Format("Nav_FilterOffline", Servers.Count(s => !IsOnlineForFilter(s)));
     public bool HasNoFilteredServers => TotalServersCount > 0 && ServerGroups.Count == 0;
 
     public bool HasPortConflicts => PortConflictsCount > 0;
@@ -260,14 +260,14 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     [NotifyPropertyChangedFor(nameof(SidebarExpandToolTip))]
     private bool _isSidebarCollapsed;
     [ObservableProperty] private double _sidebarWidth = 264;
-    public string SidebarExpandToolTip => IsSidebarCollapsed ? "Sidebar ausklappen" : "Sidebar einklappen";
+    public string SidebarExpandToolTip => IsSidebarCollapsed ? Loc.Get("Nav_ExpandSidebar") : Loc.Get("Nav_CollapseSidebar");
 
     [ObservableProperty] private bool _isAppUpdateAvailable;
     [ObservableProperty] private string _availableUpdateBannerText = string.Empty;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAvailableUpdateNotes))]
     private string _availableUpdateNotesPreview = string.Empty;
-    [ObservableProperty] private string _appUpdateStatusText = "Quelle: mrnicb/OttenHost (GitHub Releases)";
+    [ObservableProperty] private string _appUpdateStatusText = Loc.Get("Main_UpdateSource");
     public AppUpdateInfo? AvailableUpdateInfo { get; private set; }
     public bool HasAvailableUpdateNotes => !string.IsNullOrWhiteSpace(AvailableUpdateNotesPreview);
     public bool IsDashboardCardView => !IsDashboardTableView;
@@ -281,7 +281,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     public bool IsSettingsActive => CurrentSection == NavSection.Settings;
     public int TrashCount => TrashedServers.Count;
     public bool HasTrashedServers => TrashedServers.Count > 0;
-    public string TrashNavLabel => TrashCount > 0 ? $"Papierkorb ({TrashCount})" : "Papierkorb";
+    public string TrashNavLabel => TrashCount > 0 ? Loc.Format("Nav_Trash_Count", TrashCount) : Loc.Get("Nav_Trash");
     public bool HasBulkActionsForCurrentTab => FilteredDashboardServers.Count > 0;
     public bool CanBulkUpdateCurrentTab
     {
@@ -299,15 +299,15 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         get
         {
             if (string.Equals(SelectedDashboardGameTab, "ALL", StringComparison.OrdinalIgnoreCase))
-                return "Alle Steam-Server updaten";
+                return Loc.Get("Dash_Bulk_UpdateAllSteam");
 
             var activeTab = DashboardGameTabs.FirstOrDefault(t => string.Equals(t.GameId, SelectedDashboardGameTab, StringComparison.OrdinalIgnoreCase));
-            var shortName = string.IsNullOrWhiteSpace(activeTab?.ShortName) ? "Spiel" : activeTab.ShortName;
-            return $"Alle {shortName}-Server updaten";
+            var shortName = string.IsNullOrWhiteSpace(activeTab?.ShortName) ? "Steam" : activeTab.ShortName;
+            return Loc.Format("Dash_Bulk_UpdateGame", shortName);
         }
     }
-    public string DataModeBadge => Paths.IsPortable ? "Portabler Modus (./data)" : "LocalAppData";
-    public string SteamCmdStatusText => IsSteamCmdInstalled ? "SteamCMD Bereit" : "SteamCMD fehlt";
+    public string DataModeBadge => Paths.IsPortable ? Loc.Get("Nav_DataModePortable") : Loc.Get("Nav_DataModeLocal");
+    public string SteamCmdStatusText => IsSteamCmdInstalled ? Loc.Get("Nav_SteamCmdReady") : Loc.Get("Nav_SteamCmdMissing");
     public sealed record UiLanguageOption(string Code, string Label);
     public IReadOnlyList<UiLanguageOption> UiLanguageOptions { get; } =
     [
@@ -335,8 +335,21 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
             OnPropertyChanged(nameof(SteamCmdStatusText));
             OnPropertyChanged(nameof(DataModeBadge));
             OnPropertyChanged(nameof(BulkUpdateButtonLabel));
+            OnPropertyChanged(nameof(TrashNavLabel));
+            OnPropertyChanged(nameof(SidebarExpandToolTip));
+            OnPropertyChanged(nameof(DashboardSortOptions));
+            if (!IsAppUpdateAvailable && AvailableUpdateInfo is null)
+                AppUpdateStatusText = Loc.Get("Main_UpdateSource");
+            if (!Settings.DiscordBot.Enabled)
+                DiscordBotStatus = Loc.Get("Common_Disabled");
+
+            var allTab = DashboardGameTabs.FirstOrDefault(t => string.Equals(t.GameId, "ALL", StringComparison.OrdinalIgnoreCase));
+            allTab?.SetDisplayName(Loc.Get("Common_All"));
+
             foreach (var srv in Servers)
                 srv.NotifyStatusLocalized();
+            foreach (var item in TrashedServers)
+                item.NotifyLocalized();
         }
     }
 
@@ -395,8 +408,14 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         TelemetryHistory = new TelemetryHistoryService(Paths);
         TelemetryHistory.RotateOldFiles();
         RemoteAdmin = new RemoteAdminRouter();
-        PlayerAdmin = new PlayerAdminService(RemoteAdmin);
-        BackupService = new BackupService(Paths, () => Settings, RemoteAdmin);
+        ServerProcessManager? processManagerRef = null;
+        Task<bool> TrySendConsoleCommandAsync(string serverId, string command, CancellationToken ct)
+            => processManagerRef is not null
+                ? processManagerRef.TrySendConsoleCommandAsync(serverId, command, ct)
+                : Task.FromResult(false);
+
+        PlayerAdmin = new PlayerAdminService(RemoteAdmin, TrySendConsoleCommandAsync);
+        BackupService = new BackupService(Paths, () => Settings, RemoteAdmin, TrySendConsoleCommandAsync);
         ServerImportService = new ServerImportService();
         PortConflictService = new PortConflictService();
         DuplicateService = new ServerDuplicateService(Paths, PortConflictService, ProfileConfigSync, () => Settings);
@@ -418,6 +437,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
             JavaRuntime,
             BackgroundTasks,
             TelemetryHistory);
+        processManagerRef = ProcessManager;
 
         Clusters = new ClustersViewModel(
             Paths,
@@ -454,7 +474,8 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
             BackupService,
             RemoteAdmin,
             SteamCmd,
-            DiscordWebhook);
+            DiscordWebhook,
+            getServerState: p => ProcessManager.GetState(p));
 
         HangWatchdog = new HangWatchdogService(
             () => Servers.Select(s => s.Profile).ToList(),
@@ -487,6 +508,14 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
             {
                 Servers.FirstOrDefault(s => s.Id == serverId)?.RefreshBackups();
                 RefreshAllBackups();
+            });
+        };
+        Scheduler.BackupFailed += (serverId, error) =>
+        {
+            AppLog.Warn("Backup", $"Geplantes Backup fehlgeschlagen ({serverId}): {error}");
+            _dispatcher.InvokeAsync(() =>
+            {
+                Servers.FirstOrDefault(s => s.Id == serverId)?.RefreshBackupStatus();
             });
         };
 
@@ -1260,7 +1289,9 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
                 RebuildServerGroups();
             },
             openMinecraftLoaderInstall: OpenMinecraftLoaderInstallForServer,
-            minecraftAccessList: MinecraftAccessList);
+            minecraftAccessList: MinecraftAccessList,
+            getBackupStatus: p => Scheduler.GetBackupStatus(p),
+            recordManualBackup: (id, createdAt) => Scheduler.RecordManualBackup(id, createdAt));
 
         return cardRef;
     }
@@ -1624,7 +1655,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
 
         DashboardGameTabs.Add(new DashboardGameTabViewModel(
             gameId: "ALL",
-            displayName: "Alle",
+            displayName: Loc.Get("Common_All"),
             shortName: "Steam",
             accentHex: "#3B82F6",
             usesSteamCmd: hasSteamCmdServer,
@@ -1820,7 +1851,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
                     try
                     {
                         var prog = new Progress<double>(pct => reporter.Report(basePct + slice * (pct / 100.0), $"{prefix} ({pct:F0}%)"));
-                        await BackupService.CreateBackupAsync(
+                        var entry = await BackupService.CreateBackupAsync(
                             card.Profile,
                             card.Game,
                             trigger: "Manuell",
@@ -1829,6 +1860,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
                             progress: prog,
                             cancellationToken: ct).ConfigureAwait(false);
 
+                        Scheduler.RecordManualBackup(card.Id, entry.CreatedAt);
                         succeeded++;
                         await _dispatcher.InvokeAsync(card.RefreshBackups);
                     }

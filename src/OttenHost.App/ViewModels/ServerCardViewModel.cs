@@ -7,6 +7,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OttenHost.Core.Games;
 using OttenHost.Core.Models;
+using OttenHost.Localization;
+using OttenHost.Services.Automation;
 using OttenHost.Services.Backup;
 using OttenHost.Services.Config;
 using OttenHost.Services.Firewall;
@@ -41,6 +43,8 @@ public sealed partial class ServerCardViewModel : ObservableObject
     private readonly Action<ServerCardViewModel>? _openMinecraftMigration;
     private readonly Action<ServerCardViewModel>? _openMinecraftLoaderInstall;
     private readonly Action? _onPinChanged;
+    private readonly Func<ServerProfile, BackupScheduleStatus>? _getBackupStatus;
+    private readonly Action<string, DateTimeOffset?>? _recordManualBackup;
     private readonly ConcurrentQueue<LogLine> _pendingLogs = new();
     private int _logFlushScheduled;
     private SteamCmdProgress? _pendingSteamCmdProgress;
@@ -49,14 +53,20 @@ public sealed partial class ServerCardViewModel : ObservableObject
     private bool _isStartInProgress;
 
     public sealed record JavaOptionItem(int MajorVersion, string Label);
-    public IReadOnlyList<JavaOptionItem> JavaVersionOptions { get; } =
+    public IReadOnlyList<JavaOptionItem> JavaVersionOptions =>
     [
-        new(0, "Auto (Empfohlen nach MC-Version)"),
-        new(17, "Java 17 LTS (MC 1.18 – 1.20.4)"),
-        new(21, "Java 21 LTS (MC 1.20.5 – 1.21.11)"),
-        new(25, "Java 25 LTS (MC 26.1+ / ATM11)")
+        new(0, Loc.Get("Mc_JavaOpt_Auto")),
+        new(17, Loc.Get("Mc_JavaOpt_17")),
+        new(21, Loc.Get("Mc_JavaOpt_21")),
+        new(25, Loc.Get("Mc_JavaOpt_25"))
     ];
-    public IReadOnlyList<MinecraftJvmPresetOption> JvmPresetOptions => MinecraftJvmPresets.All;
+    public IReadOnlyList<MinecraftJvmPresetOption> JvmPresetOptions =>
+    [
+        new(MinecraftJvmPresets.Default, Loc.Get("Mc_JvmPreset_Default_Label"), Loc.Get("Mc_JvmPreset_Default_Desc")),
+        new(MinecraftJvmPresets.AikarsFlags, Loc.Get("Mc_JvmPreset_AikarsFlags_Label"), Loc.Get("Mc_JvmPreset_AikarsFlags_Desc")),
+        new(MinecraftJvmPresets.GenerationalZgc, Loc.Get("Mc_JvmPreset_GenerationalZgc_Label"), Loc.Get("Mc_JvmPreset_GenerationalZgc_Desc")),
+        new(MinecraftJvmPresets.Java25Compact, Loc.Get("Mc_JvmPreset_Java25Compact_Label"), Loc.Get("Mc_JvmPreset_Java25Compact_Desc"))
+    ];
     public IReadOnlyList<string> SteamBranchOptions { get; } = ["", "experimental"];
 
     public string SelectedJvmPreset
@@ -103,9 +113,49 @@ public sealed partial class ServerCardViewModel : ObservableObject
     [ObservableProperty] private string? _activeSteamCmdJobId;
 
     public string SteamCmdPercentDisplay => IsSteamCmdIndeterminate ? "…" : SteamCmdService.FormatPercent(SteamCmdProgressPercent);
-    public string SteamCmdBannerTitle => IsInstalling ? "Server wird installiert…" : "SteamCMD-Update läuft…";
+    public string SteamCmdBannerTitle => IsInstalling ? Loc.Get("Detail_Banner_Installing") : Loc.Get("Detail_Banner_Updating");
     public bool CanCancelSteamCmdJob => IsSteamCmdBusy && !string.IsNullOrWhiteSpace(ActiveSteamCmdJobId);
     public bool SecretNeedsReentry => Profile.SecretNeedsReentry;
+
+    [ObservableProperty] private string _lastBackupDisplay = Loc.Get("Backup_Status_None");
+    [ObservableProperty] private string _nextBackupDisplay = Loc.Get("Backup_Status_Disabled");
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLastBackupError))]
+    private string _lastBackupError = string.Empty;
+    public bool HasLastBackupError => !string.IsNullOrWhiteSpace(LastBackupError);
+    public bool HasBackups => Backups.Count > 0;
+    public bool HasNoBackups => Backups.Count == 0;
+
+    public void RefreshBackupStatus()
+    {
+        var status = _getBackupStatus?.Invoke(Profile);
+        var lastUtc = status?.LastBackupUtc ?? Backups.FirstOrDefault()?.CreatedAt.ToUniversalTime();
+
+        LastBackupDisplay = lastUtc.HasValue
+            ? lastUtc.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+            : Loc.Get("Backup_Status_None");
+
+        if (!Profile.BackupSchedule.Enabled)
+        {
+            NextBackupDisplay = Loc.Get("Backup_Status_Disabled");
+        }
+        else if (status?.NextBackupUtc is { } nextUtc)
+        {
+            NextBackupDisplay = nextUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+        }
+        else if (Profile.BackupSchedule.OnlyWhenRunning && Status != ServerStatus.Online)
+        {
+            NextBackupDisplay = Loc.Get("Backup_Status_WhenRunning");
+        }
+        else
+        {
+            NextBackupDisplay = Loc.Get("Backup_Status_NotScheduled");
+        }
+
+        LastBackupError = status?.LastError ?? string.Empty;
+        OnPropertyChanged(nameof(HasBackups));
+        OnPropertyChanged(nameof(HasNoBackups));
+    }
 
     public void NotifyStatusLocalized()
     {
@@ -113,6 +163,24 @@ public sealed partial class ServerCardViewModel : ObservableObject
         OnPropertyChanged(nameof(WhitelistTabHeader));
         OnPropertyChanged(nameof(OpsTabHeader));
         OnPropertyChanged(nameof(BansTabHeader));
+        OnPropertyChanged(nameof(JvmPresetOptions));
+        OnPropertyChanged(nameof(SelectedJvmPreset));
+        OnPropertyChanged(nameof(SelectedJvmPresetDescription));
+        OnPropertyChanged(nameof(JavaVersionOptions));
+        OnPropertyChanged(nameof(BackupIntervalPresets));
+        OnPropertyChanged(nameof(SelectedBackupIntervalPreset));
+        OnPropertyChanged(nameof(RecommendedJavaDisplay));
+        OnPropertyChanged(nameof(MinecraftLoaderInfoDisplay));
+        OnPropertyChanged(nameof(PinButtonToolTip));
+        OnPropertyChanged(nameof(SteamCmdBannerTitle));
+        ProfileSaveStatus = HasUnsavedProfileChanges ? Loc.Get("Detail_SaveStatus_Unsaved") : Loc.Get("Detail_SaveStatus_Saved");
+        if (SupportsMods)
+            ModStatusMessage = Loc.Format("Mods_AsaCountStatus", AsaModItems.Count, AsaModItems.Count(m => m.Enabled));
+        else if (SupportsJavaRuntime)
+            ModStatusMessage = Loc.Format("Mods_McCountStatus", MinecraftMods.Count(m => m.IsEnabled), MinecraftMods.Count(m => !m.IsEnabled));
+        if (!HasOnlinePlayers && !IsRefreshingPlayers)
+            LastPlayerRefreshDisplay = IsRunningOrStarting ? Loc.Get("Mon_PlayersNotQueried") : Loc.Get("Mon_PlayersOffline");
+        RefreshBackupStatus();
     }
 
     [ObservableProperty] private string _logFilter = string.Empty;
@@ -122,17 +190,17 @@ public sealed partial class ServerCardViewModel : ObservableObject
     [ObservableProperty] private string _quickCommandArg = string.Empty;
     [ObservableProperty] private string _newBackupNote = string.Empty;
     [ObservableProperty] private bool _hasUnsavedProfileChanges;
-    [ObservableProperty] private string _profileSaveStatus = "Alle Änderungen gespeichert";
+    [ObservableProperty] private string _profileSaveStatus = Loc.Get("Detail_SaveStatus_Saved");
 
     public sealed record BackupIntervalPreset(string Label, int Minutes);
-    public IReadOnlyList<BackupIntervalPreset> BackupIntervalPresets { get; } =
+    public IReadOnlyList<BackupIntervalPreset> BackupIntervalPresets =>
     [
-        new("15 Minuten", 15),
-        new("30 Minuten", 30),
-        new("1 Stunde", 60),
-        new("6 Stunden", 360),
-        new("24 Stunden", 1440),
-        new("Benutzerdefiniert", -1)
+        new(Loc.Get("Backup_Preset_15m"), 15),
+        new(Loc.Get("Backup_Preset_30m"), 30),
+        new(Loc.Get("Backup_Preset_1h"), 60),
+        new(Loc.Get("Backup_Preset_6h"), 360),
+        new(Loc.Get("Backup_Preset_24h"), 1440),
+        new(Loc.Get("Backup_Preset_Custom"), -1)
     ];
 
     public BackupIntervalPreset SelectedBackupIntervalPreset
@@ -147,6 +215,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(BackupIntervalMinutes));
                 _saveProfiles();
+                RefreshBackupStatus();
             }
         }
     }
@@ -162,6 +231,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(SelectedBackupIntervalPreset));
                 _saveProfiles();
+                RefreshBackupStatus();
             }
         }
     }
@@ -206,7 +276,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
         }
     }
 
-    public string PinButtonToolTip => IsPinned ? "Anpinnen lösen" : "Server oben anpinnen";
+    public string PinButtonToolTip => IsPinned ? Loc.Get("Dash_PinRemove") : Loc.Get("Dash_PinAdd");
 
     [RelayCommand]
     public void TogglePin() => IsPinned = !IsPinned;
@@ -239,16 +309,16 @@ public sealed partial class ServerCardViewModel : ObservableObject
             var reason = MinecraftLoaderInspector.RequiresJava25FromDirectory(Profile.InstallDirectory)
                 ? "(UseCompactObjectHeaders / 26.1+)"
                 : string.IsNullOrWhiteSpace(Profile.MinecraftVersion)
-                    ? "(Standard)"
-                    : $"(für MC {Profile.MinecraftVersion})";
+                    ? Loc.Get("Mc_JavaReasonDefault")
+                    : Loc.Format("Mc_JavaReasonForVersion", Profile.MinecraftVersion);
 
-            return $"Empfohlen: Java {recommended} {reason}";
+            return Loc.Format("Mc_JavaRecommended", recommended, reason);
         }
     }
 
     public string MinecraftLoaderInfoDisplay =>
         string.IsNullOrWhiteSpace(Profile.MinecraftLoader)
-            ? "Loader wird beim Start automatisch erkannt"
+            ? Loc.Get("Mc_LoaderAutoDetect")
             : $"{Profile.MinecraftLoader}" + (string.IsNullOrWhiteSpace(Profile.MinecraftVersion) ? string.Empty : $" · MC {Profile.MinecraftVersion}");
 
     public string PlayerCountDisplay => PlayerCount.HasValue ? $"{PlayerCount}/{Profile.MaxPlayers}" : $"-/{Profile.MaxPlayers}";
@@ -289,7 +359,9 @@ public sealed partial class ServerCardViewModel : ObservableObject
         bool skipInitialBackupLoad = false,
         Action? onPinChanged = null,
         Action<ServerCardViewModel>? openMinecraftLoaderInstall = null,
-        MinecraftAccessListService? minecraftAccessList = null)
+        MinecraftAccessListService? minecraftAccessList = null,
+        Func<ServerProfile, BackupScheduleStatus>? getBackupStatus = null,
+        Action<string, DateTimeOffset?>? recordManualBackup = null)
     {
         Profile = profile;
         Game = game;
@@ -313,10 +385,14 @@ public sealed partial class ServerCardViewModel : ObservableObject
         _openMinecraftMigration = openMinecraftMigration;
         _openMinecraftLoaderInstall = openMinecraftLoaderInstall;
         _onPinChanged = onPinChanged;
+        _getBackupStatus = getBackupStatus;
+        _recordManualBackup = recordManualBackup;
 
         _validateNextUpdate = profile.ValidateOnUpdate;
         if (!skipInitialBackupLoad)
             RefreshBackups();
+        else
+            RefreshBackupStatus();
         ApplyRuntimeState(_processManager.GetState(profile));
 
         foreach (var existing in _processManager.GetLogs(profile.Id))
@@ -335,6 +411,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
         OnPropertyChanged(nameof(MemoryDisplay));
         OnPropertyChanged(nameof(CpuDisplay));
         ConfigEditor.NotifyServerStateChanged();
+        RefreshBackupStatus();
     }
 
     partial void OnPlayerCountChanged(int? value) => OnPropertyChanged(nameof(PlayerCountDisplay));
@@ -729,6 +806,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
 
                 var prog = new Progress<double>(pct => reporter.Report(pct, $"ZIP-Archiv wird erstellt ({pct:F0}%)..."));
                 var entry = await _backupService.CreateBackupAsync(Profile, Game, "Manuell", note, wasRunning, prog, ct);
+                _recordManualBackup?.Invoke(Profile.Id, entry.CreatedAt);
 
                 await _dispatcher.InvokeAsync(() =>
                 {
@@ -864,6 +942,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
         Backups.Clear();
         foreach (var b in entries)
             Backups.Add(b);
+        RefreshBackupStatus();
     }
 
     [RelayCommand]
@@ -989,7 +1068,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
         if (!HasUnsavedProfileChanges)
         {
             HasUnsavedProfileChanges = true;
-            ProfileSaveStatus = "Ungespeicherte Änderungen vorhanden";
+            ProfileSaveStatus = Loc.Get("Detail_SaveStatus_Unsaved");
         }
     }
 
@@ -1136,12 +1215,13 @@ public sealed partial class ServerCardViewModel : ObservableObject
         _saveProfiles();
         _refreshPortConflicts();
         HasUnsavedProfileChanges = false;
-        ProfileSaveStatus = $"Synchronisiert um {DateTime.Now:HH:mm:ss}";
+        ProfileSaveStatus = Loc.Format("Detail_SaveStatus_SyncedAt", DateTime.Now.ToString("HH:mm:ss"));
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(PlayerCountDisplay));
         OnPropertyChanged(nameof(WebAdminUrl));
         OnPropertyChanged(nameof(EffectiveBackupDirectory));
         OnPropertyChanged(nameof(SecretNeedsReentry));
+        RefreshBackupStatus();
     }
 
     [RelayCommand]
@@ -1266,11 +1346,11 @@ public sealed partial class ServerCardViewModel : ObservableObject
         if (syncedFiles.Count > 0)
         {
             ConfigEditor.LoadSelectedFile();
-            ProfileSaveStatus = $"Gespeichert & synchronisiert ({string.Join(", ", syncedFiles)})";
+            ProfileSaveStatus = Loc.Format("Detail_SaveStatus_SavedSynced", string.Join(", ", syncedFiles));
         }
         else
         {
-            ProfileSaveStatus = $"Gespeichert um {DateTime.Now:HH:mm:ss}";
+            ProfileSaveStatus = Loc.Format("Detail_SaveStatus_SavedAt", DateTime.Now.ToString("HH:mm:ss"));
         }
     }
 }

@@ -160,7 +160,7 @@
                                        FontSize="16.5"
                                        FontWeight="Bold"
                                        Foreground="{StaticResource TextPrimaryBrush}" />
-                            <TextBlock Text="Server Manager"
+                            <TextBlock Text="{DynamicResource Nav_AppSubtitle}"
                                        FontSize="11"
                                        Foreground="{StaticResource TextMutedBrush}"
                                        Margin="0,-1,0,0" />
@@ -411,13 +411,13 @@
                                 </UniformGrid>
                             </Border>
 
-                            <TextBlock Text="Keine Instanzen angelegt"
+                            <TextBlock Text="{DynamicResource Nav_NoInstances}"
                                        FontSize="12"
                                        Foreground="{StaticResource TextMutedBrush}"
                                        Margin="10,2,0,0"
                                        Visibility="{Binding TotalServersCount, Converter={StaticResource ZeroToVis}}" />
 
-                            <TextBlock Text="Keine Server im gewählten Filter"
+                            <TextBlock Text="{DynamicResource Nav_NoFilteredServers}"
                                        FontSize="11.5"
                                        Foreground="{StaticResource TextMutedBrush}"
                                        Margin="10,2,0,0"

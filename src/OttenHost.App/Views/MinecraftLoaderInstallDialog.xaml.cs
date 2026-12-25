@@ -351,7 +351,7 @@ public partial class MinecraftLoaderInstallDialog : Window
             else
             {
                 ShowBanner(result.Message, isError: true);
-                StageText.Text = "Error";
+                StageText.Text = Loc.Get("Status_Error");
                 StatusText.Text = result.Message;
                 InstallProgressBar.IsIndeterminate = false;
             }
@@ -359,15 +359,15 @@ public partial class MinecraftLoaderInstallDialog : Window
         catch (OperationCanceledException)
         {
             AppendLog(Loc.Get("Mc_LoaderCancelledLog"));
-            StageText.Text = "Cancelled";
-            StatusText.Text = Loc.Get("Mc_LoaderCancelBtn");
+            StageText.Text = Loc.Get("Common_Cancel");
+            StatusText.Text = Loc.Get("Mc_LoaderCancelledLog");
             InstallProgressBar.IsIndeterminate = false;
         }
         catch (Exception ex)
         {
             AppendLog($"ERROR: {ex.Message}");
             ShowBanner(ex.Message, isError: true);
-            StageText.Text = "Error";
+            StageText.Text = Loc.Get("Status_Error");
             StatusText.Text = ex.Message;
             InstallProgressBar.IsIndeterminate = false;
         }
