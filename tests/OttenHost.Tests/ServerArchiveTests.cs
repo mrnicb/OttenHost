@@ -219,8 +219,9 @@ public sealed class ServerArchiveTests : IDisposable
         Assert.True(File.Exists(keepFile));
 
         // Restoring to the already-used path must fail (never silently overwrite)
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        var restoreEx = await Assert.ThrowsAsync<ServerArchiveException>(() =>
             _archiveService.RestoreArchiveAsync(res.ArchiveFullPath, [profile2], [], id => _registry.GetById(id)));
+        Assert.Equal(ArchiveErrorCode.InstallPathUsedByActiveProfile, restoreEx.ErrorCode);
     }
 
     [Fact]
@@ -314,5 +315,105 @@ public sealed class ServerArchiveTests : IDisposable
         var text = ServerArchiveService.FormatSavings(1000, 250);
         Assert.Contains("-75 %", text);
         Assert.Contains("→", text);
+    }
+
+    [Fact]
+    public async Task ArchiveServer_ConcurrentDuplicateCall_ThrowsAlreadyArchiving()
+    {
+        var serverDir = Path.Combine(_paths.DefaultServersDir, "ConcurrentMc");
+        Directory.CreateDirectory(serverDir);
+        for (var i = 0; i < 40; i++)
+        {
+            var payload = new byte[128 * 1024];
+            new Random(i).NextBytes(payload);
+            File.WriteAllBytes(Path.Combine(serverDir, $"chunk_{i}.bin"), payload);
+        }
+
+        var profile = new ServerProfile { Id = "concurrent-1", Name = "Concurrent MC", GameId = "minecraft", InstallDirectory = serverDir };
+        var game = _registry.GetById("minecraft")!;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var progress = new Progress<ArchiveProgress>(_ => started.TrySetResult());
+
+        var firstTask = _archiveService.ArchiveServerAsync(
+            profile,
+            game,
+            ArchiveMode.Full,
+            ArchiveFormat.TarZst,
+            ArchiveCompressionPreset.Maximum,
+            note: null,
+            isServerRunning: false,
+            allActiveProfiles: [profile],
+            deleteSourceDirectory: false,
+            progress: progress);
+
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(_archiveService.IsArchiving(profile.Id));
+
+        var ex = await Assert.ThrowsAsync<ServerArchiveException>(() =>
+            _archiveService.ArchiveServerAsync(
+                profile,
+                game,
+                ArchiveMode.Full,
+                ArchiveFormat.TarZst,
+                ArchiveCompressionPreset.Balanced,
+                note: null,
+                isServerRunning: false,
+                allActiveProfiles: [profile],
+                deleteSourceDirectory: false));
+
+        Assert.Equal(ArchiveErrorCode.AlreadyArchiving, ex.ErrorCode);
+        Assert.Contains(profile.Name, ex.FormatArgs);
+
+        await firstTask;
+        Assert.False(_archiveService.IsArchiving(profile.Id));
+    }
+
+    [Fact]
+    public async Task ArchiveAndRestore_StructuredErrors_UseEnglishFallbackAndExpectedCodes()
+    {
+        var profile = new ServerProfile
+        {
+            Id = "err-1",
+            Name = "Error Server",
+            GameId = "minecraft",
+            InstallDirectory = Path.Combine(_paths.DefaultServersDir, "DoesNotExist")
+        };
+        var game = _registry.GetById("minecraft")!;
+
+        var offlineEx = await Assert.ThrowsAsync<ServerArchiveException>(() =>
+            _archiveService.ArchiveServerAsync(
+                profile,
+                game,
+                ArchiveMode.Full,
+                ArchiveFormat.TarZst,
+                ArchiveCompressionPreset.Balanced,
+                note: null,
+                isServerRunning: true,
+                allActiveProfiles: [profile]));
+        Assert.Equal(ArchiveErrorCode.ServerMustBeOffline, offlineEx.ErrorCode);
+        Assert.DoesNotContain("Offline sein", offlineEx.Message);
+
+        var dirEx = await Assert.ThrowsAsync<ServerArchiveException>(() =>
+            _archiveService.ArchiveServerAsync(
+                profile,
+                game,
+                ArchiveMode.Full,
+                ArchiveFormat.TarZst,
+                ArchiveCompressionPreset.Balanced,
+                note: null,
+                isServerRunning: false,
+                allActiveProfiles: [profile]));
+        Assert.Equal(ArchiveErrorCode.InstallDirectoryNotFound, dirEx.ErrorCode);
+
+        var formatEx = Assert.Throws<ServerArchiveException>(() => ServerArchiveService.DetectFormat("server.rar"));
+        Assert.Equal(ArchiveErrorCode.UnsupportedFormat, formatEx.ErrorCode);
+
+        var missingEx = await Assert.ThrowsAsync<ServerArchiveException>(() =>
+            _archiveService.RestoreArchiveAsync(
+                Path.Combine(_paths.DefaultArchivesDir, "missing.tar.zst"),
+                [],
+                [],
+                id => _registry.GetById(id)));
+        Assert.Equal(ArchiveErrorCode.ArchiveFileNotFound, missingEx.ErrorCode);
     }
 }

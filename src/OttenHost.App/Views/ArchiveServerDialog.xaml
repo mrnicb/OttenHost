@@ -6,13 +6,11 @@
         Background="{StaticResource BgWindowBrush}"
         Width="560"
         SizeToContent="Height"
-        MinHeight="420"
+        MinHeight="380"
         WindowStartupLocation="CenterOwner"
-        ResizeMode="NoResize"
-        Closing="Dialog_Closing">
+        ResizeMode="NoResize">
     <Grid Margin="24">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -24,6 +22,7 @@
                        Text="{DynamicResource Archive_DialogHeader}"
                        FontSize="20"
                        FontWeight="Bold"
+                       TextWrapping="Wrap"
                        Foreground="{StaticResource TextPrimaryBrush}" />
             <TextBlock x:Name="SubtitleText"
                        FontSize="12.5"
@@ -59,7 +58,13 @@
                            Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
                 <TextBox x:Name="NoteBox"
                          ToolTip="{DynamicResource Archive_NoteTip}"
-                         Margin="0,0,0,12" />
+                         Margin="0,0,0,10" />
+
+                <TextBlock Text="{DynamicResource Archive_BackgroundHint}"
+                           FontSize="11.5"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           TextWrapping="Wrap"
+                           Margin="0,0,0,6" />
 
                 <TextBlock x:Name="SharedPathWarningText"
                            FontSize="11.5"
@@ -69,31 +74,18 @@
             </StackPanel>
         </Border>
 
-        <!-- Progress -->
-        <Border Grid.Row="2" x:Name="ProgressPanel" Visibility="Collapsed"
-                Background="#0F1F38" BorderBrush="#38BDF8" BorderThickness="1"
-                CornerRadius="8" Padding="12,10" Margin="0,0,0,14">
-            <StackPanel>
-                <DockPanel Margin="0,0,0,6">
-                    <TextBlock DockPanel.Dock="Right" x:Name="PercentText"
-                               FontWeight="Bold" Foreground="#FFFFFF" Margin="10,0,0,0" Text="0 %" />
-                    <TextBlock x:Name="StatusText" Foreground="#BAE6FD" FontSize="12"
-                               TextTrimming="CharacterEllipsis" />
-                </DockPanel>
-                <ProgressBar x:Name="ArchiveProgressBar" Height="8" Maximum="100" Value="0" />
-            </StackPanel>
-        </Border>
-
         <!-- Footer Buttons -->
-        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
             <Button x:Name="CancelBtn"
                     Content="{DynamicResource Common_Cancel}"
                     Style="{StaticResource SecondaryOutlineButtonStyle}"
+                    IsCancel="True"
                     Click="CancelBtn_Click"
                     Margin="0,0,10,0" />
             <Button x:Name="StartBtn"
                     Content="{DynamicResource Archive_StartBtn}"
                     Style="{StaticResource PrimaryButtonStyle}"
+                    IsDefault="True"
                     Click="StartBtn_Click" />
         </StackPanel>
     </Grid>

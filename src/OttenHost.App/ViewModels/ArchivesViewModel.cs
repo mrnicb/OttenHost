@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OttenHost.Core.Games;
 using OttenHost.Core.Models;
 using OttenHost.Localization;
 using OttenHost.Services.Archive;
@@ -41,23 +42,61 @@ public sealed partial class ArchivedServerItemViewModel : ObservableObject
     }
 }
 
+public sealed partial class ActiveArchiveJobViewModel : ObservableObject
+{
+    private readonly Action<string> _cancelAction;
+
+    public string JobId { get; }
+    public string ServerId { get; }
+    public string ServerName { get; }
+
+    [ObservableProperty] private string _statusText;
+    [ObservableProperty] private double _progressPercent;
+    [ObservableProperty] private bool _isIndeterminate;
+
+    public string ProgressDisplay => IsIndeterminate ? "…" : $"{Math.Round(ProgressPercent)} %";
+
+    public ActiveArchiveJobViewModel(string jobId, string serverId, string serverName, string initialStatus, Action<string> cancelAction)
+    {
+        JobId = jobId;
+        ServerId = serverId;
+        ServerName = serverName;
+        _statusText = initialStatus;
+        _isIndeterminate = true;
+        _cancelAction = cancelAction;
+    }
+
+    partial void OnProgressPercentChanged(double value) => OnPropertyChanged(nameof(ProgressDisplay));
+    partial void OnIsIndeterminateChanged(bool value) => OnPropertyChanged(nameof(ProgressDisplay));
+
+    [RelayCommand]
+    public void Cancel() => _cancelAction(JobId);
+}
+
 public sealed partial class ArchivesViewModel : ObservableObject
 {
     private readonly MainViewModel _main;
     private readonly ServerArchiveService _archiveService;
 
     public ObservableCollection<ArchivedServerItemViewModel> Archives { get; } = [];
+    public ObservableCollection<ActiveArchiveJobViewModel> ActiveArchiveJobs { get; } = [];
 
     [ObservableProperty]
     private bool _isBusy;
 
     public bool HasNoArchives => Archives.Count == 0;
+    public bool HasActiveArchiveJobs => ActiveArchiveJobs.Count > 0;
 
     public ArchivesViewModel(MainViewModel main, ServerArchiveService archiveService)
     {
         _main = main;
         _archiveService = archiveService;
     }
+
+    public bool IsServerArchiving(string? serverId)
+        => !string.IsNullOrWhiteSpace(serverId) &&
+           (ActiveArchiveJobs.Any(j => string.Equals(j.ServerId, serverId, StringComparison.OrdinalIgnoreCase)) ||
+            _archiveService.IsArchiving(serverId));
 
     public void Refresh()
     {
@@ -78,6 +117,161 @@ public sealed partial class ArchivesViewModel : ObservableObject
     {
         foreach (var item in Archives)
             item.NotifyLocalized();
+    }
+
+    public void StartBackgroundArchive(
+        ServerCardViewModel server,
+        IGameDefinition game,
+        ArchiveMode mode,
+        ArchiveFormat format,
+        ArchiveCompressionPreset preset,
+        string? note)
+    {
+        if (server.IsArchiving || IsServerArchiving(server.Id))
+        {
+            _main.ShowToast(Loc.Format("Archive_Err_AlreadyArchiving", server.Name));
+            return;
+        }
+
+        if (server.IsRunningOrStarting)
+        {
+            DarkMessageDialog.Show(
+                Loc.Get("Archive_MustBeOffline"),
+                Loc.Get("Archive_DialogHeader"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        var profile = server.Profile;
+        var activeProfilesSnapshot = _main.Servers.Select(s => s.Profile).ToList();
+        var trashedSnapshot = _main.TrashService.GetAll();
+        var jobTitle = Loc.Format("Archive_JobTitle", profile.Name);
+        var category = Loc.Get("Archive_Category");
+        var initialStatus = Loc.Get("Archive_Status_Preparing");
+
+        server.IsArchiving = true;
+
+        ActiveArchiveJobViewModel? jobVm = null;
+        var job = _main.BackgroundTasks.StartJob(jobTitle, category, isCancellable: true, async (reporter, ct) =>
+        {
+            reporter.Report(0, initialStatus, isIndeterminate: true);
+
+            try
+            {
+                var progress = new Progress<ArchiveProgress>(p =>
+                {
+                    var text = p.TotalFiles > 0
+                        ? $"{p.Stage} ({p.ProcessedFiles}/{p.TotalFiles}): {Path.GetFileName(p.CurrentFile)}"
+                        : $"{p.Stage}: {Path.GetFileName(p.CurrentFile)}";
+                    reporter.Report(p.Percent, text, p.IsIndeterminate);
+
+                    Application.Current?.Dispatcher.InvokeAsync(() =>
+                    {
+                        if (jobVm is null)
+                            return;
+
+                        jobVm.IsIndeterminate = p.IsIndeterminate;
+                        jobVm.ProgressPercent = Math.Clamp(p.Percent, 0, 100);
+                        jobVm.StatusText = text;
+                    });
+                });
+
+                var result = await _archiveService.ArchiveServerAsync(
+                    profile,
+                    game,
+                    mode,
+                    format,
+                    preset,
+                    note,
+                    isServerRunning: false,
+                    allActiveProfiles: activeProfilesSnapshot,
+                    trashedEntries: trashedSnapshot,
+                    deleteSourceDirectory: true,
+                    progress: progress,
+                    cancellationToken: ct).ConfigureAwait(false);
+
+                await Application.Current.Dispatcher.InvokeAsync(() =>
+                {
+                    server.IsArchiving = false;
+                    RemoveActiveJob(jobVm);
+                    _main.CompleteArchivedServerRemoval(server, result);
+                });
+            }
+            catch (OperationCanceledException)
+            {
+                await Application.Current.Dispatcher.InvokeAsync(() =>
+                {
+                    server.IsArchiving = false;
+                    RemoveActiveJob(jobVm);
+                    _main.ShowToast(Loc.Format("Archive_CancelledToast", profile.Name));
+                });
+            }
+            catch (Exception ex)
+            {
+                _main.AppLog.Error("Archive", $"Archiving failed for '{profile.Name}'.", ex);
+                var message = FormatArchiveError(ex);
+                await Application.Current.Dispatcher.InvokeAsync(() =>
+                {
+                    server.IsArchiving = false;
+                    RemoveActiveJob(jobVm);
+                    DarkMessageDialog.Show(
+                        Loc.Format("Archive_ErrorMsg", message),
+                        Loc.Get("Archive_DialogHeader"),
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                });
+            }
+        });
+
+        jobVm = new ActiveArchiveJobViewModel(
+            job.Id,
+            server.Id,
+            server.Name,
+            initialStatus,
+            id => _main.BackgroundTasks.CancelJob(id));
+
+        // Guard against fast completion before StartJob returned.
+        if (server.IsArchiving)
+        {
+            ActiveArchiveJobs.Add(jobVm);
+            OnPropertyChanged(nameof(HasActiveArchiveJobs));
+        }
+    }
+
+    private void RemoveActiveJob(ActiveArchiveJobViewModel? jobVm)
+    {
+        if (jobVm is null)
+            return;
+
+        if (ActiveArchiveJobs.Remove(jobVm))
+            OnPropertyChanged(nameof(HasActiveArchiveJobs));
+    }
+
+    private static string FormatArchiveError(Exception ex)
+    {
+        if (ex is ServerArchiveException archiveEx)
+        {
+            var key = $"Archive_Err_{archiveEx.ErrorCode}";
+            var template = Loc.Get(key);
+            if (!string.Equals(template, key, StringComparison.Ordinal))
+            {
+                try
+                {
+                    return archiveEx.FormatArgs.Count > 0
+                        ? Loc.Format(key, [.. archiveEx.FormatArgs])
+                        : template;
+                }
+                catch (FormatException)
+                {
+                    return archiveEx.Message;
+                }
+            }
+
+            return archiveEx.Message;
+        }
+
+        return ex.Message;
     }
 
     [RelayCommand]
@@ -224,10 +418,11 @@ public sealed partial class ArchivesViewModel : ObservableObject
             }
             catch (Exception ex)
             {
-                _main.AppLog.Error("Archive", "Archiv-Wiederherstellung fehlgeschlagen.", ex);
+                _main.AppLog.Error("Archive", "Archive restore failed.", ex);
+                var message = FormatArchiveError(ex);
                 await Application.Current.Dispatcher.InvokeAsync(() =>
                     DarkMessageDialog.Show(
-                        Loc.Format("Archive_RestoreError", ex.Message),
+                        Loc.Format("Archive_RestoreError", message),
                         Loc.Get("Archive_RestoreTitle"),
                         MessageBoxButton.OK,
                         MessageBoxImage.Error));

@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using OttenHost.Core;
+using OttenHost.Localization;
 using OttenHost.Services;
 using OttenHost.ViewModels;
 using OttenHost.Views;
@@ -418,13 +419,13 @@ public partial class MainWindow : Window
             if (hasRunningServers)
             {
                 var jobNote = hasActiveJobs
-                    ? "\n\nHinweis: Laufende Hintergrund-Jobs (Kopie/Update/Backup) werden beim Schließen abgebrochen."
+                    ? $"\n\n{Loc.Get("Close_ActiveJobsNote")}"
                     : string.Empty;
 
                 var res = DarkMessageDialog.Show(
                     isUnloadedExit ? null : this,
-                    $"Es laufen aktuell noch Dedicated Server.{jobNote}\n\nJa = Alle Server sauber speichern & stoppen, dann schließen\nNein = App schließen (Server laufen weiter)\nAbbrechen = Geöffnet lassen",
-                    "OttenHost beenden",
+                    $"{Loc.Format("Close_RunningServersMsg", jobNote)}",
+                    Loc.Get("Close_AppTitle"),
                     MessageBoxButton.YesNoCancel,
                     MessageBoxImage.Question);
 
@@ -441,11 +442,15 @@ public partial class MainWindow : Window
             }
             else if (hasActiveJobs)
             {
-                var activeCount = _viewModel.ActiveBackgroundJobs.Count;
+                var activeCount = Math.Max(1, _viewModel.ActiveBackgroundJobs.Count);
+                var archiveNote = _viewModel.Archives.HasActiveArchiveJobs
+                    ? $"\n\n{Loc.Get("Close_ActiveArchiveCleanupNote")}"
+                    : string.Empty;
+
                 var confirmJobs = DarkMessageDialog.Show(
                     isUnloadedExit ? null : this,
-                    $"Es laufen aktuell noch {activeCount} Hintergrund-Vorgang/-Vorgänge (z. B. Kopie, Update oder Backup).\n\nMöchtest du diese abbrechen und OttenHost schließen?",
-                    "Aktive Hintergrund-Jobs",
+                    Loc.Format("Close_ActiveJobsConfirmMsg", activeCount, archiveNote),
+                    Loc.Get("Close_ActiveJobsTitle"),
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Warning);
 
@@ -456,7 +461,20 @@ public partial class MainWindow : Window
                 }
             }
 
-            _viewModel.BackgroundTasks.CancelAllJobs();
+            if (_viewModel.BackgroundTasks.HasActiveJobs)
+            {
+                _viewModel.BackgroundTasks.CancelAllJobs();
+                // Allow brief graceful cancellation so temporary archive files (.tmp) are removed cleanly.
+                for (var i = 0; i < 15 && _viewModel.BackgroundTasks.HasActiveJobs; i++)
+                {
+                    await Task.Delay(100);
+                }
+            }
+            else
+            {
+                _viewModel.BackgroundTasks.CancelAllJobs();
+            }
+
             _allowClose = true;
             _isClosingFinal = true;
 

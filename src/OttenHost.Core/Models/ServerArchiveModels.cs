@@ -18,6 +18,38 @@ public enum ArchiveCompressionPreset
     Maximum
 }
 
+public enum ArchiveErrorCode
+{
+    UnsupportedFormat,
+    ServerMustBeOffline,
+    AlreadyArchiving,
+    InstallDirectoryNotFound,
+    ProcessRunningFromDirectory,
+    ManifestVerificationFailed,
+    ArchiveFileNotFound,
+    ManifestMissingOrInvalid,
+    DuplicateName,
+    InstallPathUsedByActiveProfile,
+    InstallPathUsedByTrash,
+    ExistingNonEmptyDirectory,
+    InvalidTargetPath,
+    UnsafePath,
+    UnsafeLink
+}
+
+public sealed class ServerArchiveException : InvalidOperationException
+{
+    public ArchiveErrorCode ErrorCode { get; }
+    public IReadOnlyList<string> FormatArgs { get; }
+
+    public ServerArchiveException(ArchiveErrorCode errorCode, string fallbackMessage, params string[] formatArgs)
+        : base(fallbackMessage)
+    {
+        ErrorCode = errorCode;
+        FormatArgs = formatArgs ?? [];
+    }
+}
+
 public sealed class ServerArchiveManifest
 {
     public string ArchiveId { get; set; } = Guid.NewGuid().ToString("N");

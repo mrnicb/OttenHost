@@ -3,6 +3,20 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.5.4] - 2026-12-25
+
+### English
+- **Background Archiving & Ghost-Profile Fix:** `ArchiveServerDialog` now closes immediately after confirming and runs archiving as a non-blocking background job in `BackgroundTaskService`, with a dedicated progress banner and **Cancel** button inside the **Archived Servers** tab. Once completed, the profile is immediately removed from `servers.json`, the sidebar, and `SelectedServer` on the UI thread, while a strict per-server lock (`IsArchiving` / `_activeArchiveServerIds`) prevents double-triggering and blocks Start, Duplicate, Delete, and Save while archiving is active.
+- **Safe Closing During Active Archives:** Closing OttenHost warns when an archive job is running and waits briefly after cancellation so temporary `.tmp` archive files are cleaned up before exit.
+- **Dark Dialog & Structured Archive Errors:** Enabled native Windows dark titlebar (`DarkTitleBarHelper.Enable`) and wrapped subtitle text in `ArchiveServerDialog`. Replaced all hardcoded German error messages in `ServerArchiveService` with structured `ArchiveErrorCode` / `ServerArchiveException` codes mapped to `Strings.de.xaml` and `Strings.en.xaml`.
+- **Bilingual Release Notes (`ReleaseNotesLocalizer`):** Automatically extracts the active UI language (`en` / `de`) from GitHub release notes supporting both `<!-- lang:en -->` / `<!-- lang:de -->` markers and `### English` / `### Deutsch` headings (with clean fallback for legacy releases), and localized the update dialogs and release-notes preview.
+
+### Deutsch
+- **Hintergrund-Archivierung & Geister-Profil-Fix:** `ArchiveServerDialog` schließt sich jetzt sofort nach dem Bestätigen und führt die Archivierung als nicht-blockierenden Hintergrund-Job im `BackgroundTaskService` aus — inklusive eigenem Fortschrittsbalken und **Abbrechen**-Button im Tab **Archivierte Server**. Nach Abschluss wird das Profil garantiert sofort auf dem UI-Thread aus `servers.json`, Sidebar und `SelectedServer` entfernt; eine strikte Sperre pro Server (`IsArchiving` / `_activeArchiveServerIds`) verhindert Doppelklicks und sperrt währenddessen Start, Duplizieren, Löschen und Speichern.
+- **Sicheres Schließen bei laufenden Archivierungen:** Beim Beenden von OttenHost warnt der Dialog bei aktiven Archivierungen und wartet nach dem Abbruch kurz auf das saubere Entfernen temporärer `.tmp`-Dateien.
+- **Dunkle Titelleiste & strukturierte Archiv-Fehler:** Native dunkle Windows-Titelleiste (`DarkTitleBarHelper.Enable`) und `TextWrapping` in `ArchiveServerDialog` aktiviert. Alle hartcodierten deutschen Meldungen in `ServerArchiveService` wurden durch strukturierte `ArchiveErrorCode` / `ServerArchiveException`-Codes ersetzt und vollständig über `Strings.de.xaml` / `Strings.en.xaml` lokalisiert.
+- **Zweisprachige Patch-Notes (`ReleaseNotesLocalizer`):** Extrahiert automatisch die passende Sprachsektion (`en` / `de`) aus GitHub-Release-Notes (`<!-- lang:en -->` / `<!-- lang:de -->` sowie `### English` / `### Deutsch`, inkl. Fallback für ältere Releases). Alle Update-Dialoge und die Banner-Vorschau sind nun vollständig zweisprachig.
+
 ## [0.5.3] - 2026-12-25
 
 ### Hinzugefügt / Added

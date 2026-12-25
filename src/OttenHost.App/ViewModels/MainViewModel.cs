@@ -968,6 +968,12 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
 
     public async Task DeleteServerAsync(ServerCardViewModel server)
     {
+        if (server.IsArchiving || Archives.IsServerArchiving(server.Id))
+        {
+            ShowToast(Loc.Format("Archive_Err_AlreadyArchiving", server.Name));
+            return;
+        }
+
         var owner = Application.Current.MainWindow;
         if (server.IsRunningOrStarting)
         {
@@ -1789,6 +1795,12 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         if (server is null)
             return;
 
+        if (server.IsArchiving || Archives.IsServerArchiving(server.Id))
+        {
+            ShowToast(Loc.Format("Archive_Err_AlreadyArchiving", server.Name));
+            return;
+        }
+
         if (server.IsRunningOrStarting)
         {
             DarkMessageDialog.Show(
@@ -1806,16 +1818,26 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         var dialog = new ArchiveServerDialog(
             server.Profile,
             game,
-            ArchiveService,
             Servers.Select(s => s.Profile).ToList(),
             TrashService.GetAll())
         {
             Owner = Application.Current.MainWindow
         };
 
-        if (dialog.ShowDialog() != true || dialog.Result is not { } result)
+        if (dialog.ShowDialog() != true)
             return;
 
+        Archives.StartBackgroundArchive(
+            server,
+            game,
+            dialog.SelectedMode,
+            dialog.SelectedFormat,
+            dialog.SelectedCompression,
+            dialog.Note);
+    }
+
+    internal void CompleteArchivedServerRemoval(ServerCardViewModel server, ArchiveResult result)
+    {
         Servers.Remove(server);
         _serverIndex.TryRemove(server.Id, out _);
         _lastStateSnapshot.TryRemove(server.Id, out _);
@@ -1830,6 +1852,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         RebuildDashboardTabs();
         Clusters.Refresh();
         RefreshPortConflicts();
+        RefreshDashboardStats();
         RefreshAllBackups();
         Archives.Refresh();
 
@@ -2009,8 +2032,9 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
                     }
 
                     IsAppUpdateAvailable = true;
-                    AvailableUpdateBannerText = $"Neue OttenHost-Version verfügbar: {info.TagName} (aktuell {AppVersion})";
-                    var cleanedPreview = AppUpdateService.FormatReleaseNotesForPlainText(info.ReleaseNotes, maxLines: 2);
+                    AvailableUpdateBannerText = Loc.Format("Update_BannerAvailable", info.TagName, AppVersion);
+                    var localizedNotes = ReleaseNotesLocalizer.ExtractForLanguage(info.ReleaseNotes, Loc.CurrentLanguageCode);
+                    var cleanedPreview = AppUpdateService.FormatReleaseNotesForPlainText(localizedNotes, maxLines: 2);
                     AvailableUpdateNotesPreview = cleanedPreview.Length > 240
                         ? cleanedPreview[..237].TrimEnd() + "..."
                         : cleanedPreview;
@@ -2062,13 +2086,14 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         if (info is null)
             return;
 
-        var notes = string.IsNullOrWhiteSpace(info.ReleaseNotes)
-            ? "Keine Release-Notes im GitHub-Release hinterlegt."
-            : AppUpdateService.FormatReleaseNotesForPlainText(info.ReleaseNotes);
+        var localizedNotes = ReleaseNotesLocalizer.ExtractForLanguage(info.ReleaseNotes, Loc.CurrentLanguageCode);
+        var notes = string.IsNullOrWhiteSpace(localizedNotes)
+            ? Loc.Get("Update_ReleaseNotesEmpty")
+            : AppUpdateService.FormatReleaseNotesForPlainText(localizedNotes);
 
         var res = DarkMessageDialog.Show(
-            $"{notes}\n\nMöchtest du das Release auch im Browser auf GitHub öffnen?",
-            $"Release Notes – {info.TagName}",
+            $"{notes}\n\n{Loc.Get("Update_OpenInBrowserQuestion")}",
+            Loc.Format("Update_ReleaseNotesTitle", info.TagName),
             MessageBoxButton.YesNo,
             MessageBoxImage.Information);
 
@@ -2091,13 +2116,13 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         var currentExe = Environment.ProcessPath;
         if (string.IsNullOrWhiteSpace(currentExe) || !currentExe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
         {
-            DarkMessageDialog.Show("Selbst-Update steht nur bei Ausführung über OttenHost.exe zur Verfügung.", "App-Update", MessageBoxButton.OK, MessageBoxImage.Information);
+            DarkMessageDialog.Show(Loc.Get("Update_SelfUpdateExeOnly"), Loc.Get("Update_Title"), MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
         if (string.Equals(Path.GetFileNameWithoutExtension(currentExe), "dotnet", StringComparison.OrdinalIgnoreCase))
         {
-            DarkMessageDialog.Show("Im Entwicklungsmodus (`dotnet run`) wird das Selbst-Update übersprungen.", "App-Update", MessageBoxButton.OK, MessageBoxImage.Information);
+            DarkMessageDialog.Show(Loc.Get("Update_SelfUpdateDevSkipped"), Loc.Get("Update_Title"), MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -2106,7 +2131,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         var tcs = new TaskCompletionSource();
         AppUpdateDownloadResult? downloadResult = null;
 
-        BackgroundTasks.StartJob($"App-Update {info.TagName}", "App-Update", isCancellable: true, async (reporter, ct) =>
+        BackgroundTasks.StartJob(Loc.Format("Update_JobTitle", info.TagName), Loc.Get("Update_Title"), isCancellable: true, async (reporter, ct) =>
         {
             try
             {
@@ -2115,13 +2140,13 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
             }
             catch (OperationCanceledException)
             {
-                await _dispatcher.InvokeAsync(() => ShowToast("App-Update-Download abgebrochen."));
+                await _dispatcher.InvokeAsync(() => ShowToast(Loc.Get("Update_DownloadCancelled")));
             }
             catch (Exception ex)
             {
-                AppLog.Error("AppUpdate", "App-Update Download/Verifikation fehlgeschlagen.", ex);
+                AppLog.Error("AppUpdate", "App update download/verification failed.", ex);
                 await _dispatcher.InvokeAsync(() =>
-                    DarkMessageDialog.Show($"App-Update fehlgeschlagen:\n{ex.Message}", "App-Update", MessageBoxButton.OK, MessageBoxImage.Error));
+                    DarkMessageDialog.Show(Loc.Format("Update_FailedMsg", ex.Message), Loc.Get("Update_Title"), MessageBoxButton.OK, MessageBoxImage.Error));
             }
             finally
             {
@@ -2133,21 +2158,22 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         if (downloadResult is not { Verified: true })
             return;
 
-        var compactNotes = AppUpdateService.FormatReleaseNotesForPlainText(info.ReleaseNotes, maxLines: 8);
+        var localizedNotes = ReleaseNotesLocalizer.ExtractForLanguage(info.ReleaseNotes, Loc.CurrentLanguageCode);
+        var compactNotes = AppUpdateService.FormatReleaseNotesForPlainText(localizedNotes, maxLines: 8);
         var notesSection = string.IsNullOrWhiteSpace(compactNotes)
             ? string.Empty
-            : $"\n\nZusammenfassung ({info.TagName}):\n{compactNotes}";
+            : $"\n\n{Loc.Format("Update_SummaryHeader", info.TagName)}\n{compactNotes}";
 
         var runningNote = ProcessManager.HasAnyRunningServer()
-            ? "\n\nHinweis: Laufende Game-Server laufen während des kurzen OttenHost-Neustarts unterbrechungsfrei weiter und werden danach automatisch wieder eingebunden."
+            ? $"\n\n{Loc.Get("Update_RunningServersNote")}"
             : string.Empty;
 
         var (confirmed, _) = ConfirmActionDialog.Show(
             Application.Current.MainWindow,
-            title: "App-Update bereit",
-            header: $"OttenHost {info.TagName} jetzt installieren?",
-            message: $"Die neue Version wurde heruntergeladen und per SHA-256 erfolgreich verifiziert.\n\nSHA-256: {downloadResult.ActualSha256}{notesSection}{runningNote}\n\nOttenHost wird kurz beendet, ersetzt OttenHost.exe und startet anschließend automatisch neu.",
-            confirmButtonText: "Neustarten & aktualisieren",
+            title: Loc.Get("Update_ReadyTitle"),
+            header: Loc.Format("Update_ReadyHeader", info.TagName),
+            message: Loc.Format("Update_ReadyMessage", downloadResult.ActualSha256, notesSection, runningNote),
+            confirmButtonText: Loc.Get("Update_RestartInstallBtn"),
             isDanger: false);
 
         if (!confirmed)

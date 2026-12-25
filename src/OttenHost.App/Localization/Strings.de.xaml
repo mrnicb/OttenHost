@@ -599,4 +599,49 @@
     <sys:String x:Key="Archive_RestoreError">Wiederherstellung fehlgeschlagen:&#10;{0}</sys:String>
     <sys:String x:Key="Archive_CompactSteamPrompt">„{0}“ wurde aus einem kompakten SteamCMD-Archiv wiederhergestellt. Jetzt ein SteamCMD-Update starten, um die ausgelassenen Spieldateien nachzuladen?</sys:String>
     <sys:String x:Key="Settings_DefaultArchiveDir">Standard-Archiv-Ordner (optional, z. B. zweite Festplatte oder NAS-Pfad)</sys:String>
+
+    <!-- v0.5.4 Background Archiving, Structured Errors, Closing & Bilingual Updates -->
+    <sys:String x:Key="Archive_BackgroundHint">Die Archivierung läuft im Hintergrund – du kannst alle anderen Server und Ansichten währenddessen weiter nutzen.</sys:String>
+    <sys:String x:Key="Archive_JobTitle">Archiviere Server: {0}</sys:String>
+    <sys:String x:Key="Archive_ActiveJobsHeader">Laufende Archivierungen</sys:String>
+    <sys:String x:Key="Archive_CancelledToast">Archivierung von „{0}“ abgebrochen (.tmp entfernt).</sys:String>
+    <sys:String x:Key="Archive_Err_UnsupportedFormat">Nicht unterstütztes Archivformat: {0} (erwartet .tar.zst oder .zip).</sys:String>
+    <sys:String x:Key="Archive_Err_ServerMustBeOffline">Der Server muss vor dem Archivieren Offline sein.</sys:String>
+    <sys:String x:Key="Archive_Err_AlreadyArchiving">Für „{0}“ läuft bereits eine Archivierung.</sys:String>
+    <sys:String x:Key="Archive_Err_InstallDirectoryNotFound">Installationsordner wurde nicht gefunden: {0}</sys:String>
+    <sys:String x:Key="Archive_Err_ProcessRunningFromDirectory">Aus dem Installationsordner läuft noch ein Prozess ({0}). Bitte zuerst beenden.</sys:String>
+    <sys:String x:Key="Archive_Err_ManifestVerificationFailed">Archiv-Verifizierung fehlgeschlagen: archive-manifest.json fehlt oder ist beschädigt.</sys:String>
+    <sys:String x:Key="Archive_Err_ArchiveFileNotFound">Archivdatei nicht gefunden: {0}</sys:String>
+    <sys:String x:Key="Archive_Err_ManifestMissingOrInvalid">Das Archiv enthält kein gültiges archive-manifest.json.</sys:String>
+    <sys:String x:Key="Archive_Err_DuplicateName">Ein Server mit dem Namen „{0}“ existiert bereits.</sys:String>
+    <sys:String x:Key="Archive_Err_InstallPathUsedByActiveProfile">Zielordner „{0}“ wird bereits von „{1}“ verwendet (Vorschlag: „{2}“).</sys:String>
+    <sys:String x:Key="Archive_Err_InstallPathUsedByTrash">Zielordner „{0}“ wird noch von „{1}“ im Papierkorb verwendet (Vorschlag: „{2}“).</sys:String>
+    <sys:String x:Key="Archive_Err_ExistingNonEmptyDirectory">Zielordner „{0}“ existiert bereits und ist nicht leer (Vorschlag: „{1}“).</sys:String>
+    <sys:String x:Key="Archive_Err_InvalidTargetPath">Ungültiger Zielname oder Zielordner für die Wiederherstellung.</sys:String>
+    <sys:String x:Key="Archive_Err_UnsafePath">Unsicherer Archiv-Pfad blockiert (Zip-Slip-Schutz): {0}</sys:String>
+    <sys:String x:Key="Archive_Err_UnsafeLink">Unsicherer Link-Eintrag im Archiv blockiert (Zip-Slip-Schutz): {0}</sys:String>
+
+    <sys:String x:Key="Close_AppTitle">OttenHost beenden</sys:String>
+    <sys:String x:Key="Close_ActiveJobsNote">Hinweis: Laufende Hintergrund-Jobs (Kopie/Update/Backup/Archiv) werden beim Schließen abgebrochen.</sys:String>
+    <sys:String x:Key="Close_RunningServersMsg">Es laufen aktuell noch Dedicated Server.{0}&#10;&#10;Ja = Alle Server sauber speichern &amp; stoppen, dann schließen&#10;Nein = App schließen (Server laufen weiter)&#10;Abbrechen = Geöffnet lassen</sys:String>
+    <sys:String x:Key="Close_ActiveJobsTitle">Aktive Hintergrund-Jobs</sys:String>
+    <sys:String x:Key="Close_ActiveArchiveCleanupNote">Laufende Archivierungen werden sauber abgebrochen und temporäre .tmp-Dateien entfernt.</sys:String>
+    <sys:String x:Key="Close_ActiveJobsConfirmMsg">Es laufen aktuell noch {0} Hintergrund-Vorgang/-Vorgänge (z. B. Kopie, Update, Backup oder Archivierung).{1}&#10;&#10;Möchtest du diese abbrechen und OttenHost schließen?</sys:String>
+
+    <sys:String x:Key="Update_Title">App-Update</sys:String>
+    <sys:String x:Key="Update_BannerAvailable">Neue OttenHost-Version verfügbar: {0} (aktuell {1})</sys:String>
+    <sys:String x:Key="Update_ReleaseNotesTitle">Release Notes – {0}</sys:String>
+    <sys:String x:Key="Update_ReleaseNotesEmpty">Keine Release-Notes im GitHub-Release hinterlegt.</sys:String>
+    <sys:String x:Key="Update_OpenInBrowserQuestion">Möchtest du das Release auch im Browser auf GitHub öffnen?</sys:String>
+    <sys:String x:Key="Update_SelfUpdateExeOnly">Selbst-Update steht nur bei Ausführung über OttenHost.exe zur Verfügung.</sys:String>
+    <sys:String x:Key="Update_SelfUpdateDevSkipped">Im Entwicklungsmodus (dotnet run) wird das Selbst-Update übersprungen.</sys:String>
+    <sys:String x:Key="Update_JobTitle">App-Update {0}</sys:String>
+    <sys:String x:Key="Update_DownloadCancelled">App-Update-Download abgebrochen.</sys:String>
+    <sys:String x:Key="Update_FailedMsg">App-Update fehlgeschlagen:&#10;{0}</sys:String>
+    <sys:String x:Key="Update_SummaryHeader">Zusammenfassung ({0}):</sys:String>
+    <sys:String x:Key="Update_RunningServersNote">Hinweis: Laufende Game-Server laufen während des kurzen OttenHost-Neustarts unterbrechungsfrei weiter und werden danach automatisch wieder eingebunden.</sys:String>
+    <sys:String x:Key="Update_ReadyTitle">App-Update bereit</sys:String>
+    <sys:String x:Key="Update_ReadyHeader">OttenHost {0} jetzt installieren?</sys:String>
+    <sys:String x:Key="Update_ReadyMessage">Die neue Version wurde heruntergeladen und per SHA-256 erfolgreich verifiziert.&#10;&#10;SHA-256: {0}{1}{2}&#10;&#10;OttenHost wird kurz beendet, ersetzt OttenHost.exe und startet anschließend automatisch neu.</sys:String>
+    <sys:String x:Key="Update_RestartInstallBtn">Neustarten &amp; aktualisieren</sys:String>
 </ResourceDictionary>

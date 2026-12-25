@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Formats.Tar;
 using System.Globalization;
 using System.IO.Compression;
@@ -70,6 +71,10 @@ public sealed class ServerArchiveService
     private readonly Func<AppSettings>? _getSettings;
     private readonly TrashService _trashService;
     private readonly object _indexLock = new();
+    private readonly ConcurrentDictionary<string, byte> _activeArchiveServerIds = new(StringComparer.OrdinalIgnoreCase);
+
+    public bool IsArchiving(string? serverId)
+        => !string.IsNullOrWhiteSpace(serverId) && _activeArchiveServerIds.ContainsKey(serverId);
 
     public ServerArchiveService(
         AppPaths paths,
@@ -97,7 +102,10 @@ public sealed class ServerArchiveService
         if (archivePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             return ArchiveFormat.Zip;
 
-        throw new NotSupportedException($"Nicht unterstütztes Archivformat: {Path.GetFileName(archivePath)} (erwartet .tar.zst oder .zip).");
+        throw new ServerArchiveException(
+            ArchiveErrorCode.UnsupportedFormat,
+            $"Unsupported archive format: {Path.GetFileName(archivePath)} (expected .tar.zst or .zip).",
+            Path.GetFileName(archivePath));
     }
 
     public static ArchiveMode GetDefaultModeForGame(IGameDefinition? game)
@@ -234,127 +242,150 @@ public sealed class ServerArchiveService
         ArgumentNullException.ThrowIfNull(game);
 
         if (isServerRunning)
-            throw new InvalidOperationException("Der Server muss vor dem Archivieren Offline sein.");
+            throw new ServerArchiveException(
+                ArchiveErrorCode.ServerMustBeOffline,
+                "The server must be offline before archiving.");
 
-        var installDir = ServerPathGuard.NormalizeDirectoryPath(profile.InstallDirectory);
-        if (installDir is null || !Directory.Exists(installDir))
-            throw new DirectoryNotFoundException($"Installationsordner wurde nicht gefunden: {profile.InstallDirectory}");
-
-        if (TrashService.HasRunningProcessFromPath(installDir, out var runningProc))
-            throw new InvalidOperationException($"Aus dem Installationsordner läuft noch ein Prozess ({runningProc}). Bitte zuerst beenden.");
-
-        var archiveDir = GetArchivesDirectory();
-        Directory.CreateDirectory(archiveDir);
-
-        var fileName = BuildUniqueArchiveFileName(archiveDir, profile, format);
-        var finalPath = Path.Combine(archiveDir, fileName);
-        var tmpPath = finalPath + ".tmp";
-        var warnings = new List<string>();
-
-        var files = CollectFilesForArchive(installDir, profile, game, mode);
-        var originalBytes = files.Sum(f => f.SizeBytes);
-
-        var sanitizedSnapshot = BuildSanitizedProfileSnapshot(profile, _paths.IsPortable);
-        var manifest = new ServerArchiveManifest
-        {
-            ArchiveId = Guid.NewGuid().ToString("N"),
-            ServerName = profile.Name,
-            GameId = game.Id,
-            GameDisplayName = game.DisplayName,
-            ArchivedAtUtc = DateTimeOffset.UtcNow,
-            Mode = mode,
-            Format = format,
-            CompressionPreset = preset,
-            Note = note?.Trim() ?? string.Empty,
-            OriginalSizeBytes = originalBytes,
-            ArchiveFileName = fileName,
-            IncludedFileCount = files.Count,
-            ProfileSnapshot = sanitizedSnapshot
-        };
+        if (!_activeArchiveServerIds.TryAdd(profile.Id, 0))
+            throw new ServerArchiveException(
+                ArchiveErrorCode.AlreadyArchiving,
+                $"Server '{profile.Name}' is already being archived.",
+                profile.Name);
 
         try
         {
-            await Task.Run(() =>
+            var installDir = ServerPathGuard.NormalizeDirectoryPath(profile.InstallDirectory);
+            if (installDir is null || !Directory.Exists(installDir))
+                throw new ServerArchiveException(
+                    ArchiveErrorCode.InstallDirectoryNotFound,
+                    $"Installation directory not found: {profile.InstallDirectory}",
+                    profile.InstallDirectory);
+
+            if (TrashService.HasRunningProcessFromPath(installDir, out var runningProc))
+                throw new ServerArchiveException(
+                    ArchiveErrorCode.ProcessRunningFromDirectory,
+                    $"A process is still running from the installation directory ({runningProc}). Please stop it first.",
+                    runningProc ?? string.Empty);
+
+            var archiveDir = GetArchivesDirectory();
+            Directory.CreateDirectory(archiveDir);
+
+            var fileName = BuildUniqueArchiveFileName(archiveDir, profile, format);
+            var finalPath = Path.Combine(archiveDir, fileName);
+            var tmpPath = finalPath + ".tmp";
+            var warnings = new List<string>();
+
+            var files = CollectFilesForArchive(installDir, profile, game, mode);
+            var originalBytes = files.Sum(f => f.SizeBytes);
+
+            var sanitizedSnapshot = BuildSanitizedProfileSnapshot(profile, _paths.IsPortable);
+            var manifest = new ServerArchiveManifest
             {
-                if (File.Exists(tmpPath))
-                    File.Delete(tmpPath);
+                ArchiveId = Guid.NewGuid().ToString("N"),
+                ServerName = profile.Name,
+                GameId = game.Id,
+                GameDisplayName = game.DisplayName,
+                ArchivedAtUtc = DateTimeOffset.UtcNow,
+                Mode = mode,
+                Format = format,
+                CompressionPreset = preset,
+                Note = note?.Trim() ?? string.Empty,
+                OriginalSizeBytes = originalBytes,
+                ArchiveFileName = fileName,
+                IncludedFileCount = files.Count,
+                ProfileSnapshot = sanitizedSnapshot
+            };
 
-                var manifestBytes = new UTF8Encoding(false).GetBytes(JsonSerializer.Serialize(manifest, JsonOptions));
-
-                if (format == ArchiveFormat.TarZst)
-                {
-                    var zstdLevel = preset == ArchiveCompressionPreset.Maximum ? 15 : 6;
-                    WriteTarZstArchive(tmpPath, zstdLevel, manifestBytes, files, warnings, progress, cancellationToken);
-                }
-                else
-                {
-                    var zipLevel = preset == ArchiveCompressionPreset.Maximum
-                        ? CompressionLevel.SmallestSize
-                        : CompressionLevel.Optimal;
-                    WriteZipArchive(tmpPath, zipLevel, manifestBytes, files, warnings, progress, cancellationToken);
-                }
-
-                cancellationToken.ThrowIfCancellationRequested();
-                progress?.Report(new ArchiveProgress("Verify", fileName, files.Count, files.Count, 98, IsIndeterminate: true));
-
-                var verifiedManifest = ReadManifest(tmpPath, format);
-                if (verifiedManifest is null || !string.Equals(verifiedManifest.ArchiveId, manifest.ArchiveId, StringComparison.Ordinal))
-                    throw new InvalidDataException("Archiv-Verifizierung fehlgeschlagen: archive-manifest.json fehlt oder ist beschädigt.");
-
-                manifest.ArchiveSizeBytes = new FileInfo(tmpPath).Length;
-                File.Move(tmpPath, finalPath, overwrite: true);
-            }, cancellationToken).ConfigureAwait(false);
-        }
-        catch
-        {
             try
             {
-                if (File.Exists(tmpPath))
-                    File.Delete(tmpPath);
+                await Task.Run(() =>
+                {
+                    if (File.Exists(tmpPath))
+                        File.Delete(tmpPath);
+
+                    var manifestBytes = new UTF8Encoding(false).GetBytes(JsonSerializer.Serialize(manifest, JsonOptions));
+
+                    if (format == ArchiveFormat.TarZst)
+                    {
+                        var zstdLevel = preset == ArchiveCompressionPreset.Maximum ? 15 : 6;
+                        WriteTarZstArchive(tmpPath, zstdLevel, manifestBytes, files, warnings, progress, cancellationToken);
+                    }
+                    else
+                    {
+                        var zipLevel = preset == ArchiveCompressionPreset.Maximum
+                            ? CompressionLevel.SmallestSize
+                            : CompressionLevel.Optimal;
+                        WriteZipArchive(tmpPath, zipLevel, manifestBytes, files, warnings, progress, cancellationToken);
+                    }
+
+                    cancellationToken.ThrowIfCancellationRequested();
+                    progress?.Report(new ArchiveProgress("Verify", fileName, files.Count, files.Count, 98, IsIndeterminate: true));
+
+                    var verifiedManifest = ReadManifest(tmpPath, format);
+                    if (verifiedManifest is null || !string.Equals(verifiedManifest.ArchiveId, manifest.ArchiveId, StringComparison.Ordinal))
+                        throw new ServerArchiveException(
+                            ArchiveErrorCode.ManifestVerificationFailed,
+                            "Archive verification failed: archive-manifest.json is missing or corrupted.");
+
+                    manifest.ArchiveSizeBytes = new FileInfo(tmpPath).Length;
+                    File.Move(tmpPath, finalPath, overwrite: true);
+                }, cancellationToken).ConfigureAwait(false);
             }
             catch
             {
-                // Best-effort temp cleanup
+                try
+                {
+                    if (File.Exists(tmpPath))
+                        File.Delete(tmpPath);
+                }
+                catch
+                {
+                    // Best-effort temp cleanup
+                }
+
+                throw;
             }
 
-            throw;
-        }
+            // Update lightweight index atomically
+            lock (_indexLock)
+            {
+                var index = LoadIndex(archiveDir);
+                index.RemoveAll(e => string.Equals(e.ArchiveId, manifest.ArchiveId, StringComparison.OrdinalIgnoreCase) ||
+                                     string.Equals(e.ArchiveFileName, manifest.ArchiveFileName, StringComparison.OrdinalIgnoreCase));
+                index.Add(manifest);
+                SaveIndex(archiveDir, index.OrderByDescending(x => x.ArchivedAtUtc).ToList());
+            }
 
-        // Update lightweight index atomically
-        lock (_indexLock)
+            var sourceDeleted = false;
+            if (deleteSourceDirectory)
+            {
+                if (!ServerPathGuard.CanDeleteInstallDirectory(installDir, profile.Id, allActiveProfiles, trashedEntries, out var conflictName))
+                {
+                    warnings.Add($"Source directory '{installDir}' was NOT deleted because it is still referenced by '{conflictName}'. Only the profile was archived/removed.");
+                }
+                else if (!_trashService.IsPathSafeToDelete(installDir, out var unsafeReason))
+                {
+                    warnings.Add(unsafeReason ?? $"Source directory '{installDir}' was not deleted for safety reasons.");
+                }
+                else if (TrashService.HasRunningProcessFromPath(installDir, out var procDesc))
+                {
+                    warnings.Add($"Source directory '{installDir}' was not deleted because a process is still running: {procDesc}.");
+                }
+                else
+                {
+                    progress?.Report(new ArchiveProgress("Cleanup", installDir, files.Count, files.Count, 99, IsIndeterminate: true));
+                    await DeleteDirectorySafeAsync(installDir, warnings, cancellationToken).ConfigureAwait(false);
+                    sourceDeleted = !Directory.Exists(installDir);
+                }
+            }
+
+            progress?.Report(new ArchiveProgress("Done", fileName, files.Count, files.Count, 100));
+            return new ArchiveResult(manifest, finalPath, sourceDeleted, warnings);
+        }
+        finally
         {
-            var index = LoadIndex(archiveDir);
-            index.RemoveAll(e => string.Equals(e.ArchiveId, manifest.ArchiveId, StringComparison.OrdinalIgnoreCase) ||
-                                 string.Equals(e.ArchiveFileName, manifest.ArchiveFileName, StringComparison.OrdinalIgnoreCase));
-            index.Add(manifest);
-            SaveIndex(archiveDir, index.OrderByDescending(x => x.ArchivedAtUtc).ToList());
+            _activeArchiveServerIds.TryRemove(profile.Id, out _);
         }
-
-        var sourceDeleted = false;
-        if (deleteSourceDirectory)
-        {
-            if (!ServerPathGuard.CanDeleteInstallDirectory(installDir, profile.Id, allActiveProfiles, trashedEntries, out var conflictName))
-            {
-                warnings.Add($"Quellordner '{installDir}' wurde NICHT gelöscht, da er noch von '{conflictName}' referenziert wird. Nur das Profil wurde archiviert/entfernt.");
-            }
-            else if (!_trashService.IsPathSafeToDelete(installDir, out var unsafeReason))
-            {
-                warnings.Add(unsafeReason ?? $"Quellordner '{installDir}' wurde aus Sicherheitsgründen nicht gelöscht.");
-            }
-            else if (TrashService.HasRunningProcessFromPath(installDir, out var procDesc))
-            {
-                warnings.Add($"Quellordner '{installDir}' wurde nicht gelöscht, da noch ein Prozess läuft: {procDesc}.");
-            }
-            else
-            {
-                progress?.Report(new ArchiveProgress("Cleanup", installDir, files.Count, files.Count, 99, IsIndeterminate: true));
-                await DeleteDirectorySafeAsync(installDir, warnings, cancellationToken).ConfigureAwait(false);
-                sourceDeleted = !Directory.Exists(installDir);
-            }
-        }
-
-        progress?.Report(new ArchiveProgress("Done", fileName, files.Count, files.Count, 100));
-        return new ArchiveResult(manifest, finalPath, sourceDeleted, warnings);
     }
 
     public async Task<RestoreArchiveResult> RestoreArchiveAsync(
@@ -369,11 +400,16 @@ public sealed class ServerArchiveService
         CancellationToken cancellationToken = default)
     {
         if (!File.Exists(archivePath))
-            throw new FileNotFoundException($"Archivdatei nicht gefunden: {archivePath}", archivePath);
+            throw new ServerArchiveException(
+                ArchiveErrorCode.ArchiveFileNotFound,
+                $"Archive file not found: {archivePath}",
+                archivePath);
 
         var format = DetectFormat(archivePath);
         var manifest = ReadManifest(archivePath)
-            ?? throw new InvalidDataException("Das Archiv enthält kein gültiges archive-manifest.json.");
+            ?? throw new ServerArchiveException(
+                ArchiveErrorCode.ManifestMissingOrInvalid,
+                "The archive does not contain a valid archive-manifest.json.");
 
         var desiredName = string.IsNullOrWhiteSpace(targetNameOverride)
             ? manifest.ServerName
@@ -393,18 +429,32 @@ public sealed class ServerArchiveService
 
         if (validation.Status != NewServerValidationStatus.Ok)
         {
-            throw new InvalidOperationException(validation.Status switch
+            throw validation.Status switch
             {
-                NewServerValidationStatus.DuplicateName => $"Ein Server mit dem Namen '{validation.ConflictingServerName ?? desiredName}' existiert bereits.",
-                NewServerValidationStatus.InstallPathUsedByActiveProfile => $"Zielordner '{desiredDir}' wird bereits von '{validation.ConflictingServerName}' verwendet (Vorschlag: '{validation.SuggestedUniqueDirectory}').",
-                NewServerValidationStatus.InstallPathUsedByTrash => $"Zielordner '{desiredDir}' wird noch von '{validation.ConflictingServerName}' im Papierkorb verwendet (Vorschlag: '{validation.SuggestedUniqueDirectory}').",
-                NewServerValidationStatus.ExistingNonEmptyDirectory => $"Zielordner '{desiredDir}' existiert bereits und ist nicht leer (Vorschlag: '{validation.SuggestedUniqueDirectory}').",
-                _ => "Ungültiger Zielname oder Zielordner für die Wiederherstellung."
-            });
+                NewServerValidationStatus.DuplicateName => new ServerArchiveException(
+                    ArchiveErrorCode.DuplicateName,
+                    $"A server named '{validation.ConflictingServerName ?? desiredName}' already exists.",
+                    validation.ConflictingServerName ?? desiredName),
+                NewServerValidationStatus.InstallPathUsedByActiveProfile => new ServerArchiveException(
+                    ArchiveErrorCode.InstallPathUsedByActiveProfile,
+                    $"Target directory '{desiredDir}' is already used by '{validation.ConflictingServerName}' (suggested: '{validation.SuggestedUniqueDirectory}').",
+                    desiredDir, validation.ConflictingServerName ?? string.Empty, validation.SuggestedUniqueDirectory ?? string.Empty),
+                NewServerValidationStatus.InstallPathUsedByTrash => new ServerArchiveException(
+                    ArchiveErrorCode.InstallPathUsedByTrash,
+                    $"Target directory '{desiredDir}' is still referenced by '{validation.ConflictingServerName}' in Trash (suggested: '{validation.SuggestedUniqueDirectory}').",
+                    desiredDir, validation.ConflictingServerName ?? string.Empty, validation.SuggestedUniqueDirectory ?? string.Empty),
+                NewServerValidationStatus.ExistingNonEmptyDirectory => new ServerArchiveException(
+                    ArchiveErrorCode.ExistingNonEmptyDirectory,
+                    $"Target directory '{desiredDir}' already exists and is not empty (suggested: '{validation.SuggestedUniqueDirectory}').",
+                    desiredDir, validation.SuggestedUniqueDirectory ?? string.Empty),
+                _ => new ServerArchiveException(
+                    ArchiveErrorCode.InvalidTargetPath,
+                    "Invalid target name or directory for restore.")
+            };
         }
 
         var normalizedDest = ServerPathGuard.NormalizeDirectoryPath(desiredDir)
-            ?? throw new InvalidOperationException("Ungültiger Zielordner.");
+            ?? throw new ServerArchiveException(ArchiveErrorCode.InvalidTargetPath, "Invalid target directory.");
 
         var warnings = new List<string>();
         Directory.CreateDirectory(normalizedDest);
@@ -435,7 +485,7 @@ public sealed class ServerArchiveService
             }
             catch (Exception ex)
             {
-                warnings.Add($"Archivdatei konnte nach dem Wiederherstellen nicht gelöscht werden: {ex.Message}");
+                warnings.Add($"Could not delete archive file after restore: {ex.Message}");
             }
         }
 
@@ -472,18 +522,18 @@ public sealed class ServerArchiveService
     public static string EnsureSafeExtractPath(string destinationRoot, string archiveEntryPath)
     {
         if (string.IsNullOrWhiteSpace(archiveEntryPath))
-            throw new InvalidDataException("Archiv-Eintrag hat einen leeren Pfad.");
+            throw new InvalidDataException("Archive entry has an empty path.");
 
         var normalizedEntry = archiveEntryPath.Replace('\\', '/');
         if (normalizedEntry.StartsWith('/') || normalizedEntry.Contains('\0'))
-            throw new InvalidDataException($"Unsicherer absoluter Archiv-Pfad blockiert (Zip-Slip-Schutz): {archiveEntryPath}");
+            throw new InvalidDataException($"Unsafe absolute archive path blocked (Zip-Slip protection): {archiveEntryPath}");
 
         if (normalizedEntry.Length >= 2 && char.IsLetter(normalizedEntry[0]) && normalizedEntry[1] == ':')
-            throw new InvalidDataException($"Unsicherer Laufwerkspfad blockiert (Zip-Slip-Schutz): {archiveEntryPath}");
+            throw new InvalidDataException($"Unsafe drive path blocked (Zip-Slip protection): {archiveEntryPath}");
 
         var segments = normalizedEntry.Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (segments.Any(s => s == ".."))
-            throw new InvalidDataException($"Unsichere Pfad-Traversal-Sequenz blockiert (Zip-Slip-Schutz): {archiveEntryPath}");
+            throw new InvalidDataException($"Unsafe path traversal sequence blocked (Zip-Slip protection): {archiveEntryPath}");
 
         var fullRoot = Path.GetFullPath(destinationRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var rootWithSep = fullRoot + Path.DirectorySeparatorChar;
@@ -491,7 +541,7 @@ public sealed class ServerArchiveService
         var targetFull = Path.GetFullPath(Path.Combine(fullRoot, relativeOs));
 
         if (!targetFull.StartsWith(rootWithSep, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"Archiv-Pfad zeigt außerhalb des Zielordners (Zip-Slip-Schutz): {archiveEntryPath}");
+            throw new InvalidDataException($"Archive path points outside target directory (Zip-Slip protection): {archiveEntryPath}");
 
         return targetFull;
     }
@@ -611,7 +661,7 @@ public sealed class ServerArchiveService
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                warnings.Add($"Datei übersprungen ({relPath}): {ex.Message}");
+                warnings.Add($"File skipped ({relPath}): {ex.Message}");
             }
 
             if (i % 5 == 0 || i == files.Count - 1)
@@ -651,7 +701,7 @@ public sealed class ServerArchiveService
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                warnings.Add($"Datei übersprungen ({relPath}): {ex.Message}");
+                warnings.Add($"File skipped ({relPath}): {ex.Message}");
             }
 
             if (i % 5 == 0 || i == files.Count - 1)
@@ -726,7 +776,7 @@ public sealed class ServerArchiveService
             ct.ThrowIfCancellationRequested();
 
             if (entry.EntryType is TarEntryType.SymbolicLink or TarEntryType.HardLink)
-                throw new InvalidDataException($"Unsicherer Link-Eintrag im Archiv blockiert (Zip-Slip-Schutz): {entry.Name}");
+                throw new InvalidDataException($"Unsafe link entry in archive blocked (Zip-Slip protection): {entry.Name}");
 
             if (entry.EntryType is not TarEntryType.RegularFile and not TarEntryType.V7RegularFile)
                 continue;
@@ -905,7 +955,7 @@ public sealed class ServerArchiveService
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    warnings.Add($"Datei konnte nicht gelöscht werden ({Path.GetFileName(file)}): {ex.Message}");
+                    warnings.Add($"Could not delete file ({Path.GetFileName(file)}): {ex.Message}");
                 }
             }
 
@@ -923,7 +973,7 @@ public sealed class ServerArchiveService
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                warnings.Add($"Quellordner konnte nicht vollständig entfernt werden: {ex.Message}");
+                warnings.Add($"Could not completely remove source directory: {ex.Message}");
             }
         }, ct);
     }

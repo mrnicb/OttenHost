@@ -106,6 +106,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
     [ObservableProperty] private string _portConflictSummary = string.Empty;
     [ObservableProperty] private bool _isSteamCmdBusy;
     [ObservableProperty] private bool _isInstalling;
+    [ObservableProperty] private bool _isArchiving;
     [ObservableProperty] private double _steamCmdProgressPercent;
     [ObservableProperty] private bool _isSteamCmdIndeterminate;
     [ObservableProperty] private string _steamCmdStage = string.Empty;
@@ -325,8 +326,9 @@ public sealed partial class ServerCardViewModel : ObservableObject
     public string MemoryDisplay => MemoryMb > 0 ? $"{MemoryMb:F0} MB" : (IsRunningOrStarting ? "0 MB" : "-");
     public string CpuDisplay => CpuPercent > 0 ? $"{CpuPercent:F1} %" : (IsRunningOrStarting ? "0.0 %" : "-");
     public bool IsRunningOrStarting => Status is ServerStatus.Online or ServerStatus.Starting;
-    public bool CanStart => Status is ServerStatus.Offline or ServerStatus.Error;
+    public bool CanStart => !IsArchiving && Status is ServerStatus.Offline or ServerStatus.Error;
     public bool CanStop => Status is ServerStatus.Online or ServerStatus.Starting or ServerStatus.Stopping;
+    public bool CanModifyOrArchive => !IsArchiving;
     public string WebAdminUrl => $"http://127.0.0.1:{Profile.WebAdminPort}";
 
     public IReadOnlyList<QuickCommandDefinition> QuickCommands => Game.GetQuickCommands();
@@ -420,6 +422,11 @@ public sealed partial class ServerCardViewModel : ObservableObject
     partial void OnSteamCmdProgressPercentChanged(double value) => OnPropertyChanged(nameof(SteamCmdPercentDisplay));
     partial void OnIsSteamCmdIndeterminateChanged(bool value) => OnPropertyChanged(nameof(SteamCmdPercentDisplay));
     partial void OnIsInstallingChanged(bool value) => OnPropertyChanged(nameof(SteamCmdBannerTitle));
+    partial void OnIsArchivingChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanStart));
+        OnPropertyChanged(nameof(CanModifyOrArchive));
+    }
     partial void OnIsSteamCmdBusyChanged(bool value) => OnPropertyChanged(nameof(CanCancelSteamCmdJob));
     partial void OnActiveSteamCmdJobIdChanged(string? value) => OnPropertyChanged(nameof(CanCancelSteamCmdJob));
 
@@ -600,7 +607,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
     [RelayCommand]
     public async Task StartAsync()
     {
-        if (_isStartInProgress)
+        if (_isStartInProgress || IsArchiving)
             return;
 
         _isStartInProgress = true;
@@ -652,6 +659,9 @@ public sealed partial class ServerCardViewModel : ObservableObject
     [RelayCommand]
     public async Task RestartAsync()
     {
+        if (IsArchiving)
+            return;
+
         try
         {
             await _processManager.RestartServerAsync(Profile);
@@ -665,7 +675,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
     [RelayCommand]
     public async Task UpdateViaSteamCmdAsync()
     {
-        if (!Game.UsesSteamCmd || Game.SteamAppId <= 0)
+        if (IsArchiving || !Game.UsesSteamCmd || Game.SteamAppId <= 0)
             return;
 
         if (IsRunningOrStarting)
@@ -1227,6 +1237,9 @@ public sealed partial class ServerCardViewModel : ObservableObject
     [RelayCommand]
     public async Task SaveProfileSettingsAsync()
     {
+        if (IsArchiving)
+            return;
+
         if (IsRunningOrStarting)
         {
             var dlg = new OnlineSaveConfirmDialog(

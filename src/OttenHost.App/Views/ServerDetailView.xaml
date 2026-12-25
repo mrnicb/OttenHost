@@ -106,9 +106,11 @@
                                 Margin="0,0,8,0" />
                         <Button Content="{DynamicResource Common_Duplicate}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                 Command="{Binding DataContext.DuplicateSelectedServerCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                IsEnabled="{Binding CanModifyOrArchive}"
                                 Margin="0,0,8,0" />
                         <Button Content="{DynamicResource Common_Folder}" Style="{StaticResource SecondaryOutlineButtonStyle}" Command="{Binding OpenInstallFolderCommand}" Margin="0,0,8,0" />
                         <Button Content="{DynamicResource Common_Remove}" Style="{StaticResource DangerOutlineButtonStyle}"
+                                IsEnabled="{Binding CanModifyOrArchive}"
                                 Command="{Binding DataContext.DeleteSelectedServerCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
                     </StackPanel>
                 </Grid>
@@ -237,6 +239,7 @@
                                         Margin="0,0,8,0" />
                                 <Button Content="{DynamicResource Detail_SaveProfile}"
                                         Style="{StaticResource PrimaryButtonStyle}"
+                                        IsEnabled="{Binding CanModifyOrArchive}"
                                         Command="{Binding SaveProfileSettingsCommand}" />
                             </StackPanel>
                         </DockPanel>
