@@ -10,9 +10,18 @@ using OttenHost.Services.SteamCmd;
 
 namespace OttenHost.Services.Automation;
 
+public sealed record BackupScheduleStatus(
+    DateTimeOffset? LastBackupUtc,
+    DateTimeOffset? NextBackupUtc,
+    string? LastError,
+    DateTimeOffset? LastErrorUtc);
+
 public sealed class AutomationSchedulerService : IDisposable
 {
+    private static readonly TimeSpan BackupRetryCooldown = TimeSpan.FromMinutes(5);
+
     private sealed record DeferredRestartState(DateTimeOffset ScheduledUtc, DateTimeOffset LastCheckedUtc);
+    private sealed record BackupErrorState(string Message, DateTimeOffset TimestampUtc);
 
     private readonly Func<IReadOnlyList<ServerProfile>> _getProfiles;
     private readonly Func<AppSettings> _getSettings;
@@ -22,10 +31,15 @@ public sealed class AutomationSchedulerService : IDisposable
     private readonly RemoteAdminRouter _remoteAdmin;
     private readonly SteamCmdService _steamCmd;
     private readonly DiscordWebhookService _discord;
+    private readonly Func<ServerProfile, ServerRuntimeState> _getServerState;
 
-    private readonly ConcurrentDictionary<string, DateTimeOffset> _lastBackupUtc = new();
-    private readonly ConcurrentDictionary<string, string> _triggeredMinuteKeys = new();
-    private readonly ConcurrentDictionary<string, DeferredRestartState> _deferredRestarts = new();
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _lastBackupUtc = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _scheduleAnchorsUtc = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _retryAfterUtc = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, BackupErrorState> _lastBackupErrors = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, byte> _inFlightBackups = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, string> _triggeredMinuteKeys = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, DeferredRestartState> _deferredRestarts = new(StringComparer.OrdinalIgnoreCase);
     private DateTimeOffset _lastUpdateCheckUtc = DateTimeOffset.MinValue;
 
     private CancellationTokenSource? _cts;
@@ -33,6 +47,7 @@ public sealed class AutomationSchedulerService : IDisposable
 
     public event Action<string, string?>? UpdateCheckCompleted;
     public event Action<string>? BackupCreated;
+    public event Action<string, string>? BackupFailed;
 
     public AutomationSchedulerService(
         Func<IReadOnlyList<ServerProfile>> getProfiles,
@@ -42,7 +57,8 @@ public sealed class AutomationSchedulerService : IDisposable
         BackupService backupService,
         RemoteAdminRouter remoteAdmin,
         SteamCmdService steamCmd,
-        DiscordWebhookService discord)
+        DiscordWebhookService discord,
+        Func<ServerProfile, ServerRuntimeState>? getServerState = null)
     {
         _getProfiles = getProfiles;
         _getSettings = getSettings;
@@ -52,6 +68,73 @@ public sealed class AutomationSchedulerService : IDisposable
         _remoteAdmin = remoteAdmin;
         _steamCmd = steamCmd;
         _discord = discord;
+        _getServerState = getServerState ?? _processManager.GetState;
+    }
+
+    public void RecordManualBackup(string serverId, DateTimeOffset? createdAtUtc = null)
+    {
+        if (string.IsNullOrWhiteSpace(serverId))
+            return;
+
+        var timestamp = (createdAtUtc ?? DateTimeOffset.UtcNow).ToUniversalTime();
+        _lastBackupUtc[serverId] = timestamp;
+        _scheduleAnchorsUtc.TryRemove(serverId, out _);
+        _retryAfterUtc.TryRemove(serverId, out _);
+        _lastBackupErrors.TryRemove(serverId, out _);
+    }
+
+    public BackupScheduleStatus GetBackupStatus(ServerProfile profile)
+    {
+        if (profile is null)
+            return new BackupScheduleStatus(null, null, null, null);
+
+        DateTimeOffset? lastBackup = null;
+        if (_lastBackupUtc.TryGetValue(profile.Id, out var cachedLast))
+        {
+            lastBackup = cachedLast;
+        }
+        else if (TryGetLatestBackupUtc(profile, out var diskLast) && diskLast.HasValue)
+        {
+            lastBackup = diskLast.Value;
+            _lastBackupUtc[profile.Id] = diskLast.Value;
+        }
+
+        _lastBackupErrors.TryGetValue(profile.Id, out var err);
+
+        if (!profile.BackupSchedule.Enabled)
+            return new BackupScheduleStatus(lastBackup, null, err?.Message, err?.TimestampUtc);
+
+        var nowUtc = DateTimeOffset.UtcNow;
+        var nowLocal = DateTime.Now;
+        var currentState = _getServerState(profile);
+        var isRunning = currentState.Status == ServerStatus.Online;
+
+        DateTimeOffset? nextBackup = null;
+        if (!profile.BackupSchedule.OnlyWhenRunning || isRunning)
+        {
+            if (_retryAfterUtc.TryGetValue(profile.Id, out var retryAt) && retryAt > nowUtc)
+            {
+                nextBackup = retryAt;
+            }
+            else if (profile.BackupSchedule.UseFixedTimes)
+            {
+                nextBackup = ComputeNextFixedTimeUtc(profile.BackupSchedule, nowLocal);
+            }
+
+            if (nextBackup is null && profile.BackupSchedule.IntervalMinutes > 0)
+            {
+                DateTimeOffset? anchor = lastBackup ?? currentState.StartedAt;
+                if (anchor is null && _scheduleAnchorsUtc.TryGetValue(profile.Id, out var storedAnchor))
+                    anchor = storedAnchor;
+                if (anchor is null && (isRunning || !profile.BackupSchedule.OnlyWhenRunning))
+                    anchor = nowUtc;
+
+                if (anchor.HasValue)
+                    nextBackup = anchor.Value + TimeSpan.FromMinutes(profile.BackupSchedule.IntervalMinutes);
+            }
+        }
+
+        return new BackupScheduleStatus(lastBackup, nextBackup, err?.Message, err?.TimestampUtc);
     }
 
     public void Start()
@@ -66,20 +149,49 @@ public sealed class AutomationSchedulerService : IDisposable
     private async Task RunLoopAsync(CancellationToken ct)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
-        while (await timer.WaitForNextTickAsync(ct))
+        while (true)
         {
-            var profiles = _getProfiles();
-            var settings = _getSettings();
-            var nowUtc = DateTimeOffset.UtcNow;
-            var nowLocal = DateTime.Now;
+            try
+            {
+                if (!await timer.WaitForNextTickAsync(ct))
+                    break;
 
-            foreach (var profile in profiles)
+                await RunTickAsync(DateTimeOffset.UtcNow, DateTime.Now, ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                break;
+            }
+            catch
+            {
+                // Keep the scheduler loop alive even if an unexpected tick-level error occurs
+            }
+        }
+    }
+
+    public async Task RunTickAsync(DateTimeOffset nowUtc, DateTime nowLocal, CancellationToken ct = default)
+    {
+        IReadOnlyList<ServerProfile> profiles;
+        AppSettings settings;
+        try
+        {
+            profiles = _getProfiles();
+            settings = _getSettings();
+        }
+        catch
+        {
+            return;
+        }
+
+        foreach (var profile in profiles)
+        {
+            try
             {
                 var game = _registry.GetById(profile.GameId);
                 if (game is null) continue;
 
                 // 1) Scheduled Backups (interval + optional fixed times + allowed weekdays)
-                var currentState = _processManager.GetState(profile);
+                var currentState = _getServerState(profile);
                 if (profile.BackupSchedule.Enabled)
                 {
                     var isRunning = currentState.Status == ServerStatus.Online;
@@ -95,22 +207,39 @@ public sealed class AutomationSchedulerService : IDisposable
                             var fixedKey = $"{profile.Id}:{nowLocal:yyyyMMddHHmm}:fixedbackup";
                             if (_triggeredMinuteKeys.TryAdd(fixedKey, fixedKey))
                             {
-                                _lastBackupUtc[profile.Id] = nowUtc;
-                                TriggerScheduledBackup(profile, game, settings, isRunning, "Auto-Zeitplan", ct);
+                                TriggerScheduledBackup(profile, game, settings, isRunning, "Auto-Zeitplan", nowUtc, ct);
                             }
                         }
                         else if (profile.BackupSchedule.IntervalMinutes > 0)
                         {
-                            var last = _lastBackupUtc.GetOrAdd(profile.Id, _ =>
+                            var inCooldown = _retryAfterUtc.TryGetValue(profile.Id, out var retryAfter) && nowUtc < retryAfter;
+                            if (!inCooldown && !_backupService.IsBackupRunning(profile.Id))
                             {
-                                var latest = _backupService.ListBackups(profile).FirstOrDefault();
-                                return latest?.CreatedAt ?? nowUtc;
-                            });
+                                DateTimeOffset? anchor = null;
+                                if (_lastBackupUtc.TryGetValue(profile.Id, out var knownLast))
+                                {
+                                    anchor = knownLast;
+                                }
+                                else if (TryGetLatestBackupUtc(profile, out var diskLast))
+                                {
+                                    if (diskLast.HasValue)
+                                    {
+                                        _lastBackupUtc[profile.Id] = diskLast.Value;
+                                        anchor = diskLast.Value;
+                                    }
+                                    else
+                                    {
+                                        // Anchor to server uptime (StartedAt) so long-running / re-attached servers
+                                        // without prior backups trigger cleanly instead of resetting to nowUtc on restart.
+                                        anchor = _scheduleAnchorsUtc.GetOrAdd(profile.Id, _ => currentState.StartedAt ?? nowUtc);
+                                    }
+                                }
 
-                            if (nowUtc - last >= TimeSpan.FromMinutes(profile.BackupSchedule.IntervalMinutes))
-                            {
-                                _lastBackupUtc[profile.Id] = nowUtc;
-                                TriggerScheduledBackup(profile, game, settings, isRunning, "Auto", ct);
+                                if (anchor.HasValue &&
+                                    nowUtc - anchor.Value >= TimeSpan.FromMinutes(profile.BackupSchedule.IntervalMinutes))
+                                {
+                                    TriggerScheduledBackup(profile, game, settings, isRunning, "Auto", nowUtc, ct);
+                                }
                             }
                         }
                     }
@@ -122,8 +251,26 @@ public sealed class AutomationSchedulerService : IDisposable
                     await ProcessScheduledRestartsAsync(profile, game, nowLocal, nowUtc, ct);
                 }
             }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    _processManager.AppendSystemLog(profile.Id, $"Scheduler-Fehler: {ex.Message}", LogSource.System, LogLevel.Warning);
+                }
+                catch
+                {
+                    // Never allow logging failures to kill the scheduler tick
+                }
+            }
+        }
 
-            // 3) Periodic SteamCMD Update Check
+        // 3) Periodic SteamCMD Update Check
+        try
+        {
             if (settings.AutoCheckSteamCmdUpdates &&
                 _steamCmd.IsInstalled &&
                 nowUtc - _lastUpdateCheckUtc >= TimeSpan.FromMinutes(Math.Max(15, settings.AutoUpdateCheckIntervalMinutes)))
@@ -151,6 +298,14 @@ public sealed class AutomationSchedulerService : IDisposable
                 }
             }
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            // Keep scheduler running if update checks fail unexpectedly
+        }
     }
 
     private void TriggerScheduledBackup(
@@ -159,8 +314,15 @@ public sealed class AutomationSchedulerService : IDisposable
         AppSettings settings,
         bool isRunning,
         string triggerLabel,
+        DateTimeOffset attemptUtc,
         CancellationToken ct)
     {
+        if (_backupService.IsBackupRunning(profile.Id))
+            return;
+
+        if (!_inFlightBackups.TryAdd(profile.Id, 1))
+            return;
+
         _ = Task.Run(async () =>
         {
             try
@@ -172,16 +334,70 @@ public sealed class AutomationSchedulerService : IDisposable
                     note: null,
                     isServerRunning: isRunning,
                     cancellationToken: ct);
+
+                _lastBackupUtc[profile.Id] = attemptUtc;
+                _scheduleAnchorsUtc.TryRemove(profile.Id, out _);
+                _retryAfterUtc.TryRemove(profile.Id, out _);
+                _lastBackupErrors.TryRemove(profile.Id, out _);
+
                 _processManager.AppendSystemLog(profile.Id, $"Geplantes Backup erstellt: {entry.FileName}");
                 BackupCreated?.Invoke(profile.Id);
                 await _discord.SendEventAsync(settings.DiscordWebhook, "Backup erstellt",
                     $"Geplantes Backup für **{profile.Name}**: `{entry.FileName}`", 0x3B82F6);
             }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                // App shutting down
+            }
             catch (Exception ex)
             {
+                _retryAfterUtc[profile.Id] = attemptUtc + BackupRetryCooldown;
+                _lastBackupErrors[profile.Id] = new BackupErrorState(ex.Message, attemptUtc);
                 _processManager.AppendSystemLog(profile.Id, $"Geplantes Backup fehlgeschlagen: {ex.Message}", LogSource.System, LogLevel.Warning);
+                BackupFailed?.Invoke(profile.Id, ex.Message);
+            }
+            finally
+            {
+                _inFlightBackups.TryRemove(profile.Id, out _);
             }
         }, ct);
+    }
+
+    private bool TryGetLatestBackupUtc(ServerProfile profile, out DateTimeOffset? latestUtc)
+    {
+        try
+        {
+            latestUtc = _backupService.ListBackups(profile).FirstOrDefault()?.CreatedAt.ToUniversalTime();
+            return true;
+        }
+        catch
+        {
+            latestUtc = null;
+            return false;
+        }
+    }
+
+    private static DateTimeOffset? ComputeNextFixedTimeUtc(BackupScheduleSettings schedule, DateTime nowLocal)
+    {
+        var times = ScheduleEvaluator.ParseTimes(schedule.FixedTimes).OrderBy(t => t).ToList();
+        if (times.Count == 0)
+            return null;
+
+        for (var dayOffset = 0; dayOffset <= 7; dayOffset++)
+        {
+            var date = nowLocal.Date.AddDays(dayOffset);
+            if (!ScheduleEvaluator.IsDayAllowed(schedule.AllowedDays, date.DayOfWeek))
+                continue;
+
+            foreach (var time in times)
+            {
+                var candidateLocal = date + time.ToTimeSpan();
+                if (candidateLocal > nowLocal)
+                    return new DateTimeOffset(candidateLocal, TimeZoneInfo.Local.GetUtcOffset(candidateLocal)).ToUniversalTime();
+            }
+        }
+
+        return null;
     }
 
     private async Task ProcessScheduledRestartsAsync(
@@ -191,7 +407,7 @@ public sealed class AutomationSchedulerService : IDisposable
         DateTimeOffset nowUtc,
         CancellationToken ct)
     {
-        var state = _processManager.GetState(profile);
+        var state = _getServerState(profile);
         if (state.Status != ServerStatus.Online)
         {
             _deferredRestarts.TryRemove(profile.Id, out _);

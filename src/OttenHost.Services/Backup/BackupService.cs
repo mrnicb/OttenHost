@@ -37,19 +37,32 @@ public sealed partial class BackupService
         public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
     }
 
+    private enum SaveCommandChannel
+    {
+        None,
+        RemoteAdmin,
+        ConsoleStdIn
+    }
+
     private readonly AppPaths _paths;
     private readonly Func<AppSettings>? _getSettings;
     private readonly RemoteAdminRouter? _remoteAdmin;
+    private readonly Func<string, string, CancellationToken, Task<bool>>? _trySendConsoleCommand;
     private readonly ConcurrentDictionary<string, int> _activeBackups = new(StringComparer.OrdinalIgnoreCase);
 
     public bool IsBackupRunning(string serverId)
         => !string.IsNullOrWhiteSpace(serverId) && _activeBackups.TryGetValue(serverId, out var count) && count > 0;
 
-    public BackupService(AppPaths paths, Func<AppSettings>? getSettings = null, RemoteAdminRouter? remoteAdmin = null)
+    public BackupService(
+        AppPaths paths,
+        Func<AppSettings>? getSettings = null,
+        RemoteAdminRouter? remoteAdmin = null,
+        Func<string, string, CancellationToken, Task<bool>>? trySendConsoleCommand = null)
     {
         _paths = paths;
         _getSettings = getSettings;
         _remoteAdmin = remoteAdmin;
+        _trySendConsoleCommand = trySendConsoleCommand;
     }
 
     public string GetBackupDirectory(ServerProfile profile)
@@ -100,117 +113,183 @@ public sealed partial class BackupService
         IProgress<double>? progress,
         CancellationToken cancellationToken)
     {
-        // Crash-safe pre-save when server is running and remote admin is configured.
-        if (isServerRunning &&
-            _remoteAdmin is not null &&
-            _remoteAdmin.IsConfigured(profile, game) &&
-            game.GetSaveWorldCommand() is { } saveCmd)
+        var isMinecraftLive = isServerRunning && string.Equals(game.Id, "minecraft", StringComparison.OrdinalIgnoreCase);
+        var minecraftSaveDisabled = false;
+        var minecraftSaveChannel = SaveCommandChannel.None;
+
+        if (isMinecraftLive)
         {
-            try
+            cancellationToken.ThrowIfCancellationRequested();
+            var saveOffChannel = await TrySendLiveCommandAsync(profile, game, "save-off", SaveCommandChannel.None, cancellationToken);
+            if (saveOffChannel != SaveCommandChannel.None)
             {
-                await _remoteAdmin.ExecuteCommandAsync(profile, game, saveCmd, cancellationToken);
-                var waitSeconds = Math.Clamp(profile.BackupSchedule.SaveWaitSeconds, 0, 30);
-                if (waitSeconds > 0)
-                    await Task.Delay(TimeSpan.FromSeconds(waitSeconds), cancellationToken);
-            }
-            catch
-            {
-                // Best-effort: proceed with FileShare.ReadWrite backup even if RCON/Telnet is busy
+                minecraftSaveDisabled = true;
+                minecraftSaveChannel = saveOffChannel;
             }
         }
 
-        var saveDirs = game.GetSaveDirectories(profile).Where(Directory.Exists).ToList();
-        var configFiles = game.ConfigFiles
-            .Select(cfg => (cfg.RelativePath, FullPath: Path.Combine(profile.InstallDirectory, cfg.RelativePath)))
-            .Where(x => File.Exists(x.FullPath))
-            .ToList();
-
-        if (saveDirs.Count == 0 && configFiles.Count == 0)
-            throw new DirectoryNotFoundException("Weder Savegame-Ordner noch Konfigurationsdateien für dieses Serverprofil gefunden.");
-
-        var backupDir = GetBackupDirectory(profile);
-        Directory.CreateDirectory(backupDir);
-        CleanupStaleTemporaryBackups(backupDir);
-
-        var zipPath = BuildUniqueBackupPath(backupDir, profile, game);
-        var tmpZipPath = zipPath + ".tmp";
-        var normalizedTrigger = string.IsNullOrWhiteSpace(trigger) ? "Manuell" : trigger.Trim();
-        var normalizedNote = note?.Trim() ?? string.Empty;
+        string zipPath;
+        string fileName;
+        string normalizedTrigger;
+        string normalizedNote;
+        string backupDir;
 
         try
         {
-            await Task.Run(() =>
+            // Crash-safe pre-save when server is running.
+            if (isMinecraftLive)
             {
-                var allFiles = new List<(string SourceFile, string EntryName)>();
-                long estimatedSourceBytes = 0;
-
-                foreach (var dir in saveDirs)
+                if (minecraftSaveDisabled)
                 {
-                    var rootLabel = saveDirs.Count > 1 ? new DirectoryInfo(dir).Name : string.Empty;
-                    foreach (var file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
-                    {
-                        var rel = Path.GetRelativePath(dir, file);
-                        var subPath = string.IsNullOrEmpty(rootLabel) ? rel : Path.Combine(rootLabel, rel);
-                        allFiles.Add((file, Path.Combine("saves", subPath).Replace('\\', '/')));
-                        try { estimatedSourceBytes += new FileInfo(file).Length; } catch { }
-                    }
+                    await TrySendLiveCommandAsync(profile, game, "save-all", minecraftSaveChannel, cancellationToken);
+                    var waitSeconds = Math.Clamp(profile.BackupSchedule.SaveWaitSeconds, 0, 30);
+                    if (waitSeconds > 0)
+                        await Task.Delay(TimeSpan.FromSeconds(waitSeconds), cancellationToken);
                 }
-
-                foreach (var (relCfg, fullCfg) in configFiles)
+            }
+            else if (isServerRunning &&
+                     _remoteAdmin is not null &&
+                     _remoteAdmin.IsConfigured(profile, game) &&
+                     game.GetSaveWorldCommand() is { } saveCmd)
+            {
+                try
                 {
-                    allFiles.Add((fullCfg, Path.Combine("configs", relCfg).Replace('\\', '/')));
-                    try { estimatedSourceBytes += new FileInfo(fullCfg).Length; } catch { }
+                    await _remoteAdmin.ExecuteCommandAsync(profile, game, saveCmd, cancellationToken);
+                    var waitSeconds = Math.Clamp(profile.BackupSchedule.SaveWaitSeconds, 0, 30);
+                    if (waitSeconds > 0)
+                        await Task.Delay(TimeSpan.FromSeconds(waitSeconds), cancellationToken);
                 }
-
-                EnsureSufficientDiskSpace(backupDir, estimatedSourceBytes);
-
-                if (File.Exists(tmpZipPath))
-                    File.Delete(tmpZipPath);
-
-                using (var archive = ZipFile.Open(tmpZipPath, ZipArchiveMode.Create))
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
-                    // Embed ownership manifest so ServerId/ServerName/MapName remain intact even if files are moved
-                    var manifest = new ZipBackupManifest
-                    {
-                        ServerId = profile.Id,
-                        ServerName = profile.Name,
-                        GameId = game.Id,
-                        MapName = profile.MapName,
-                        Trigger = normalizedTrigger,
-                        Note = normalizedNote,
-                        CreatedAtUtc = DateTimeOffset.UtcNow
-                    };
-                    var manifestEntry = archive.CreateEntry(ZipManifestEntryName, CompressionLevel.Optimal);
-                    using (var ms = manifestEntry.Open())
-                    {
-                        var manifestBytes = new UTF8Encoding(false).GetBytes(JsonSerializer.Serialize(manifest, MetaJsonOptions));
-                        ms.Write(manifestBytes, 0, manifestBytes.Length);
-                    }
-
-                    var total = Math.Max(1, allFiles.Count);
-                    for (var i = 0; i < allFiles.Count; i++)
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        var (sourceFile, entryName) = allFiles[i];
-                        var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
-                        using var entryStream = entry.Open();
-                        using var fs = new FileStream(sourceFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                        fs.CopyTo(entryStream);
-                        progress?.Report((i + 1) * 100.0 / total);
-                    }
+                    throw;
                 }
+                catch
+                {
+                    // Best-effort: proceed with FileShare.ReadWrite backup even if RCON/Telnet is busy
+                }
+            }
 
-                File.Move(tmpZipPath, zipPath, overwrite: true);
-            }, cancellationToken);
+            var saveDirs = game.GetSaveDirectories(profile).Where(Directory.Exists).ToList();
+            var configFiles = game.ConfigFiles
+                .Select(cfg => (cfg.RelativePath, FullPath: Path.Combine(profile.InstallDirectory, cfg.RelativePath)))
+                .Where(x => File.Exists(x.FullPath))
+                .ToList();
+
+            if (saveDirs.Count == 0 && configFiles.Count == 0)
+                throw new DirectoryNotFoundException("Weder Savegame-Ordner noch Konfigurationsdateien für dieses Serverprofil gefunden.");
+
+            backupDir = GetBackupDirectory(profile);
+            Directory.CreateDirectory(backupDir);
+            CleanupStaleTemporaryBackups(backupDir);
+
+            zipPath = BuildUniqueBackupPath(backupDir, profile, game);
+            var tmpZipPath = zipPath + ".tmp";
+            normalizedTrigger = string.IsNullOrWhiteSpace(trigger) ? "Manuell" : trigger.Trim();
+            normalizedNote = note?.Trim() ?? string.Empty;
+
+            try
+            {
+                await Task.Run(() =>
+                {
+                    var allFiles = new List<(string SourceFile, string EntryName)>();
+                    var skippedFiles = new List<string>();
+                    long estimatedSourceBytes = 0;
+
+                    foreach (var dir in saveDirs)
+                    {
+                        var rootLabel = saveDirs.Count > 1 ? new DirectoryInfo(dir).Name : string.Empty;
+                        foreach (var file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+                        {
+                            if (IsLockFile(file))
+                                continue;
+
+                            var rel = Path.GetRelativePath(dir, file);
+                            var subPath = string.IsNullOrEmpty(rootLabel) ? rel : Path.Combine(rootLabel, rel);
+                            allFiles.Add((file, Path.Combine("saves", subPath).Replace('\\', '/')));
+                            try { estimatedSourceBytes += new FileInfo(file).Length; } catch { }
+                        }
+                    }
+
+                    foreach (var (relCfg, fullCfg) in configFiles)
+                    {
+                        allFiles.Add((fullCfg, Path.Combine("configs", relCfg).Replace('\\', '/')));
+                        try { estimatedSourceBytes += new FileInfo(fullCfg).Length; } catch { }
+                    }
+
+                    EnsureSufficientDiskSpace(backupDir, estimatedSourceBytes);
+
+                    if (File.Exists(tmpZipPath))
+                        File.Delete(tmpZipPath);
+
+                    using (var archive = ZipFile.Open(tmpZipPath, ZipArchiveMode.Create))
+                    {
+                        // Embed ownership manifest so ServerId/ServerName/MapName remain intact even if files are moved
+                        var manifest = new ZipBackupManifest
+                        {
+                            ServerId = profile.Id,
+                            ServerName = profile.Name,
+                            GameId = game.Id,
+                            MapName = profile.MapName,
+                            Trigger = normalizedTrigger,
+                            Note = normalizedNote,
+                            CreatedAtUtc = DateTimeOffset.UtcNow
+                        };
+                        var manifestEntry = archive.CreateEntry(ZipManifestEntryName, CompressionLevel.Optimal);
+                        using (var ms = manifestEntry.Open())
+                        {
+                            var manifestBytes = new UTF8Encoding(false).GetBytes(JsonSerializer.Serialize(manifest, MetaJsonOptions));
+                            ms.Write(manifestBytes, 0, manifestBytes.Length);
+                        }
+
+                        var total = Math.Max(1, allFiles.Count);
+                        for (var i = 0; i < allFiles.Count; i++)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                            var (sourceFile, entryName) = allFiles[i];
+                            try
+                            {
+                                using var fs = new FileStream(sourceFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                                var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
+                                using var entryStream = entry.Open();
+                                fs.CopyTo(entryStream);
+                            }
+                            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                            {
+                                // Skip transiently locked/inaccessible files instead of aborting the entire backup
+                                skippedFiles.Add(entryName);
+                            }
+
+                            progress?.Report((i + 1) * 100.0 / total);
+                        }
+                    }
+
+                    File.Move(tmpZipPath, zipPath, overwrite: true);
+                }, cancellationToken);
+            }
+            catch
+            {
+                try { if (File.Exists(tmpZipPath)) File.Delete(tmpZipPath); } catch { }
+                throw;
+            }
         }
-        catch
+        finally
         {
-            try { if (File.Exists(tmpZipPath)) File.Delete(tmpZipPath); } catch { }
-            throw;
+            if (minecraftSaveDisabled)
+            {
+                try
+                {
+                    using var saveOnCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    await TrySendLiveCommandAsync(profile, game, "save-on", minecraftSaveChannel, saveOnCts.Token);
+                }
+                catch
+                {
+                    // Never mask the original exception or backup result if save-on itself fails
+                }
+            }
         }
 
         var meta = LoadMetadata(backupDir);
-        var fileName = Path.GetFileName(zipPath);
+        fileName = Path.GetFileName(zipPath);
         meta[fileName] = new BackupMetadataRecord
         {
             ServerId = profile.Id,
@@ -751,6 +830,78 @@ public sealed partial class BackupService
             var freeMb = freeBytes.Value / (1024.0 * 1024.0);
             throw new IOException($"Nicht genügend freier Speicherplatz im Backup-Ziel '{targetDirectory}' (benötigt ca. {reqMb:F0} MB, verfügbar: {freeMb:F0} MB).");
         }
+    }
+
+    private async Task<SaveCommandChannel> TrySendLiveCommandAsync(
+        ServerProfile profile,
+        IGameDefinition game,
+        string command,
+        SaveCommandChannel preferredChannel,
+        CancellationToken cancellationToken)
+    {
+        var rconConfigured = _remoteAdmin is not null && _remoteAdmin.IsConfigured(profile, game);
+
+        async Task<bool> TryRconAsync()
+        {
+            if (!rconConfigured)
+                return false;
+
+            try
+            {
+                await _remoteAdmin!.ExecuteCommandAsync(profile, game, command, cancellationToken);
+                return true;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        async Task<bool> TryStdInAsync()
+        {
+            if (_trySendConsoleCommand is null)
+                return false;
+
+            try
+            {
+                return await _trySendConsoleCommand(profile.Id, command, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        if (preferredChannel == SaveCommandChannel.ConsoleStdIn)
+        {
+            if (await TryStdInAsync())
+                return SaveCommandChannel.ConsoleStdIn;
+            if (await TryRconAsync())
+                return SaveCommandChannel.RemoteAdmin;
+            return SaveCommandChannel.None;
+        }
+
+        if (await TryRconAsync())
+            return SaveCommandChannel.RemoteAdmin;
+        if (await TryStdInAsync())
+            return SaveCommandChannel.ConsoleStdIn;
+        return SaveCommandChannel.None;
+    }
+
+    private static bool IsLockFile(string filePath)
+    {
+        var fileName = Path.GetFileName(filePath);
+        return string.Equals(fileName, "session.lock", StringComparison.OrdinalIgnoreCase)
+               || fileName.EndsWith(".lock", StringComparison.OrdinalIgnoreCase)
+               || fileName.EndsWith(".lck", StringComparison.OrdinalIgnoreCase);
     }
 
     private static void CleanupStaleTemporaryBackups(string backupDir)
