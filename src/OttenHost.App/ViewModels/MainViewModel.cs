@@ -65,10 +65,22 @@ public sealed partial class ServerGameGroup : ObservableObject
     public string GameId { get; }
     public int SteamClientAppId { get; }
     public string GameDisplayName { get; }
+    public string SidebarGroupTitle => GameId?.Trim().ToLowerInvariant() switch
+    {
+        "minecraft" => "Minecraft",
+        "palworld" => "Palworld",
+        "satisfactory" => "Satisfactory",
+        "asa" => "ARK: Survival Ascended",
+        "7dtd" => "7 Days to Die",
+        _ => GameDisplayName
+    };
     public string AccentHex { get; }
     public ObservableCollection<ServerCardViewModel> Servers { get; } = [];
 
     [ObservableProperty] private bool _isExpanded = true;
+    [ObservableProperty] private string _installDirectory = string.Empty;
+    [ObservableProperty] private string _executableRelativePath = string.Empty;
+    [ObservableProperty] private string _customIconPath = string.Empty;
 
     public string CountDisplay => $"{Servers.Count}";
 
@@ -88,6 +100,27 @@ public sealed partial class ServerGameGroup : ObservableObject
         AccentHex = accentHex;
         _isExpanded = isExpanded;
         _onExpandedChanged = onExpandedChanged;
+    }
+
+    public void RefreshIconSource(GameArtworkService? artwork)
+    {
+        if (Servers.Count == 0)
+            return;
+
+        // Pick best representative server so the sidebar group badge matches dashboard cards:
+        // 1. Custom icon  2. Minecraft server-icon.png  3. Installed local .exe  4. First server
+        var best = Servers.FirstOrDefault(s => !string.IsNullOrWhiteSpace(s.CustomIconPath) && File.Exists(s.CustomIconPath))
+                   ?? (artwork is not null
+                       ? Servers.FirstOrDefault(s => artwork.ResolveIconPath(s.GameId, s.SteamClientAppId, s.InstallDirectory, s.CustomIconPath) is not null)
+                       : null)
+                   ?? (artwork is not null
+                       ? Servers.FirstOrDefault(s => artwork.ResolveLocalExecutablePath(s.InstallDirectory, s.ExecutableRelativePath) is not null)
+                       : null)
+                   ?? Servers[0];
+
+        InstallDirectory = best.InstallDirectory;
+        ExecutableRelativePath = best.ExecutableRelativePath;
+        CustomIconPath = best.CustomIconPath;
     }
 
     partial void OnIsExpandedChanged(bool value) => _onExpandedChanged?.Invoke(GameKey, value);
@@ -537,6 +570,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         _settings = DataStore.LoadSettings(out _recoveredSettingsFromBackup);
         _settings.CustomTheme ??= new CustomThemeColors();
         ArtworkService = new GameArtworkService(Paths);
+        ArtworkService.ArtworkUpdated += OnArtworkUpdated;
         GameIconBadge.ArtworkService = ArtworkService;
         ArchiveService = new ServerArchiveService(Paths, () => Settings, TrashService);
         Archives = new ArchivesViewModel(this, ArchiveService);
@@ -2771,6 +2805,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
             foreach (var s in g.OrderBy(x => x.Name))
                 group.Servers.Add(s);
 
+            group.RefreshIconSource(ArtworkService);
             ServerGroups.Add(group);
         }
 
@@ -3013,6 +3048,15 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
                ?? Servers.FirstOrDefault(s => s.Name.Contains(query, StringComparison.OrdinalIgnoreCase));
     }
 
+    private void OnArtworkUpdated(string key)
+    {
+        _ = _dispatcher.InvokeAsync(() =>
+        {
+            foreach (var group in ServerGroups)
+                group.RefreshIconSource(ArtworkService);
+        });
+    }
+
     public void Dispose()
     {
         _trashSizeCts?.Cancel();
@@ -3023,6 +3067,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         ProcessManager.Dispose();
         MinecraftLoaderInstaller.Dispose();
         MinecraftAccessList.Dispose();
+        ArtworkService.ArtworkUpdated -= OnArtworkUpdated;
         ArtworkService.Dispose();
     }
 }

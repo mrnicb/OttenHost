@@ -3,6 +3,16 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.6.2] - 2026-12-25
+
+### English
+- **Sidebar Icons Synced with Dashboard (`ServerGameGroup` & `MainWindow.xaml`):** Sidebar game group headers now receive the same resolved icon source as dashboard cards (`CustomIconPath` → Minecraft `server-icon.png` → installed local `.exe` icon → vector fallback) and refresh live on the UI thread when `GameArtworkService.ArtworkUpdated` fires. Individual sidebar server rows also show a compact `16×16` icon badge whenever a server has a custom icon or `server-icon.png`.
+- **Compact Sidebar Group Titles:** Shortened long group headers such as `Minecraft (CurseForge / Java)` to `Minecraft` in the sidebar (with the full display name preserved as `ToolTip`).
+
+### Deutsch
+- **Sidebar-Icons an Dashboard angeglichen (`ServerGameGroup` & `MainWindow.xaml`):** Die Spielgruppen-Köpfe in der linken Sidebar nutzen nun exakt dieselbe aufgelöste Icon-Quelle wie die Dashboard-Karten (`CustomIconPath` → Minecraft `server-icon.png` → lokales `.exe`-Icon → Vektor-Fallback) und aktualisieren sich bei `GameArtworkService.ArtworkUpdated` live auf dem UI-Thread. Einzelne Server-Zeilen zeigen zusätzlich ein kompaktes `16×16`-Icon-Badge, sobald ein eigenes Icon oder `server-icon.png` vorhanden ist.
+- **Kompakte Sidebar-Gruppentitel:** Lange Gruppennamen wie `Minecraft (CurseForge / Java)` werden in der Sidebar kompakt als `Minecraft` angezeigt (voller Name bleibt per `ToolTip` sichtbar).
+
 ## [0.6.1] - 2026-12-25
 
 ### English

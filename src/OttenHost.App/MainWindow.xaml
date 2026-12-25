@@ -539,11 +539,15 @@
                                                     <controls:GameIconBadge Grid.Column="1"
                                                                             GameId="{Binding GameId}"
                                                                             SteamClientAppId="{Binding SteamClientAppId}"
+                                                                            InstallDirectory="{Binding InstallDirectory}"
+                                                                            ExecutableRelativePath="{Binding ExecutableRelativePath}"
+                                                                            CustomIconPath="{Binding CustomIconPath}"
                                                                             BadgeSize="18"
                                                                             BadgeCornerRadius="4"
                                                                             Margin="0,0,7,0" />
                                                     <TextBlock Grid.Column="2"
-                                                               Text="{Binding GameDisplayName}"
+                                                               Text="{Binding SidebarGroupTitle}"
+                                                               ToolTip="{Binding GameDisplayName}"
                                                                FontSize="11.5"
                                                                FontWeight="SemiBold"
                                                                Foreground="{DynamicResource TextSecondaryBrush}"
@@ -590,21 +594,33 @@
                                                             <Grid>
                                                                 <Grid.ColumnDefinitions>
                                                                     <ColumnDefinition Width="Auto" />
+                                                                    <ColumnDefinition Width="Auto" />
                                                                     <ColumnDefinition Width="*" />
                                                                     <ColumnDefinition Width="Auto" />
                                                                     <ColumnDefinition Width="Auto" />
                                                                 </Grid.ColumnDefinitions>
-                                                                <Ellipse Width="8" Height="8"
+                                                                <Ellipse Grid.Column="0" Width="8" Height="8"
                                                                          Fill="{Binding Status, Converter={StaticResource StatusToBrush}}"
                                                                          VerticalAlignment="Center"
-                                                                         Margin="0,0,9,0" />
-                                                                <TextBlock Grid.Column="1"
+                                                                         Margin="0,0,8,0" />
+                                                                <controls:GameIconBadge Grid.Column="1"
+                                                                                        GameId="{Binding GameId}"
+                                                                                        SteamClientAppId="{Binding SteamClientAppId}"
+                                                                                        InstallDirectory="{Binding InstallDirectory}"
+                                                                                        ExecutableRelativePath="{Binding ExecutableRelativePath}"
+                                                                                        CustomIconPath="{Binding CustomIconPath}"
+                                                                                        BadgeSize="16"
+                                                                                        BadgeCornerRadius="4"
+                                                                                        Margin="0,0,7,0"
+                                                                                        VerticalAlignment="Center"
+                                                                                        Visibility="{Binding HasCustomOrWorldIcon, Converter={StaticResource BoolToVis}}" />
+                                                                <TextBlock Grid.Column="2"
                                                                            Text="{Binding Name}"
                                                                            FontSize="12.5"
                                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                                                            TextTrimming="CharacterEllipsis"
                                                                            VerticalAlignment="Center" />
-                                                                <Border Grid.Column="2"
+                                                                <Border Grid.Column="3"
                                                                         Background="{DynamicResource BgInputBrush}"
                                                                         BorderBrush="{DynamicResource BorderSubtleBrush}"
                                                                         BorderThickness="1"
@@ -618,7 +634,7 @@
                                                                                FontWeight="SemiBold"
                                                                                Foreground="{DynamicResource TextSecondaryBrush}" />
                                                                 </Border>
-                                                                <Border Grid.Column="3"
+                                                                <Border Grid.Column="4"
                                                                         Background="#3B2308"
                                                                         BorderBrush="{StaticResource WarningAmberBrush}"
                                                                         BorderThickness="1"

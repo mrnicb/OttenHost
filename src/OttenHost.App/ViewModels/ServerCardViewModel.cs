@@ -294,6 +294,8 @@ public sealed partial class ServerCardViewModel : ObservableObject
     public string ExecutableRelativePath => Profile.ExecutableOverride ?? Game.ServerExecutableRelativePath;
     public string CustomIconPath => Profile.CustomIconPath;
     public bool HasCustomIcon => !string.IsNullOrWhiteSpace(Profile.CustomIconPath);
+    public bool HasCustomOrWorldIcon =>
+        GameIconBadge.ArtworkService?.ResolveIconPath(GameId, SteamClientAppId, InstallDirectory, CustomIconPath) is not null;
     public string GameAccentHex => Game.AccentHex;
     public string GameIconGlyph => Game.IconGlyph;
 
@@ -320,6 +322,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
             _saveProfiles();
             OnPropertyChanged(nameof(CustomIconPath));
             OnPropertyChanged(nameof(HasCustomIcon));
+            OnPropertyChanged(nameof(HasCustomOrWorldIcon));
             _showToast(Loc.Format("Icon_UpdatedToast", Profile.Name));
         }
         catch (Exception ex)
@@ -343,6 +346,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
         _saveProfiles();
         OnPropertyChanged(nameof(CustomIconPath));
         OnPropertyChanged(nameof(HasCustomIcon));
+        OnPropertyChanged(nameof(HasCustomOrWorldIcon));
         _showToast(Loc.Format("Icon_ResetToast", Profile.Name));
     }
     public bool SupportsMods => Game.SupportsMods;

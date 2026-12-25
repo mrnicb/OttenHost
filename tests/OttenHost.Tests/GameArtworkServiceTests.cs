@@ -136,6 +136,32 @@ public sealed class GameArtworkServiceTests : IDisposable
         Assert.Throws<NotSupportedException>(() => service.ImportCustomServerIcon("srv-1", badFile));
     }
 
+    [Fact]
+    public void GroupIconSelection_PrefersCustomThenWorldIconThenLocalExe()
+    {
+        using var service = new GameArtworkService(_paths);
+        var emptyDir = Path.Combine(_paths.DefaultServersDir, "EmptyMc");
+        var worldDir = Path.Combine(_paths.DefaultServersDir, "WorldMc");
+        var exeDir = Path.Combine(_paths.DefaultServersDir, "ExeAsa", "ShooterGame", "Binaries", "Win64");
+        Directory.CreateDirectory(emptyDir);
+        Directory.CreateDirectory(worldDir);
+        Directory.CreateDirectory(exeDir);
+
+        var mcWorldIcon = Path.Combine(worldDir, "server-icon.png");
+        File.WriteAllBytes(mcWorldIcon, new byte[128]);
+        var exePath = Path.Combine(exeDir, "ArkAscendedServer.exe");
+        File.WriteAllBytes(exePath, new byte[64]);
+
+        var customSource = Path.Combine(_tempRoot, "custom-group.png");
+        File.WriteAllBytes(customSource, new byte[128]);
+        var customCached = service.ImportCustomServerIcon("grp-1", customSource);
+
+        Assert.Null(service.ResolveIconPath("minecraft", 0, emptyDir, null));
+        Assert.Equal(mcWorldIcon, service.ResolveIconPath("minecraft", 0, worldDir, null));
+        Assert.Equal(customCached, service.ResolveIconPath("minecraft", 0, worldDir, customCached));
+        Assert.Equal(exePath, service.ResolveLocalExecutablePath(Path.Combine(_paths.DefaultServersDir, "ExeAsa"), @"ShooterGame\Binaries\Win64\ArkAscendedServer.exe"));
+    }
+
     private sealed class FailingHandler : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

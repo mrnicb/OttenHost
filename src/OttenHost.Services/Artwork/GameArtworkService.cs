@@ -273,7 +273,10 @@ public sealed class GameArtworkService : IDisposable
             var fullIcon = Path.GetFullPath(customIconPath);
             var fullCache = Path.GetFullPath(_paths.IconCacheDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
             if (fullIcon.StartsWith(fullCache, StringComparison.OrdinalIgnoreCase) && File.Exists(fullIcon))
+            {
                 File.Delete(fullIcon);
+                ArtworkUpdated?.Invoke("custom:removed");
+            }
         }
         catch
         {

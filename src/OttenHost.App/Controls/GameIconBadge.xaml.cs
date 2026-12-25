@@ -128,8 +128,11 @@ public partial class GameIconBadge : UserControl
 
     private void OnArtworkUpdated(string key)
     {
-        if (!key.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
+        if (!key.StartsWith("custom:", StringComparison.OrdinalIgnoreCase) &&
+            !key.StartsWith("icon:", StringComparison.OrdinalIgnoreCase))
+        {
             return;
+        }
 
         _ = Dispatcher.InvokeAsync(UpdateIcon);
     }
