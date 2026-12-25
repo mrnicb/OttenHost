@@ -20,6 +20,7 @@ public sealed class AppPaths
     public string BlueprintsDir => Path.Combine(DataRoot, "blueprints");
     public string LogsDir => Path.Combine(DataRoot, "logs");
     public string TelemetryDir => Path.Combine(DataRoot, "telemetry");
+    public string IconCacheDir => Path.Combine(DataRoot, "cache", "icons");
     public string SettingsFile => Path.Combine(DataRoot, "settings.json");
     public string ProfilesFile => Path.Combine(DataRoot, "profiles.json");
     public string ClustersFile => Path.Combine(DataRoot, "clusters.json");
@@ -69,5 +70,6 @@ public sealed class AppPaths
         Directory.CreateDirectory(BlueprintsDir);
         Directory.CreateDirectory(LogsDir);
         Directory.CreateDirectory(TelemetryDir);
+        Directory.CreateDirectory(IconCacheDir);
     }
 }

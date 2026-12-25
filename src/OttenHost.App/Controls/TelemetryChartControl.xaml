@@ -11,18 +11,18 @@
 
             <DockPanel Margin="0,0,0,10">
                 <TextBlock x:Name="TitleText" FontSize="11.5" FontWeight="Bold"
-                           Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                           Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
                 <TextBlock x:Name="CurrentValueText" DockPanel.Dock="Right" FontSize="15" FontWeight="Bold"
-                           Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                           Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
             </DockPanel>
 
-            <Border Grid.Row="1" Background="{StaticResource BgInputBrush}"
-                    BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8"
+            <Border Grid.Row="1" Background="{DynamicResource BgInputBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8"
                     ClipToBounds="True">
                 <Grid>
                     <Canvas x:Name="ChartCanvas" SizeChanged="ChartCanvas_SizeChanged" />
                     <TextBlock x:Name="EmptyHintText" Text="Warte auf Messwerte (15s-Takt)..."
-                               FontSize="11.5" Foreground="{StaticResource TextMutedBrush}"
+                               FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Grid>
             </Border>

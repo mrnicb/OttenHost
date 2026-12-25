@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:OttenHost.Views"
              xmlns:controls="clr-namespace:OttenHost.Controls"
-             Background="{StaticResource BgWindowBrush}">
+             Background="{DynamicResource BgWindowBrush}">
     <Grid Margin="28,24" HorizontalAlignment="Stretch">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -23,23 +23,39 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <Border Grid.Column="0" Width="40" Height="40" CornerRadius="8"
-                            Background="{Binding GameAccentHex, Converter={StaticResource HexToBrush}}"
-                            Margin="0,0,14,0" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding GameIconGlyph}" FontSize="17" FontWeight="Bold"
-                                   Foreground="#0B0F19" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    <controls:GameIconBadge Grid.Column="0"
+                                            GameId="{Binding GameId}"
+                                            SteamClientAppId="{Binding SteamClientAppId}"
+                                            InstallDirectory="{Binding InstallDirectory}"
+                                            CustomIconPath="{Binding CustomIconPath}"
+                                            BadgeSize="48"
+                                            BadgeCornerRadius="12"
+                                            Margin="0,0,16,0"
+                                            VerticalAlignment="Center"
+                                            Cursor="Hand"
+                                            ToolTip="{DynamicResource Icon_ChangeTip}"
+                                            MouseLeftButtonUp="ServerIcon_MouseLeftButtonUp">
+                        <controls:GameIconBadge.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="{DynamicResource Icon_ChangeMenu}"
+                                          Command="{Binding ChangeCustomIconCommand}" />
+                                <MenuItem Header="{DynamicResource Icon_ResetMenu}"
+                                          Command="{Binding ResetCustomIconCommand}"
+                                          IsEnabled="{Binding HasCustomIcon}" />
+                            </ContextMenu>
+                        </controls:GameIconBadge.ContextMenu>
+                    </controls:GameIconBadge>
 
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">
                         <TextBlock Text="{Binding Name}" FontSize="22" FontWeight="Bold"
-                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
                                    TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
-                        <TextBlock Foreground="{StaticResource TextSecondaryBrush}" FontSize="12.5" Margin="0,3,0,0"
+                        <TextBlock Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" Margin="0,3,0,0"
                                    TextTrimming="CharacterEllipsis">
-                            <Run Text="{DynamicResource Detail_GameLabel}" Foreground="{StaticResource TextMutedBrush}" /><Run Text="{Binding GameDisplayName, Mode=OneWay}" Foreground="{StaticResource TextBodyBrush}" />
-                            <Run Text="{DynamicResource Detail_PlayersLabel}" Foreground="{StaticResource TextMutedBrush}" /><Run Text="{Binding PlayerCountDisplay, Mode=OneWay}" Foreground="{StaticResource TextBodyBrush}" />
-                            <Run Text="  ·  CPU: " Foreground="{StaticResource TextMutedBrush}" /><Run Text="{Binding CpuDisplay, Mode=OneWay}" Foreground="{StaticResource TextBodyBrush}" />
-                            <Run Text="  ·  RAM: " Foreground="{StaticResource TextMutedBrush}" /><Run Text="{Binding MemoryDisplay, Mode=OneWay}" Foreground="{StaticResource TextBodyBrush}" />
+                            <Run Text="{DynamicResource Detail_GameLabel}" Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding GameDisplayName, Mode=OneWay}" Foreground="{DynamicResource TextBodyBrush}" />
+                            <Run Text="{DynamicResource Detail_PlayersLabel}" Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding PlayerCountDisplay, Mode=OneWay}" Foreground="{DynamicResource TextBodyBrush}" />
+                            <Run Text="  ·  CPU: " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding CpuDisplay, Mode=OneWay}" Foreground="{DynamicResource TextBodyBrush}" />
+                            <Run Text="  ·  RAM: " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding MemoryDisplay, Mode=OneWay}" Foreground="{DynamicResource TextBodyBrush}" />
                         </TextBlock>
                     </StackPanel>
 
@@ -53,19 +69,19 @@
                                        Foreground="#FDE68A" FontWeight="SemiBold" FontSize="11.5" />
                         </Border>
                         <Border CornerRadius="14" Padding="12,5" MinWidth="88"
-                                Background="{StaticResource BgInputBrush}" BorderThickness="1"
+                                Background="{DynamicResource BgInputBrush}" BorderThickness="1"
                                 BorderBrush="{Binding Status, Converter={StaticResource StatusToBrush}}"
                                 VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                 <Ellipse Width="8" Height="8" Fill="{Binding Status, Converter={StaticResource StatusToBrush}}" Margin="0,0,7,0" />
                                 <TextBlock Text="{Binding Status, Converter={StaticResource StatusToText}}"
-                                           Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="12" />
+                                           Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="12" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
                 </Grid>
 
-                <Border Height="1" Background="{StaticResource BorderSubtleBrush}" Margin="0,0,0,12" />
+                <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,0,0,12" />
 
                 <!-- Zeile 2: Gruppierte Aktionsleiste -->
                 <Grid>
@@ -85,11 +101,11 @@
 
                     <!-- Wartungs-Aktionen -->
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Width="1" Height="24" Background="{StaticResource BorderSubtleBrush}" Margin="16,0" />
+                        <Border Width="1" Height="24" Background="{DynamicResource BorderSubtleBrush}" Margin="16,0" />
                         <StackPanel Orientation="Horizontal" Visibility="{Binding IsSteamCmdGame, Converter={StaticResource BoolToVis}}">
                             <Button Content="{DynamicResource Common_Update}" Style="{StaticResource SecondaryOutlineButtonStyle}" Command="{Binding UpdateViaSteamCmdCommand}" IsEnabled="{Binding CanStart}" Margin="0,0,10,0" />
                             <CheckBox Content="{DynamicResource Common_Validate}" IsChecked="{Binding ValidateNextUpdate}"
-                                      Foreground="{StaticResource TextBodyBrush}" VerticalAlignment="Center"
+                                      Foreground="{DynamicResource TextBodyBrush}" VerticalAlignment="Center"
                                       ToolTip="{DynamicResource Detail_ValidateTip}" />
                         </StackPanel>
                         <Button Content="{DynamicResource Detail_JavaCheck}" Style="{StaticResource SecondaryOutlineButtonStyle}"
@@ -151,7 +167,7 @@
                              Margin="0,0,0,6" />
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Text="{DynamicResource Detail_LiveConsoleHint}"
-                               Foreground="{StaticResource TextMutedBrush}" FontSize="11" Margin="12,0,0,0" />
+                               Foreground="{DynamicResource TextMutedBrush}" FontSize="11" Margin="12,0,0,0" />
                     <TextBlock Text="{Binding SteamCmdStatusText}"
                                Foreground="#BAE6FD" FontSize="12"
                                TextTrimming="CharacterEllipsis" ToolTip="{Binding SteamCmdStatusText}" />
@@ -195,7 +211,7 @@
         <TabControl Grid.Row="3" Background="Transparent">
             <!-- Tab 1: Übersicht & Einstellungen (Sticky Save-Bar oben + ScrollViewer darunter) -->
             <TabItem Header="{DynamicResource Detail_Tab_Overview}">
-                <Grid Margin="0,12,0,0" Background="{StaticResource BgWindowBrush}">
+                <Grid Margin="0,12,0,0" Background="{DynamicResource BgWindowBrush}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
@@ -229,7 +245,7 @@
                                     </Ellipse.Style>
                                 </Ellipse>
                                 <TextBlock Text="{Binding ProfileSaveStatus}" FontSize="13" FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextBodyBrush}" VerticalAlignment="Center" />
+                                           Foreground="{DynamicResource TextBodyBrush}" VerticalAlignment="Center" />
                             </StackPanel>
 
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
@@ -253,7 +269,7 @@
                                    Foreground="#FDE68A" FontSize="12" TextWrapping="Wrap" />
                     </Border>
 
-                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Background="{StaticResource BgWindowBrush}"
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Background="{DynamicResource BgWindowBrush}"
                                   Padding="0,2,0,4"
                                   TextBoxBase.TextChanged="ProfileSetting_OnChanged"
                                   ToggleButton.Checked="ProfileSetting_OnChanged"
@@ -262,7 +278,7 @@
                             <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
                                 <StackPanel>
                                     <TextBlock Text="{DynamicResource Detail_Section_BaseNetwork}" FontSize="16" FontWeight="Bold"
-                                               Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,14" />
+                                               Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,14" />
 
                                 <Grid Margin="0,0,0,12">
                                     <Grid.ColumnDefinitions>
@@ -271,11 +287,11 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="{DynamicResource Detail_ProfileName}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_ProfileName}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <TextBlock Text="{DynamicResource Detail_MapWorld}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_MapWorld}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <ComboBox ItemsSource="{Binding AvailableMaps}"
                                                   IsEditable="True"
                                                   Text="{Binding Profile.MapName, UpdateSourceTrigger=PropertyChanged}"
@@ -291,11 +307,11 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="{DynamicResource Detail_InstallDir}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_InstallDir}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <TextBox Text="{Binding Profile.InstallDirectory, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <TextBlock Text="{DynamicResource Detail_MaxPlayers}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_MaxPlayers}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <TextBox Text="{Binding Profile.MaxPlayers, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                 </Grid>
@@ -307,11 +323,11 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="{DynamicResource Detail_GamePort}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_GamePort}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <TextBox Text="{Binding Profile.GamePort, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <TextBlock Text="{DynamicResource Detail_QueryPort}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_QueryPort}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <TextBox Text="{Binding Profile.QueryPort, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                 </Grid>
@@ -323,11 +339,11 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="{DynamicResource Detail_RconPort}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_RconPort}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <TextBox Text="{Binding Profile.RconPort, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <TextBlock Text="{DynamicResource Detail_AdminPassword}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_AdminPassword}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <controls:MaskedPasswordBox Text="{Binding Profile.AdminPassword, Mode=TwoWay}" />
                                     </StackPanel>
                                 </Grid>
@@ -339,7 +355,7 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="{DynamicResource Detail_ServerPassword}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_ServerPassword}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <TextBox Text="{Binding Profile.ServerPassword, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2" VerticalAlignment="Bottom" Margin="0,0,0,4">
@@ -353,13 +369,13 @@
                                                     ToolTip="{DynamicResource Detail_FirewallTip}" />
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                 <CheckBox Content="{DynamicResource Detail_RconEnabled}" IsChecked="{Binding Profile.RconEnabled}"
-                                                          Foreground="{StaticResource TextBodyBrush}"
+                                                          Foreground="{DynamicResource TextBodyBrush}"
                                                           Visibility="{Binding IsRconSupported, Converter={StaticResource BoolToVis}}" Margin="0,0,12,0" />
                                                 <CheckBox Content="{DynamicResource Detail_TelnetEnabled}" IsChecked="{Binding Profile.TelnetEnabled}"
-                                                          Foreground="{StaticResource TextBodyBrush}"
+                                                          Foreground="{DynamicResource TextBodyBrush}"
                                                           Visibility="{Binding IsTelnetGame, Converter={StaticResource BoolToVis}}" Margin="0,0,12,0" />
                                                 <CheckBox Content="{DynamicResource Detail_RestApiEnabled}" IsChecked="{Binding Profile.RestApiEnabled}"
-                                                          Foreground="{StaticResource TextBodyBrush}"
+                                                          Foreground="{DynamicResource TextBodyBrush}"
                                                           Visibility="{Binding SupportsRestApi, Converter={StaticResource BoolToVis}}" />
                                             </StackPanel>
                                         </DockPanel>
@@ -368,7 +384,7 @@
 
                                 <!-- Game-specific extras -->
                                 <StackPanel Visibility="{Binding SupportsMods, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
-                                    <TextBlock Text="{DynamicResource Detail_ModsLabel}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                    <TextBlock Text="{DynamicResource Detail_ModsLabel}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                     <TextBox Text="{Binding Profile.Mods, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
 
@@ -379,11 +395,11 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="{DynamicResource Detail_ClusterIdLabel}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_ClusterIdLabel}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <TextBox Text="{Binding Profile.ClusterId, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <TextBlock Text="{DynamicResource Detail_ClusterDirLabel}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_ClusterDirLabel}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <TextBox Text="{Binding Profile.ClusterDirectory, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                 </Grid>
@@ -394,7 +410,7 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,0,12,0">
-                                        <TextBlock Text="{DynamicResource Detail_WebAdminPortLabel}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_WebAdminPortLabel}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <TextBox Text="{Binding Profile.WebAdminPort, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <Button Grid.Column="1" Content="{DynamicResource Detail_OpenWebAdmin}"
@@ -404,7 +420,7 @@
 
                                 <Grid Visibility="{Binding SupportsRestApi, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
                                     <StackPanel Width="240" HorizontalAlignment="Left">
-                                        <TextBlock Text="{DynamicResource Detail_RestApiPortLabel}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_RestApiPortLabel}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <TextBox Text="{Binding Profile.RestApiPort, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                 </Grid>
@@ -419,30 +435,30 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="{DynamicResource Detail_ReliablePortLabel}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_ReliablePortLabel}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <TextBox Text="{Binding Profile.ReliablePort, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <TextBlock Text="{DynamicResource Detail_SteamBranchLabel}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_SteamBranchLabel}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <ComboBox ItemsSource="{Binding SteamBranchOptions}" SelectedItem="{Binding Profile.SteamBetaBranch}" IsEditable="True" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="4">
-                                        <TextBlock Text="{DynamicResource Detail_SatisfactoryTokenLabel}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBlock Text="{DynamicResource Detail_SatisfactoryTokenLabel}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <controls:MaskedPasswordBox Text="{Binding Profile.SatisfactoryApiToken, Mode=TwoWay}" />
                                     </StackPanel>
                                 </Grid>
 
                                 <!-- Minecraft / CurseForge Java Optionen -->
                                 <Border Visibility="{Binding SupportsJavaRuntime, Converter={StaticResource BoolToVis}}"
-                                        Background="{StaticResource BgInputBrush}" BorderBrush="{StaticResource BorderSubtleBrush}"
+                                        Background="{DynamicResource BgInputBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
                                         BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,12">
                                     <StackPanel>
                                         <DockPanel Margin="0,0,0,10">
                                             <TextBlock Text="{Binding RecommendedJavaDisplay}" FontSize="12"
-                                                       Foreground="{StaticResource AccentBlueBrush}" DockPanel.Dock="Right"
+                                                       Foreground="{DynamicResource AccentBlueBrush}" DockPanel.Dock="Right"
                                                        HorizontalAlignment="Right" VerticalAlignment="Center" />
                                             <TextBlock Text="{Binding MinecraftLoaderInfoDisplay}" FontWeight="SemiBold"
-                                                       Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                                       Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
                                         </DockPanel>
                                         <Grid Margin="0,0,0,10">
                                             <Grid.ColumnDefinitions>
@@ -453,45 +469,45 @@
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Grid.Column="0">
-                                                <TextBlock Text="{DynamicResource Mc_JavaVersionLabel}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBlock Text="{DynamicResource Mc_JavaVersionLabel}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                                 <ComboBox ItemsSource="{Binding JavaVersionOptions}"
                                                           DisplayMemberPath="Label"
                                                           SelectedValuePath="MajorVersion"
                                                           SelectedValue="{Binding Profile.JavaMajorVersion}" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="2">
-                                                <TextBlock Text="{DynamicResource Mc_MinRamLabel}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBlock Text="{DynamicResource Mc_MinRamLabel}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                                 <TextBox Text="{Binding Profile.MinRamMb, UpdateSourceTrigger=PropertyChanged}"
                                                          ToolTip="{DynamicResource Mc_MinRamTooltip}" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="4">
-                                                <TextBlock Text="{DynamicResource Mc_MaxRamLabel}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBlock Text="{DynamicResource Mc_MaxRamLabel}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                                 <TextBox Text="{Binding Profile.MaxRamMb, UpdateSourceTrigger=PropertyChanged}"
                                                          ToolTip="{DynamicResource Mc_MaxRamTooltip}" />
                                             </StackPanel>
                                         </Grid>
                                         <StackPanel Margin="0,0,0,10">
-                                            <TextBlock Text="{DynamicResource Mc_JvmPresetLabel}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                            <TextBlock Text="{DynamicResource Mc_JvmPresetLabel}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                             <ComboBox ItemsSource="{Binding JvmPresetOptions}"
                                                       DisplayMemberPath="Label"
                                                       SelectedValuePath="Key"
                                                       SelectedValue="{Binding SelectedJvmPreset}"
                                                       ToolTip="{DynamicResource Mc_JvmPresetTooltip}" />
                                             <Border Background="#111C30"
-                                                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
                                                     BorderThickness="1"
                                                     CornerRadius="6"
                                                     Padding="10,7"
                                                     Margin="0,6,0,0">
                                                 <TextBlock Text="{Binding SelectedJvmPresetDescription}"
                                                            FontSize="11.5"
-                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"
                                                            TextWrapping="Wrap" />
                                             </Border>
                                         </StackPanel>
                                         <CheckBox Content="{DynamicResource Mc_EulaAccept}"
                                                   IsChecked="{Binding Profile.EulaAccepted}"
-                                                  Foreground="{StaticResource TextBodyBrush}"
+                                                  Foreground="{DynamicResource TextBodyBrush}"
                                                   Margin="0,0,0,10" />
                                         <WrapPanel Orientation="Horizontal">
                                             <Button Content="{DynamicResource Mc_InstallUpdateLoader}"
@@ -514,7 +530,7 @@
                                 </Border>
 
                                 <StackPanel>
-                                    <TextBlock Text="{DynamicResource Detail_ExtraLaunchArgsLabel}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                                    <TextBlock Text="{DynamicResource Detail_ExtraLaunchArgsLabel}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                     <TextBox Text="{Binding Profile.ExtraLaunchArgs, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
                             </StackPanel>
@@ -524,25 +540,25 @@
                         <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,8">
                             <StackPanel>
                                 <TextBlock Text="{DynamicResource Detail_Section_Automation}" FontSize="16" FontWeight="Bold"
-                                           Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,14" />
-                                <UniformGrid Columns="2" Margin="0,0,0,10">
-                                    <CheckBox Content="{DynamicResource Detail_AutoRestartCrash}" IsChecked="{Binding Profile.AutoRestartOnCrash}"
-                                              Foreground="{StaticResource TextBodyBrush}" Margin="0,0,12,6" />
-                                    <CheckBox Content="{DynamicResource Detail_AutoStartApp}" IsChecked="{Binding Profile.AutoStartWithApp}"
-                                              Foreground="{StaticResource TextBodyBrush}" Margin="0,0,0,6" />
+                                           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,14" />
+                                <UniformGrid Columns="2" Margin="0,0,0,12">
+                                    <CheckBox Style="{StaticResource ToggleSwitchCheckBoxStyle}" Content="{DynamicResource Detail_AutoRestartCrash}" IsChecked="{Binding Profile.AutoRestartOnCrash}"
+                                              Margin="0,0,12,8" />
+                                    <CheckBox Style="{StaticResource ToggleSwitchCheckBoxStyle}" Content="{DynamicResource Detail_AutoStartApp}" IsChecked="{Binding Profile.AutoStartWithApp}"
+                                              Margin="0,0,0,8" />
                                 </UniformGrid>
 
                                 <UniformGrid Columns="2" Margin="0,0,0,14"
                                              Visibility="{Binding IsSteamCmdGame, Converter={StaticResource BoolToVis}}">
-                                    <CheckBox Content="{DynamicResource Detail_AllowSteamCmdUpdates}" IsChecked="{Binding Profile.AllowSteamCmdUpdates}"
-                                              Foreground="{StaticResource TextBodyBrush}" Margin="0,0,12,8"
+                                    <CheckBox Style="{StaticResource ToggleSwitchCheckBoxStyle}" Content="{DynamicResource Detail_AllowSteamCmdUpdates}" IsChecked="{Binding Profile.AllowSteamCmdUpdates}"
+                                              Margin="0,0,12,10"
                                               ToolTip="{DynamicResource Detail_AllowSteamCmdUpdatesTip}" />
-                                    <CheckBox Content="{DynamicResource Detail_AutoUpdateOnStart}" IsChecked="{Binding Profile.AutoUpdateOnStart}"
-                                              Foreground="{StaticResource TextBodyBrush}" Margin="0,0,0,8" />
-                                    <CheckBox Content="{DynamicResource Detail_AutoUpdateCheck}" IsChecked="{Binding Profile.AutoUpdateCheckEnabled}"
-                                              Foreground="{StaticResource TextBodyBrush}" Margin="0,0,12,0" />
-                                    <CheckBox Content="{DynamicResource Detail_ValidateDefault}" IsChecked="{Binding Profile.ValidateOnUpdate}"
-                                              Foreground="{StaticResource TextBodyBrush}" Margin="0,0,0,0" />
+                                    <CheckBox Style="{StaticResource ToggleSwitchCheckBoxStyle}" Content="{DynamicResource Detail_AutoUpdateOnStart}" IsChecked="{Binding Profile.AutoUpdateOnStart}"
+                                              Margin="0,0,0,10" />
+                                    <CheckBox Style="{StaticResource ToggleSwitchCheckBoxStyle}" Content="{DynamicResource Detail_AutoUpdateCheck}" IsChecked="{Binding Profile.AutoUpdateCheckEnabled}"
+                                              Margin="0,0,12,0" />
+                                    <CheckBox Style="{StaticResource ToggleSwitchCheckBoxStyle}" Content="{DynamicResource Detail_ValidateDefault}" IsChecked="{Binding Profile.ValidateOnUpdate}"
+                                              Margin="0,0,0,0" />
                                 </UniformGrid>
 
                                 <Grid Margin="0,0,0,12">
@@ -554,60 +570,60 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <CheckBox Content="{DynamicResource Detail_ScheduledRestart}" IsChecked="{Binding Profile.RestartSchedule.Enabled}"
-                                                  Foreground="{StaticResource TextBodyBrush}" Margin="0,0,0,6" />
-                                        <TextBlock Text="{DynamicResource Detail_RestartTimes}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                        <CheckBox Style="{StaticResource ToggleSwitchCheckBoxStyle}" Content="{DynamicResource Detail_ScheduledRestart}" IsChecked="{Binding Profile.RestartSchedule.Enabled}"
+                                                  Margin="0,0,0,8" />
+                                        <TextBlock Text="{DynamicResource Detail_RestartTimes}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                         <TextBox Text="{Binding Profile.RestartSchedule.DailyTimes, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <CheckBox Content="{DynamicResource Detail_AutoBackupEnabled}" IsChecked="{Binding Profile.BackupSchedule.Enabled}"
-                                                  Foreground="{StaticResource TextBodyBrush}" Margin="0,0,0,6" />
-                                        <TextBlock Text="{DynamicResource Detail_IntervalMinutes}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                        <CheckBox Style="{StaticResource ToggleSwitchCheckBoxStyle}" Content="{DynamicResource Detail_AutoBackupEnabled}" IsChecked="{Binding Profile.BackupSchedule.Enabled}"
+                                                  Margin="0,0,0,8" />
+                                        <TextBlock Text="{DynamicResource Detail_IntervalMinutes}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                         <TextBox Text="{Binding BackupIntervalMinutes, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="4">
-                                        <TextBlock Text="{DynamicResource Detail_Retention}" Margin="0,0,0,6" Foreground="{StaticResource TextBodyBrush}" FontWeight="SemiBold" />
-                                        <TextBlock Text="{DynamicResource Detail_MaxBackups}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                        <TextBlock Text="{DynamicResource Detail_Retention}" Margin="0,0,0,6" Foreground="{DynamicResource TextBodyBrush}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{DynamicResource Detail_MaxBackups}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                         <TextBox Text="{Binding Profile.BackupSchedule.MaxBackups, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                 </Grid>
 
                                 <!-- Erweiterte Neustart-Regeln: Wochentage & 0-Spieler-Schutz -->
-                                <Border Background="{StaticResource BgInputBrush}" BorderBrush="{StaticResource BorderSubtleBrush}"
+                                <Border Background="{DynamicResource BgInputBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
                                         BorderThickness="1" CornerRadius="8" Padding="12,10">
                                     <StackPanel>
                                         <TextBlock Text="{DynamicResource Detail_RestartRulesTitle}" FontSize="12" FontWeight="SemiBold"
-                                                   Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
                                         <WrapPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                            <CheckBox Content="{DynamicResource Day_Mon}" IsChecked="{Binding RestartMon}" Foreground="{StaticResource TextBodyBrush}" Margin="0,0,12,0" />
-                                            <CheckBox Content="{DynamicResource Day_Tue}" IsChecked="{Binding RestartTue}" Foreground="{StaticResource TextBodyBrush}" Margin="0,0,12,0" />
-                                            <CheckBox Content="{DynamicResource Day_Wed}" IsChecked="{Binding RestartWed}" Foreground="{StaticResource TextBodyBrush}" Margin="0,0,12,0" />
-                                            <CheckBox Content="{DynamicResource Day_Thu}" IsChecked="{Binding RestartThu}" Foreground="{StaticResource TextBodyBrush}" Margin="0,0,12,0" />
-                                            <CheckBox Content="{DynamicResource Day_Fri}" IsChecked="{Binding RestartFri}" Foreground="{StaticResource TextBodyBrush}" Margin="0,0,12,0" />
-                                            <CheckBox Content="{DynamicResource Day_Sat}" IsChecked="{Binding RestartSat}" Foreground="{StaticResource TextBodyBrush}" Margin="0,0,12,0" />
-                                            <CheckBox Content="{DynamicResource Day_Sun}" IsChecked="{Binding RestartSun}" Foreground="{StaticResource TextBodyBrush}" />
+                                            <CheckBox Content="{DynamicResource Day_Mon}" IsChecked="{Binding RestartMon}" Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,12,0" />
+                                            <CheckBox Content="{DynamicResource Day_Tue}" IsChecked="{Binding RestartTue}" Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,12,0" />
+                                            <CheckBox Content="{DynamicResource Day_Wed}" IsChecked="{Binding RestartWed}" Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,12,0" />
+                                            <CheckBox Content="{DynamicResource Day_Thu}" IsChecked="{Binding RestartThu}" Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,12,0" />
+                                            <CheckBox Content="{DynamicResource Day_Fri}" IsChecked="{Binding RestartFri}" Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,12,0" />
+                                            <CheckBox Content="{DynamicResource Day_Sat}" IsChecked="{Binding RestartSat}" Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,12,0" />
+                                            <CheckBox Content="{DynamicResource Day_Sun}" IsChecked="{Binding RestartSun}" Foreground="{DynamicResource TextBodyBrush}" />
                                         </WrapPanel>
                                         <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                                             <CheckBox Content="{DynamicResource Detail_OnlyZeroPlayers}"
                                                       IsChecked="{Binding Profile.RestartSchedule.OnlyWhenZeroPlayers}"
-                                                      Foreground="{StaticResource TextBodyBrush}" Margin="0,0,18,0" VerticalAlignment="Center" />
-                                            <TextBlock Text="{DynamicResource Detail_RecheckMinutes}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                      Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,18,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{DynamicResource Detail_RecheckMinutes}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
                                             <TextBox Width="52" Text="{Binding Profile.RestartSchedule.DeferRecheckMinutes, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,14,0" />
-                                            <TextBlock Text="{DynamicResource Detail_MaxDeferMinutes}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                            <TextBlock Text="{DynamicResource Detail_MaxDeferMinutes}" FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
                                             <TextBox Width="56" Text="{Binding Profile.RestartSchedule.MaxDeferMinutes, UpdateSourceTrigger=PropertyChanged}" />
                                         </WrapPanel>
                                     </StackPanel>
                                 </Border>
 
                                 <!-- Hang-Watchdog (Opt-in) -->
-                                <Border Background="{StaticResource BgInputBrush}" BorderBrush="{StaticResource BorderSubtleBrush}"
+                                <Border Background="{DynamicResource BgInputBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
                                         BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,12,0,0">
                                     <StackPanel>
                                         <TextBlock Text="{DynamicResource Detail_WatchdogTitle}" FontSize="12" FontWeight="SemiBold"
-                                                   Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,8" />
-                                        <CheckBox Content="{DynamicResource Detail_WatchdogEnable}"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                                        <CheckBox Style="{StaticResource ToggleSwitchCheckBoxStyle}" Content="{DynamicResource Detail_WatchdogEnable}"
                                                   IsChecked="{Binding Profile.EnableHangWatchdog}"
-                                                  Foreground="{StaticResource TextBodyBrush}" Margin="0,0,0,10" />
+                                                  Margin="0,0,0,10" />
                                         <Grid IsEnabled="{Binding Profile.EnableHangWatchdog}" Margin="0,0,0,8">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -617,20 +633,20 @@
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Grid.Column="0">
-                                                <TextBlock Text="{DynamicResource Detail_WatchdogGrace}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBlock Text="{DynamicResource Detail_WatchdogGrace}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                                 <TextBox Text="{Binding Profile.HangWatchdogGracePeriodMinutes, UpdateSourceTrigger=PropertyChanged}" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="2">
-                                                <TextBlock Text="{DynamicResource Detail_WatchdogInterval}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBlock Text="{DynamicResource Detail_WatchdogInterval}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                                 <TextBox Text="{Binding Profile.HangWatchdogIntervalSeconds, UpdateSourceTrigger=PropertyChanged}" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="4">
-                                                <TextBlock Text="{DynamicResource Detail_WatchdogThreshold}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBlock Text="{DynamicResource Detail_WatchdogThreshold}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                                 <TextBox Text="{Binding Profile.HangWatchdogFailureThreshold, UpdateSourceTrigger=PropertyChanged}" />
                                             </StackPanel>
                                         </Grid>
                                         <TextBlock Text="{DynamicResource Detail_WatchdogHint}"
-                                                   FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                                   FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
@@ -652,7 +668,7 @@
 
             <!-- Tab 4: Backups -->
             <TabItem Header="{DynamicResource Detail_Tab_Backups}">
-                <Grid Margin="0,14,0,0" Background="{StaticResource BgWindowBrush}">
+                <Grid Margin="0,14,0,0" Background="{DynamicResource BgWindowBrush}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
@@ -665,7 +681,7 @@
                         <StackPanel>
                             <DockPanel Margin="0,0,0,12">
                                 <TextBlock Text="{DynamicResource Backup_ScheduleTitle}" FontSize="15" FontWeight="Bold"
-                                           Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                           Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
                                     <Button Content="{DynamicResource Backup_OpenFolder}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                             Command="{Binding OpenBackupFolderCommand}" Margin="0,0,10,0" />
@@ -685,54 +701,54 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
-                                    <TextBlock Text="{DynamicResource Backup_IntervalPreset}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                    <TextBlock Text="{DynamicResource Backup_IntervalPreset}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                     <ComboBox ItemsSource="{Binding BackupIntervalPresets}"
                                               SelectedItem="{Binding SelectedBackupIntervalPreset}"
                                               DisplayMemberPath="Label" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Text="{DynamicResource Detail_IntervalMinutes}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                    <TextBlock Text="{DynamicResource Detail_IntervalMinutes}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                     <TextBox Text="{Binding BackupIntervalMinutes, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="4">
-                                    <TextBlock Text="{DynamicResource Backup_MaxBackupsKeep}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                    <TextBlock Text="{DynamicResource Backup_MaxBackupsKeep}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                     <TextBox Text="{Binding Profile.BackupSchedule.MaxBackups, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="6">
-                                    <TextBlock Text="{DynamicResource Backup_MaxAgeDays}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                    <TextBlock Text="{DynamicResource Backup_MaxAgeDays}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                     <TextBox Text="{Binding Profile.BackupSchedule.MaxAgeDays, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
                             </Grid>
 
                             <WrapPanel Orientation="Horizontal" Margin="0,0,0,12">
-                                <CheckBox Content="{DynamicResource Detail_AutoBackupEnabled}" IsChecked="{Binding Profile.BackupSchedule.Enabled}"
-                                          Foreground="{StaticResource TextBodyBrush}" Margin="0,0,20,4" />
-                                <CheckBox Content="{DynamicResource Backup_OnlyWhenRunning}" IsChecked="{Binding Profile.BackupSchedule.OnlyWhenRunning}"
-                                          Foreground="{StaticResource TextBodyBrush}" Margin="0,0,20,4" />
-                                <CheckBox Content="{DynamicResource Backup_OnStop}" IsChecked="{Binding Profile.BackupSchedule.BackupOnStop}"
-                                          Foreground="{StaticResource TextBodyBrush}" Margin="0,0,20,4" />
-                                <CheckBox Content="{DynamicResource Backup_BeforeUpdate}" IsChecked="{Binding Profile.BackupSchedule.BackupBeforeUpdate}"
+                                <CheckBox Style="{StaticResource ToggleSwitchCheckBoxStyle}" Content="{DynamicResource Detail_AutoBackupEnabled}" IsChecked="{Binding Profile.BackupSchedule.Enabled}"
+                                          Margin="0,0,22,6" />
+                                <CheckBox Style="{StaticResource ToggleSwitchCheckBoxStyle}" Content="{DynamicResource Backup_OnlyWhenRunning}" IsChecked="{Binding Profile.BackupSchedule.OnlyWhenRunning}"
+                                          Margin="0,0,22,6" />
+                                <CheckBox Style="{StaticResource ToggleSwitchCheckBoxStyle}" Content="{DynamicResource Backup_OnStop}" IsChecked="{Binding Profile.BackupSchedule.BackupOnStop}"
+                                          Margin="0,0,22,6" />
+                                <CheckBox Style="{StaticResource ToggleSwitchCheckBoxStyle}" Content="{DynamicResource Backup_BeforeUpdate}" IsChecked="{Binding Profile.BackupSchedule.BackupBeforeUpdate}"
                                           Visibility="{Binding IsSteamCmdGame, Converter={StaticResource BoolToVis}}"
-                                          Foreground="{StaticResource TextBodyBrush}" Margin="0,0,20,4" />
+                                          Margin="0,0,22,6" />
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource Backup_SaveWaitSeconds}" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <TextBlock Text="{DynamicResource Backup_SaveWaitSeconds}" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
                                     <TextBox Width="56" Text="{Binding Profile.BackupSchedule.SaveWaitSeconds, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
                             </WrapPanel>
 
                             <WrapPanel Orientation="Horizontal" Margin="0,0,0,12" VerticalAlignment="Center">
                                 <CheckBox Content="{DynamicResource Backup_FixedTimes}" IsChecked="{Binding Profile.BackupSchedule.UseFixedTimes}"
-                                          Foreground="{StaticResource TextBodyBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                          Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
                                 <TextBox Width="150" Text="{Binding Profile.BackupSchedule.FixedTimes, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,18,0"
                                          ToolTip="{DynamicResource Backup_FixedTimesTip}" />
-                                <TextBlock Text="{DynamicResource Backup_Days}" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                <CheckBox Content="{DynamicResource Day_Mon}" IsChecked="{Binding BackupMon}" Foreground="{StaticResource TextBodyBrush}" Margin="0,0,8,0" />
-                                <CheckBox Content="{DynamicResource Day_Tue}" IsChecked="{Binding BackupTue}" Foreground="{StaticResource TextBodyBrush}" Margin="0,0,8,0" />
-                                <CheckBox Content="{DynamicResource Day_Wed}" IsChecked="{Binding BackupWed}" Foreground="{StaticResource TextBodyBrush}" Margin="0,0,8,0" />
-                                <CheckBox Content="{DynamicResource Day_Thu}" IsChecked="{Binding BackupThu}" Foreground="{StaticResource TextBodyBrush}" Margin="0,0,8,0" />
-                                <CheckBox Content="{DynamicResource Day_Fri}" IsChecked="{Binding BackupFri}" Foreground="{StaticResource TextBodyBrush}" Margin="0,0,8,0" />
-                                <CheckBox Content="{DynamicResource Day_Sat}" IsChecked="{Binding BackupSat}" Foreground="{StaticResource TextBodyBrush}" Margin="0,0,8,0" />
-                                <CheckBox Content="{DynamicResource Day_Sun}" IsChecked="{Binding BackupSun}" Foreground="{StaticResource TextBodyBrush}" />
+                                <TextBlock Text="{DynamicResource Backup_Days}" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <CheckBox Content="{DynamicResource Day_Mon}" IsChecked="{Binding BackupMon}" Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,8,0" />
+                                <CheckBox Content="{DynamicResource Day_Tue}" IsChecked="{Binding BackupTue}" Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,8,0" />
+                                <CheckBox Content="{DynamicResource Day_Wed}" IsChecked="{Binding BackupWed}" Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,8,0" />
+                                <CheckBox Content="{DynamicResource Day_Thu}" IsChecked="{Binding BackupThu}" Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,8,0" />
+                                <CheckBox Content="{DynamicResource Day_Fri}" IsChecked="{Binding BackupFri}" Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,8,0" />
+                                <CheckBox Content="{DynamicResource Day_Sat}" IsChecked="{Binding BackupSat}" Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,8,0" />
+                                <CheckBox Content="{DynamicResource Day_Sun}" IsChecked="{Binding BackupSun}" Foreground="{DynamicResource TextBodyBrush}" />
                             </WrapPanel>
 
                             <Grid>
@@ -741,7 +757,7 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="{DynamicResource Backup_CustomDirLabel}" Foreground="{StaticResource TextMutedBrush}"
+                                <TextBlock Text="{DynamicResource Backup_CustomDirLabel}" Foreground="{DynamicResource TextMutedBrush}"
                                            VerticalAlignment="Center" Margin="0,0,10,0" />
                                 <TextBox Grid.Column="1" Text="{Binding Profile.CustomBackupDirectory, UpdateSourceTrigger=PropertyChanged}"
                                          ToolTip="{Binding EffectiveBackupDirectory}" Margin="0,0,10,0" />
@@ -759,7 +775,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{DynamicResource Backup_NoteOptional}" Foreground="{StaticResource TextMutedBrush}" FontWeight="SemiBold"
+                            <TextBlock Text="{DynamicResource Backup_NoteOptional}" Foreground="{DynamicResource TextMutedBrush}" FontWeight="SemiBold"
                                        VerticalAlignment="Center" Margin="0,0,12,0" />
                             <TextBox Grid.Column="1" Text="{Binding NewBackupNote, UpdateSourceTrigger=PropertyChanged}"
                                      ToolTip="{DynamicResource Backup_NotePlaceholderTip}" Margin="0,0,10,0" />
@@ -770,20 +786,20 @@
 
                     <!-- Compact Backup Status Bar -->
                     <Border Grid.Row="2"
-                            Background="{StaticResource BgInputBrush}"
-                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                            Background="{DynamicResource BgInputBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
                             BorderThickness="1"
                             CornerRadius="8"
                             Padding="14,9"
                             Margin="0,0,0,10">
                         <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" Margin="0,0,22,0" VerticalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Backup_Status_Last}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,6,0" />
-                                <TextBlock Text="{Binding LastBackupDisplay}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextBodyBrush}" />
+                                <TextBlock Text="{DynamicResource Backup_Status_Last}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,6,0" />
+                                <TextBlock Text="{Binding LastBackupDisplay}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBodyBrush}" />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,22,0" VerticalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Backup_Status_Next}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,6,0" />
-                                <TextBlock Text="{Binding NextBackupDisplay}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentBlueBrush}" />
+                                <TextBlock Text="{DynamicResource Backup_Status_Next}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,6,0" />
+                                <TextBlock Text="{Binding NextBackupDisplay}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentBlueBrush}" />
                             </StackPanel>
                             <Border Background="#451A03" BorderBrush="{StaticResource WarningAmberBrush}" BorderThickness="1"
                                     CornerRadius="5" Padding="8,2" VerticalAlignment="Center"
@@ -798,8 +814,8 @@
                     </Border>
 
                     <!-- Backup List -->
-                    <Border Grid.Row="3" Background="{StaticResource BgCardBrush}"
-                            BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10">
+                    <Border Grid.Row="3" Background="{DynamicResource BgCardBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
@@ -807,8 +823,8 @@
                             </Grid.RowDefinitions>
 
                             <!-- Column Headers -->
-                            <Border Background="{StaticResource BgInputBrush}"
-                                    BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,0,0,1"
+                            <Border Background="{DynamicResource BgInputBrush}"
+                                    BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1"
                                     CornerRadius="10,10,0,0" Padding="14,10">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -819,18 +835,18 @@
                                         <ColumnDefinition Width="1.3*" MinWidth="190" />
                                         <ColumnDefinition Width="215" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{DynamicResource Backups_Col_File}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                    <TextBlock Grid.Column="1" Text="{DynamicResource Backups_Col_Created}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                    <TextBlock Grid.Column="2" Text="{DynamicResource Backups_Col_Size}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                    <TextBlock Grid.Column="3" Text="{DynamicResource Backups_Col_Trigger}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                    <TextBlock Grid.Column="4" Text="{DynamicResource Backups_Col_Note}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                    <TextBlock Grid.Column="5" Text="{DynamicResource Backups_Col_Actions}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" />
+                                    <TextBlock Text="{DynamicResource Backups_Col_File}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Grid.Column="1" Text="{DynamicResource Backups_Col_Created}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Grid.Column="2" Text="{DynamicResource Backups_Col_Size}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Grid.Column="3" Text="{DynamicResource Backups_Col_Trigger}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Grid.Column="4" Text="{DynamicResource Backups_Col_Note}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Grid.Column="5" Text="{DynamicResource Backups_Col_Actions}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right" />
                                 </Grid>
                             </Border>
 
                             <TextBlock Grid.Row="1"
                                        Text="{DynamicResource Backup_EmptyState}"
-                                       Foreground="{StaticResource TextMutedBrush}"
+                                       Foreground="{DynamicResource TextMutedBrush}"
                                        FontSize="12.5"
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Center"
@@ -841,7 +857,7 @@
                             <ListView Grid.Row="1" ItemsSource="{Binding Backups}"
                                       Visibility="{Binding HasBackups, Converter={StaticResource BoolToVis}}"
                                       Background="Transparent" BorderThickness="0"
-                                      Foreground="{StaticResource TextBodyBrush}"
+                                      Foreground="{DynamicResource TextBodyBrush}"
                                       HorizontalContentAlignment="Stretch"
                                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                 <ListView.ItemContainerStyle>
@@ -862,12 +878,12 @@
                                                 <ColumnDefinition Width="215" />
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Text="{Binding FileName}" FontWeight="SemiBold"
-                                                       Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"
                                                        TextTrimming="CharacterEllipsis" ToolTip="{Binding FileName}" Margin="0,0,10,0" />
                                             <TextBlock Grid.Column="1" Text="{Binding CreatedAt.LocalDateTime, StringFormat='dd.MM.yyyy HH:mm'}"
-                                                       Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                                             <TextBlock Grid.Column="2" Text="{Binding SizeBytes, Converter={StaticResource BytesToSize}}"
-                                                       Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                                             <Border Grid.Column="3" Background="#1E3A8A" CornerRadius="6" Padding="8,2"
                                                     Margin="0,0,8,0" HorizontalAlignment="Left" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding Trigger}" FontSize="11" FontWeight="SemiBold" Foreground="#BFDBFE" />
@@ -902,7 +918,7 @@
 
             <!-- Tab 5: Hybrid Mod-Manager (ASA & Minecraft) -->
             <TabItem Header="{DynamicResource Detail_Tab_Mods}" Visibility="{Binding ShowModsTab, Converter={StaticResource BoolToVis}}">
-                <Grid Margin="0,14,0,0" Background="{StaticResource BgWindowBrush}">
+                <Grid Margin="0,14,0,0" Background="{DynamicResource BgWindowBrush}">
                     <!-- ASA Mod-Manager -->
                     <Grid Visibility="{Binding SupportsMods, Converter={StaticResource BoolToVis}}">
                         <Grid.RowDefinitions>
@@ -916,7 +932,7 @@
                                     <StackPanel VerticalAlignment="Center">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="{DynamicResource Mods_AsaTitle}" FontSize="15" FontWeight="Bold"
-                                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                                                       Foreground="{DynamicResource TextPrimaryBrush}" />
                                             <Border Background="#451A03" BorderBrush="{StaticResource WarningAmberBrush}" BorderThickness="1"
                                                     CornerRadius="4" Padding="6,1" Margin="10,0,0,0" VerticalAlignment="Center"
                                                     Visibility="{Binding HasUnsavedModChanges, Converter={StaticResource BoolToVis}}">
@@ -924,7 +940,7 @@
                                             </Border>
                                         </StackPanel>
                                         <TextBlock Text="{Binding ModStatusMessage}" FontSize="12"
-                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                                   Foreground="{DynamicResource TextSecondaryBrush}" />
                                     </StackPanel>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
                                         <Button Content="{DynamicResource Mods_EnableAll}"
@@ -962,7 +978,7 @@
                                                  Text="{Binding AsaModSearch, UpdateSourceTrigger=PropertyChanged}"
                                                  Padding="10,7,28,7"
                                                  ToolTip="{DynamicResource Mods_FilterTip}" />
-                                        <TextBlock Text="{DynamicResource Mods_FilterPlaceholder}" Foreground="{StaticResource TextMutedBrush}" FontSize="12"
+                                        <TextBlock Text="{DynamicResource Mods_FilterPlaceholder}" Foreground="{DynamicResource TextMutedBrush}" FontSize="12"
                                                    IsHitTestVisible="False" VerticalAlignment="Center" Margin="11,0,28,0">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
@@ -977,7 +993,7 @@
                                         </TextBlock>
                                         <Button Content="✕" HorizontalAlignment="Right" VerticalAlignment="Center"
                                                 Margin="0,0,6,0" Padding="5,2" FontSize="11" Background="Transparent" BorderThickness="0"
-                                                Foreground="{StaticResource TextMutedBrush}" Cursor="Hand" Click="ClearAsaModSearch_Click">
+                                                Foreground="{DynamicResource TextMutedBrush}" Cursor="Hand" Click="ClearAsaModSearch_Click">
                                             <Button.Style>
                                                 <Style TargetType="Button" BasedOn="{StaticResource BaseButtonStyle}">
                                                     <Setter Property="Visibility" Value="Visible" />
@@ -1000,8 +1016,8 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Grid.Row="1" Background="{StaticResource BgCardBrush}"
-                                BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10">
+                        <Border Grid.Row="1" Background="{DynamicResource BgCardBrush}"
+                                BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10">
                             <ListView ItemsSource="{Binding FilteredAsaMods}"
                                       Background="Transparent" BorderThickness="0"
                                       HorizontalContentAlignment="Stretch"
@@ -1026,7 +1042,7 @@
                                                       VerticalAlignment="Center" Margin="0,0,12,0"
                                                       ToolTip="{DynamicResource Mods_ToggleTip}" />
                                             <TextBlock Grid.Column="1" Text="{Binding ModId}" FontFamily="Consolas"
-                                                       FontWeight="SemiBold" Foreground="{StaticResource AccentBlueBrush}"
+                                                       FontWeight="SemiBold" Foreground="{DynamicResource AccentBlueBrush}"
                                                        VerticalAlignment="Center" />
                                             <TextBox Grid.Column="2" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                      Margin="0,0,10,0" ToolTip="{DynamicResource Mods_NameTip}" />
@@ -1069,16 +1085,16 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
                                     <TextBlock Text="{DynamicResource Mods_McTitle}" FontSize="15" FontWeight="Bold"
-                                               Foreground="{StaticResource TextPrimaryBrush}" />
+                                               Foreground="{DynamicResource TextPrimaryBrush}" />
                                     <TextBlock Text="{Binding ModStatusMessage}" FontSize="12"
-                                               Foreground="{StaticResource TextSecondaryBrush}" />
+                                               Foreground="{DynamicResource TextSecondaryBrush}" />
                                 </StackPanel>
                                 <Grid Grid.Column="1" Margin="0,0,12,0">
                                     <TextBox x:Name="MinecraftModSearchBox"
                                              Text="{Binding MinecraftModSearch, UpdateSourceTrigger=PropertyChanged}"
                                              Padding="10,7,28,7"
                                              ToolTip="{DynamicResource Mods_McFilterTip}" />
-                                    <TextBlock Text="{DynamicResource Mods_McFilterPlaceholder}" Foreground="{StaticResource TextMutedBrush}" FontSize="12"
+                                    <TextBlock Text="{DynamicResource Mods_McFilterPlaceholder}" Foreground="{DynamicResource TextMutedBrush}" FontSize="12"
                                                IsHitTestVisible="False" VerticalAlignment="Center" Margin="11,0,28,0">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
@@ -1093,7 +1109,7 @@
                                     </TextBlock>
                                     <Button Content="✕" HorizontalAlignment="Right" VerticalAlignment="Center"
                                             Margin="0,0,6,0" Padding="5,2" FontSize="11" Background="Transparent" BorderThickness="0"
-                                            Foreground="{StaticResource TextMutedBrush}" Cursor="Hand" Click="ClearMinecraftModSearch_Click">
+                                            Foreground="{DynamicResource TextMutedBrush}" Cursor="Hand" Click="ClearMinecraftModSearch_Click">
                                         <Button.Style>
                                             <Style TargetType="Button" BasedOn="{StaticResource BaseButtonStyle}">
                                                 <Setter Property="Visibility" Value="Visible" />
@@ -1117,8 +1133,8 @@
                             </Grid>
                         </Border>
 
-                        <Border Grid.Row="1" Background="{StaticResource BgCardBrush}"
-                                BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10"
+                        <Border Grid.Row="1" Background="{DynamicResource BgCardBrush}"
+                                BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10"
                                 AllowDrop="True" DragOver="MinecraftMods_DragOver" Drop="MinecraftMods_Drop">
                             <ListView ItemsSource="{Binding FilteredMinecraftMods}"
                                       AllowDrop="True" DragOver="MinecraftMods_DragOver" Drop="MinecraftMods_Drop"
@@ -1142,12 +1158,12 @@
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Margin="0,0,10,0">
                                                 <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"
-                                                           Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                           Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Text="{Binding FileName}" FontSize="11.5"
-                                                           Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                                                           Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                             <TextBlock Grid.Column="1" Text="{Binding SizeBytes, Converter={StaticResource BytesToSize}}"
-                                                       Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                                             <Border Grid.Column="2" CornerRadius="6" Padding="8,2" HorizontalAlignment="Left" VerticalAlignment="Center">
                                                 <Border.Style>
                                                     <Style TargetType="Border">
@@ -1211,7 +1227,7 @@
 
             <!-- Tab 6: Live-Monitoring, Verlauf & Spieler-Verwaltung -->
             <TabItem Header="{DynamicResource Detail_Tab_Monitoring}">
-                <ScrollViewer Margin="0,14,0,0" VerticalScrollBarVisibility="Auto" Background="{StaticResource BgWindowBrush}" Padding="0,0,4,0">
+                <ScrollViewer Margin="0,14,0,0" VerticalScrollBarVisibility="Auto" Background="{DynamicResource BgWindowBrush}" Padding="0,0,4,0">
                     <StackPanel>
                         <!-- 3 Compact Telemetry History Charts (60 min @ 15s) -->
                         <Grid Margin="0,0,0,14">
@@ -1252,9 +1268,9 @@
                                 <DockPanel Margin="0,0,0,12">
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="{DynamicResource Mon_PlayersTitle}" FontSize="15" FontWeight="Bold"
-                                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                                                   Foreground="{DynamicResource TextPrimaryBrush}" />
                                         <TextBlock Text="{Binding LastPlayerRefreshDisplay}" FontSize="12"
-                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                                   Foreground="{DynamicResource TextSecondaryBrush}" />
                                     </StackPanel>
                                     <Button DockPanel.Dock="Right" Content="{DynamicResource Mon_PlayersRefresh}"
                                             Style="{StaticResource PrimaryButtonStyle}"
@@ -1277,7 +1293,7 @@
 
                                 <TextBlock Grid.Row="2"
                                            Text="{DynamicResource Mon_PlayersEmpty}"
-                                           Foreground="{StaticResource TextMutedBrush}"
+                                           Foreground="{DynamicResource TextMutedBrush}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"
                                            Margin="0,18"
                                            Visibility="{Binding HasOnlinePlayers, Converter={StaticResource InvBoolToVis}}" />
@@ -1303,9 +1319,9 @@
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel>
                                                     <TextBlock Text="{Binding Name}" FontWeight="Bold"
-                                                               Foreground="{StaticResource TextPrimaryBrush}" />
+                                                               Foreground="{DynamicResource TextPrimaryBrush}" />
                                                     <TextBlock Text="{Binding Details}" FontSize="11.5"
-                                                               Foreground="{StaticResource TextSecondaryBrush}" />
+                                                               Foreground="{DynamicResource TextSecondaryBrush}" />
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                                     <Button Content="{DynamicResource Mon_PlayerMessage}" Style="{StaticResource SecondaryOutlineButtonStyle}"
@@ -1340,9 +1356,9 @@
                                             Padding="12,5" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="{DynamicResource Mc_AccessLists_Title}" FontSize="15" FontWeight="Bold"
-                                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                                                   Foreground="{DynamicResource TextPrimaryBrush}" />
                                         <TextBlock Text="{DynamicResource Mc_AccessLists_Subtitle}" FontSize="12"
-                                                   Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                                   Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </DockPanel>
 
@@ -1365,7 +1381,7 @@
                                             </Grid>
 
                                             <TextBlock Text="{DynamicResource Mc_AccessLists_EmptyWhitelist}"
-                                                       Foreground="{StaticResource TextMutedBrush}"
+                                                       Foreground="{DynamicResource TextMutedBrush}"
                                                        Margin="4,8"
                                                        Visibility="{Binding HasWhitelistEntries, Converter={StaticResource InvBoolToVis}}" />
 
@@ -1390,9 +1406,9 @@
                                                             </Grid.ColumnDefinitions>
                                                             <StackPanel>
                                                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
-                                                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                                                           Foreground="{DynamicResource TextPrimaryBrush}" />
                                                                 <TextBlock Text="{Binding Uuid}" FontFamily="Consolas" FontSize="11"
-                                                                           Foreground="{StaticResource TextMutedBrush}" />
+                                                                           Foreground="{DynamicResource TextMutedBrush}" />
                                                             </StackPanel>
                                                             <Button Grid.Column="1" Content="{DynamicResource Common_Remove}"
                                                                     Style="{StaticResource DangerOutlineButtonStyle}"
@@ -1420,7 +1436,7 @@
                                                          Margin="0,0,10,0"
                                                          ToolTip="{DynamicResource Mc_AccessLists_PlayerPlaceholder}" />
                                                 <TextBlock Grid.Column="1" Text="{DynamicResource Mc_AccessLists_OpLevel}"
-                                                           Foreground="{StaticResource TextMutedBrush}" FontSize="12"
+                                                           Foreground="{DynamicResource TextMutedBrush}" FontSize="12"
                                                            VerticalAlignment="Center" Margin="0,0,6,0" />
                                                 <ComboBox Grid.Column="2" ItemsSource="{Binding OpLevelOptions}"
                                                           SelectedItem="{Binding NewOpLevel}"
@@ -1432,7 +1448,7 @@
                                             </Grid>
 
                                             <TextBlock Text="{DynamicResource Mc_AccessLists_EmptyOps}"
-                                                       Foreground="{StaticResource TextMutedBrush}"
+                                                       Foreground="{DynamicResource TextMutedBrush}"
                                                        Margin="4,8"
                                                        Visibility="{Binding HasOpEntries, Converter={StaticResource InvBoolToVis}}" />
 
@@ -1458,9 +1474,9 @@
                                                             </Grid.ColumnDefinitions>
                                                             <StackPanel>
                                                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
-                                                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                                                           Foreground="{DynamicResource TextPrimaryBrush}" />
                                                                 <TextBlock Text="{Binding Uuid}" FontFamily="Consolas" FontSize="11"
-                                                                           Foreground="{StaticResource TextMutedBrush}" />
+                                                                           Foreground="{DynamicResource TextMutedBrush}" />
                                                             </StackPanel>
                                                             <Border Grid.Column="1" Background="#1E3A8A" CornerRadius="6"
                                                                     Padding="8,2" Margin="0,0,10,0" VerticalAlignment="Center">
@@ -1501,7 +1517,7 @@
                                             </Grid>
 
                                             <TextBlock Text="{DynamicResource Mc_AccessLists_EmptyBans}"
-                                                       Foreground="{StaticResource TextMutedBrush}"
+                                                       Foreground="{DynamicResource TextMutedBrush}"
                                                        Margin="4,8"
                                                        Visibility="{Binding HasBannedEntries, Converter={StaticResource InvBoolToVis}}" />
 
@@ -1526,12 +1542,12 @@
                                                             </Grid.ColumnDefinitions>
                                                             <StackPanel Margin="0,0,10,0">
                                                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
-                                                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                                                           Foreground="{DynamicResource TextPrimaryBrush}" />
                                                                 <TextBlock Text="{Binding Reason}" FontSize="11.5"
-                                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                                           Foreground="{DynamicResource TextSecondaryBrush}"
                                                                            TextTrimming="CharacterEllipsis" />
                                                                 <TextBlock Text="{Binding Uuid}" FontFamily="Consolas" FontSize="11"
-                                                                           Foreground="{StaticResource TextMutedBrush}" />
+                                                                           Foreground="{DynamicResource TextMutedBrush}" />
                                                             </StackPanel>
                                                             <Button Grid.Column="1" Content="{DynamicResource Mc_AccessLists_PardonBtn}"
                                                                     Style="{StaticResource SecondaryOutlineButtonStyle}"
@@ -1547,7 +1563,7 @@
                                 </TabControl>
 
                                 <TextBlock Text="{Binding AccessListStatusMessage}"
-                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}"
+                                           FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"
                                            Margin="2,10,0,0"
                                            Visibility="{Binding AccessListStatusMessage, Converter={StaticResource NullToVis}}" />
                             </StackPanel>

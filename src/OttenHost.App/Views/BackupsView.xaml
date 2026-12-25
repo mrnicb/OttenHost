@@ -1,7 +1,8 @@
 <UserControl x:Class="OttenHost.Views.BackupsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             Background="{StaticResource BgWindowBrush}">
+             xmlns:controls="clr-namespace:OttenHost.Controls"
+             Background="{DynamicResource BgWindowBrush}">
     <Grid Margin="28,24" HorizontalAlignment="Stretch">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -16,9 +17,9 @@
             </Grid.ColumnDefinitions>
             <StackPanel Margin="0,0,16,0">
                 <TextBlock Text="{DynamicResource Backups_Title}" FontSize="26" FontWeight="Bold"
-                           Foreground="{StaticResource TextPrimaryBrush}" />
+                           Foreground="{DynamicResource TextPrimaryBrush}" />
                 <TextBlock Text="{DynamicResource Backups_Subtitle}"
-                           Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                           Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
             </StackPanel>
             <Button Grid.Column="1" Content="{DynamicResource Common_Refresh}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                     Command="{Binding NavigateBackupsCommand}"
@@ -45,7 +46,7 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="{DynamicResource Backups_ServerFilter}" VerticalAlignment="Center" Margin="0,0,12,0"
-                                       Foreground="{StaticResource TextMutedBrush}" FontWeight="SemiBold" />
+                                       Foreground="{DynamicResource TextMutedBrush}" FontWeight="SemiBold" />
                             <ComboBox Grid.Column="1"
                                       ItemsSource="{Binding Servers}"
                                       DisplayMemberPath="Name"
@@ -64,8 +65,8 @@
                     </Border>
 
                     <!-- Backup List Table -->
-                    <Border Grid.Row="1" Background="{StaticResource BgCardBrush}"
-                            BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10">
+                    <Border Grid.Row="1" Background="{DynamicResource BgCardBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
@@ -73,8 +74,8 @@
                             </Grid.RowDefinitions>
 
                             <!-- Column Headers -->
-                            <Border Background="{StaticResource BgInputBrush}"
-                                    BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,0,0,1"
+                            <Border Background="{DynamicResource BgInputBrush}"
+                                    BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1"
                                     CornerRadius="10,10,0,0" Padding="14,10">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -86,19 +87,19 @@
                                         <ColumnDefinition Width="1.2*" MinWidth="120" />
                                         <ColumnDefinition Width="175" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{DynamicResource Backups_Col_Server}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                    <TextBlock Grid.Column="1" Text="{DynamicResource Backups_Col_File}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" Margin="8,0,0,0" />
-                                    <TextBlock Grid.Column="2" Text="{DynamicResource Backups_Col_Created}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                    <TextBlock Grid.Column="3" Text="{DynamicResource Backups_Col_Size}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                    <TextBlock Grid.Column="4" Text="{DynamicResource Backups_Col_Trigger}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                    <TextBlock Grid.Column="5" Text="{DynamicResource Backups_Col_Note}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                    <TextBlock Grid.Column="6" Text="{DynamicResource Backups_Col_Actions}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" />
+                                    <TextBlock Text="{DynamicResource Backups_Col_Server}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Grid.Column="1" Text="{DynamicResource Backups_Col_File}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" Margin="8,0,0,0" />
+                                    <TextBlock Grid.Column="2" Text="{DynamicResource Backups_Col_Created}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Grid.Column="3" Text="{DynamicResource Backups_Col_Size}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Grid.Column="4" Text="{DynamicResource Backups_Col_Trigger}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Grid.Column="5" Text="{DynamicResource Backups_Col_Note}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Grid.Column="6" Text="{DynamicResource Backups_Col_Actions}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right" />
                                 </Grid>
                             </Border>
 
                             <TextBlock Grid.Row="1"
                                        Text="{DynamicResource Backups_EmptyGlobal}"
-                                       Foreground="{StaticResource TextMutedBrush}"
+                                       Foreground="{DynamicResource TextMutedBrush}"
                                        FontSize="12.5"
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Center"
@@ -107,7 +108,7 @@
 
                             <ListView Grid.Row="1" ItemsSource="{Binding AllBackups}"
                                       Background="Transparent" BorderThickness="0"
-                                      Foreground="{StaticResource TextBodyBrush}"
+                                      Foreground="{DynamicResource TextBodyBrush}"
                                       HorizontalContentAlignment="Stretch"
                                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                 <ListView.ItemContainerStyle>
@@ -129,26 +130,36 @@
                                                 <ColumnDefinition Width="175" />
                                             </Grid.ColumnDefinitions>
 
-                                            <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
-                                                <TextBlock Text="{Binding ServerName}" FontWeight="Bold"
-                                                           Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding GameShortName}" FontSize="11"
-                                                           Foreground="{StaticResource TextMutedBrush}" />
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                                                <controls:GameIconBadge GameId="{Binding GameId}"
+                                                                        SteamClientAppId="{Binding SteamClientAppId}"
+                                                                        InstallDirectory="{Binding InstallDirectory}"
+                                                                        CustomIconPath="{Binding CustomIconPath}"
+                                                                        BadgeSize="26"
+                                                                        BadgeCornerRadius="6"
+                                                                        Margin="0,0,9,0"
+                                                                        VerticalAlignment="Center" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding ServerName}" FontWeight="Bold"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding GameShortName}" FontSize="11"
+                                                               Foreground="{DynamicResource TextMutedBrush}" />
+                                                </StackPanel>
                                             </StackPanel>
 
                                             <TextBlock Grid.Column="1" Text="{Binding Entry.FileName}"
-                                                       Foreground="{StaticResource TextBodyBrush}" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource TextBodyBrush}" VerticalAlignment="Center"
                                                        TextTrimming="CharacterEllipsis" ToolTip="{Binding Entry.FileName}" Margin="8,0,10,0" />
                                             <TextBlock Grid.Column="2" Text="{Binding Entry.CreatedAt.LocalDateTime, StringFormat='dd.MM.yyyy HH:mm'}"
-                                                       Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                                             <TextBlock Grid.Column="3" Text="{Binding Entry.SizeBytes, Converter={StaticResource BytesToSize}}"
-                                                       Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                                             <Border Grid.Column="4" Background="#1E3A8A" CornerRadius="6" Padding="8,2"
                                                     Margin="0,0,8,0" HorizontalAlignment="Left" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding Entry.Trigger}" FontSize="11" FontWeight="SemiBold" Foreground="#BFDBFE" />
                                             </Border>
                                             <TextBlock Grid.Column="5" Text="{Binding Entry.Note}"
-                                                       Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"
                                                        TextTrimming="CharacterEllipsis" ToolTip="{Binding Entry.Note}" Margin="0,0,10,0" />
 
                                             <StackPanel Grid.Column="6" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -191,7 +202,7 @@
                             </StackPanel>
                             <TextBlock Text="{DynamicResource Archive_Tab_Archived}"
                                        FontSize="14.5" FontWeight="Bold"
-                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
                                        VerticalAlignment="Center" />
                         </DockPanel>
                     </Border>
@@ -223,7 +234,7 @@
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Text="{Binding ServerName}"
                                                        FontWeight="SemiBold"
-                                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}"
                                                        TextTrimming="CharacterEllipsis"
                                                        VerticalAlignment="Center"
                                                        Margin="0,0,10,0" />
@@ -263,16 +274,16 @@
                     </Border>
 
                     <!-- Archive List -->
-                    <Border Grid.Row="2" Background="{StaticResource BgCardBrush}"
-                            BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10">
+                    <Border Grid.Row="2" Background="{DynamicResource BgCardBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
 
-                            <Border Background="{StaticResource BgInputBrush}"
-                                    BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,0,0,1"
+                            <Border Background="{DynamicResource BgInputBrush}"
+                                    BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1"
                                     CornerRadius="10,10,0,0" Padding="14,10">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -283,18 +294,18 @@
                                         <ColumnDefinition Width="1.0*" MinWidth="120" />
                                         <ColumnDefinition Width="270" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{DynamicResource Backups_Col_Server}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                    <TextBlock Grid.Column="1" Text="{DynamicResource Archive_Col_ModeFormat}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                    <TextBlock Grid.Column="2" Text="{DynamicResource Backups_Col_Created}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                    <TextBlock Grid.Column="3" Text="{DynamicResource Archive_Col_Savings}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                    <TextBlock Grid.Column="4" Text="{DynamicResource Backups_Col_Note}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                    <TextBlock Grid.Column="5" Text="{DynamicResource Backups_Col_Actions}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" />
+                                    <TextBlock Text="{DynamicResource Backups_Col_Server}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Grid.Column="1" Text="{DynamicResource Archive_Col_ModeFormat}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Grid.Column="2" Text="{DynamicResource Backups_Col_Created}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Grid.Column="3" Text="{DynamicResource Archive_Col_Savings}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Grid.Column="4" Text="{DynamicResource Backups_Col_Note}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Grid.Column="5" Text="{DynamicResource Backups_Col_Actions}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right" />
                                 </Grid>
                             </Border>
 
                             <TextBlock Grid.Row="1"
                                        Text="{DynamicResource Archive_EmptyState}"
-                                       Foreground="{StaticResource TextMutedBrush}"
+                                       Foreground="{DynamicResource TextMutedBrush}"
                                        FontSize="12.5"
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Center"
@@ -305,7 +316,7 @@
 
                             <ListView Grid.Row="1" ItemsSource="{Binding Archives}"
                                       Background="Transparent" BorderThickness="0"
-                                      Foreground="{StaticResource TextBodyBrush}"
+                                      Foreground="{DynamicResource TextBodyBrush}"
                                       HorizontalContentAlignment="Stretch"
                                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                 <ListView.ItemContainerStyle>
@@ -326,11 +337,19 @@
                                                 <ColumnDefinition Width="270" />
                                             </Grid.ColumnDefinitions>
 
-                                            <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
-                                                <TextBlock Text="{Binding ServerName}" FontWeight="Bold"
-                                                           Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding GameDisplayName}" FontSize="11"
-                                                           Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                                                <controls:GameIconBadge GameId="{Binding GameId}"
+                                                                        SteamClientAppId="{Binding SteamClientAppId}"
+                                                                        BadgeSize="28"
+                                                                        BadgeCornerRadius="7"
+                                                                        Margin="0,0,9,0"
+                                                                        VerticalAlignment="Center" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding ServerName}" FontWeight="Bold"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding GameDisplayName}" FontSize="11"
+                                                               Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
                                             </StackPanel>
 
                                             <Border Grid.Column="1" Background="#1E3A8A" CornerRadius="6" Padding="8,2"
@@ -339,7 +358,7 @@
                                             </Border>
 
                                             <TextBlock Grid.Column="2" Text="{Binding ArchivedAtDisplay}"
-                                                       Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
 
                                             <TextBlock Grid.Column="3" Text="{Binding SavingsDisplay}"
                                                        Foreground="#86EFAC" FontWeight="SemiBold" FontSize="12"
@@ -347,7 +366,7 @@
                                                        ToolTip="{Binding SavingsDisplay}" Margin="0,0,8,0" />
 
                                             <TextBlock Grid.Column="4" Text="{Binding Note}"
-                                                       Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"
                                                        TextTrimming="CharacterEllipsis" ToolTip="{Binding Note}" Margin="0,0,8,0" />
 
                                             <StackPanel Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">

@@ -10,6 +10,7 @@ public sealed partial class SatisfactoryGameDefinition : IGameDefinition
     public string DisplayName => "Satisfactory Dedicated Server";
     public string ShortName => "Satisfactory";
     public int SteamAppId => 1690800;
+    public int SteamClientAppId => 526870;
     public string AccentHex => "#F97316";
     public string IconGlyph => "SF";
     public string Description => "Satisfactory 1.0+ Dedicated Server (SteamCMD Release & Experimental) mit Game.ini/Engine.ini, Port 7777 UDP+TCP & 8888 TCP sowie HTTPS-API.";

@@ -3,11 +3,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{DynamicResource Dup_Title}"
         Style="{StaticResource OttenWindowStyle}"
-        Background="{StaticResource BgWindowBrush}"
+        Background="{DynamicResource BgWindowBrush}"
         Width="540" SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize">
-    <Grid Margin="24,22" Background="{StaticResource BgWindowBrush}">
+    <Grid Margin="24,22" Background="{DynamicResource BgWindowBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -16,30 +16,30 @@
 
         <StackPanel Margin="0,0,0,16">
             <TextBlock Text="{DynamicResource Dup_Header}" FontSize="20" FontWeight="Bold"
-                       Foreground="{StaticResource TextPrimaryBrush}" />
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
             <TextBlock x:Name="SubtitleText"
-                       Foreground="{StaticResource TextSecondaryBrush}" FontSize="12.5" TextWrapping="Wrap" Margin="0,4,0,0" />
+                       Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" TextWrapping="Wrap" Margin="0,4,0,0" />
         </StackPanel>
 
         <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Margin="0,0,0,18">
             <StackPanel>
-                <TextBlock Text="{DynamicResource Dup_NewName}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                <TextBlock Text="{DynamicResource Dup_NewName}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                 <TextBox x:Name="NewNameBox" Margin="0,0,0,12" />
 
-                <TextBlock Text="{DynamicResource Dup_MapOptional}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                <TextBlock Text="{DynamicResource Dup_MapOptional}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                 <ComboBox x:Name="MapComboBox" IsEditable="True" Margin="0,0,0,14" />
 
-                <Border Background="{StaticResource BgInputBrush}" BorderBrush="{StaticResource BorderSubtleBrush}"
+                <Border Background="{DynamicResource BgInputBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
                         BorderThickness="1" CornerRadius="8" Padding="12,10">
                     <StackPanel>
                         <CheckBox x:Name="IncludeSavegamesCheckBox"
                                   Content="{DynamicResource Dup_IncludeSaves}"
                                   IsChecked="False"
-                                  Foreground="{StaticResource TextPrimaryBrush}"
+                                  Foreground="{DynamicResource TextPrimaryBrush}"
                                   FontWeight="SemiBold" />
                         <TextBlock Text="{DynamicResource Dup_IncludeSavesHint}"
                                    FontSize="11.5"
-                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                    TextWrapping="Wrap"
                                    Margin="24,5,0,0" />
                     </StackPanel>

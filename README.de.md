@@ -39,7 +39,10 @@ Dieses Projekt wurde maßgeblich KI-gestützt entwickelt, iterativ getestet und 
 - **Erweiterbar:** Eigene Spiele per JSON-Manifest unter `%LocalAppData%\OttenHost\games\` (Vorlage: [`games/example-valheim.json.sample`](games/example-valheim.json.sample)) oder als C#-`IGameDefinition`
 
 ## Highlights
-- **Dashboard Power-Tools:** Spiel-Reiter, Live-Suche (Name, Spiel, Map, Cluster), Karten- ↔ Tabellen-Ansicht, Sortierung & Anpinnen, gestaffelte Bulk-Aktionen (*Alle starten / stoppen / sichern / updaten*), Live-SteamCMD-Fortschritt & 1-Klick **Server duplizieren**
+- **Dashboard Power-Tools:** Spiel-Reiter, Live-Suche (Sidebar & Dashboard), Karten- ↔ Tabellen-Ansicht, Sortierung & Anpinnen, gestaffelte Bulk-Aktionen (*Alle starten / stoppen / sichern / updaten*), Live-SteamCMD-Fortschritt & 1-Klick **Server duplizieren**
+- **Fluent-Dark-Redesign & Live-Themes (`v0.6.0`):** 6 dunkle Presets (*Midnight, Obsidian Carbon, Emerald Modpack, Crimson Forge, Amethyst Dusk, Nordic Frost*) plus **Benutzerdefinierter Farbeditor** mit Quick-Swatches, validiertem `#RRGGBB`-Hex-Feld, WCAG-Kontrastschutz, Live-Wechsel ohne Neustart & modernen Toggle-Switches
+- **Hybrides Game-Icon-System (`v0.6.0`):** Eigene Server-Icons, automatisches Minecraft-`server-icon.png`, lazy gecachte offizielle Steam-Artworks (`cache/icons/`) und scharfe WPF-Vektor-Fallbacks
+- **Server-Archivierung (`.tar.zst` & `.zip`):** Hintergrund-Archivierung im **Vollständig**- oder **Kompakt**-Modus mit Zstandard-Kompression, Fortschrittsbalken, Abbrechen inkl. `.tmp`-Cleanup und DPAPI-sicherem Manifest
 - **Universeller Server-Import:** ASAM-Ordner, Steam-Client-Installationen (`steamapps\common`) & CurseForge-`.zip`s (wählbar *In-Place* oder *Kopie*)
 - **Dual-Config-Editor & Blueprints:** Virtualisierter GUI- + Raw-Syntax-Editor mit Live-Validierung, `.bak`-Sicherung, Alt→Neu-Diff, Zwei-Wege-Profil-Sync & JSON-Vorlagen
 - **ASA-Cluster & Mod-Manager:** Cross-ARK-Zuordnung, gestaffelter Cluster-Betrieb, Mod-/Blueprint-Sync, ASA Load-Order, Offline-/CurseForge-Metadaten & Minecraft `.jar` Drag & Drop

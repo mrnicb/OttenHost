@@ -8,6 +8,7 @@ public sealed class ServerProfile
     public string Name { get; set; } = "Neuer Server";
     public string GameId { get; set; } = "asa";
     public string InstallDirectory { get; set; } = string.Empty;
+    public string CustomIconPath { get; set; } = string.Empty;
     public string? ExecutableOverride { get; set; }
 
     public string MapName { get; set; } = string.Empty;

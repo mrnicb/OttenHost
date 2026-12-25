@@ -3,12 +3,12 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Welt &amp; Config migrieren – OttenHost"
         Style="{StaticResource OttenWindowStyle}"
-        Background="{StaticResource BgWindowBrush}"
+        Background="{DynamicResource BgWindowBrush}"
         Width="660" SizeToContent="Height"
         MaxHeight="760"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize">
-    <Grid Margin="24,22" Background="{StaticResource BgWindowBrush}">
+    <Grid Margin="24,22" Background="{DynamicResource BgWindowBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -19,9 +19,9 @@
         <!-- Header -->
         <StackPanel Margin="0,0,0,14">
             <TextBlock Text="Welt &amp; Config aus anderem Minecraft-Server übernehmen" FontSize="20" FontWeight="Bold"
-                       Foreground="{StaticResource TextPrimaryBrush}" />
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
             <TextBlock x:Name="SubtitleText"
-                       Foreground="{StaticResource TextSecondaryBrush}" FontSize="12.5" TextWrapping="Wrap" Margin="0,4,0,0" />
+                       Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" TextWrapping="Wrap" Margin="0,4,0,0" />
         </StackPanel>
 
         <!-- Online Warning -->
@@ -35,16 +35,16 @@
         <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
             <StackPanel>
                 <TextBlock Text="1. Quell-Server auswählen (bleibt zu 100 % unverändert)" FontSize="13" FontWeight="SemiBold"
-                           Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
 
                 <RadioButton x:Name="UseProfileRadio" Content="Bestehendes Minecraft-Profil in OttenHost"
-                             Foreground="{StaticResource TextBodyBrush}" Margin="0,0,0,6"
+                             Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,0,6"
                              Checked="SourceMode_Changed" Unchecked="SourceMode_Changed" />
                 <ComboBox x:Name="ProfileCombo" Margin="24,0,0,10" DisplayMemberPath="Name"
                           SelectionChanged="Inputs_Changed" />
 
                 <RadioButton x:Name="UseFolderRadio" Content="Beliebigen Server-Ordner auswählen"
-                             Foreground="{StaticResource TextBodyBrush}" Margin="0,0,0,6"
+                             Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,0,6"
                              Checked="SourceMode_Changed" Unchecked="SourceMode_Changed" />
                 <Grid Margin="24,0,0,14">
                     <Grid.ColumnDefinitions>
@@ -56,30 +56,30 @@
                 </Grid>
 
                 <TextBlock Text="2. Zu übernehmende Bestandteile" FontSize="13" FontWeight="SemiBold"
-                           Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
 
                 <UniformGrid Columns="2" Margin="0,0,0,10">
                     <CheckBox x:Name="CopyWorldBox" Content="Welt-Ordner (level-name)" IsChecked="True"
-                              Foreground="{StaticResource TextBodyBrush}" Margin="0,0,10,6"
+                              Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,10,6"
                               Checked="Inputs_Changed" Unchecked="Inputs_Changed" />
                     <CheckBox x:Name="CopyWhitelistBox" Content="whitelist.json" IsChecked="True"
-                              Foreground="{StaticResource TextBodyBrush}" Margin="0,0,0,6"
+                              Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,0,6"
                               Checked="Inputs_Changed" Unchecked="Inputs_Changed" />
                     <CheckBox x:Name="CopyOpsBox" Content="ops.json (Admin-Rechte)" IsChecked="True"
-                              Foreground="{StaticResource TextBodyBrush}" Margin="0,0,10,6"
+                              Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,10,6"
                               Checked="Inputs_Changed" Unchecked="Inputs_Changed" />
                     <CheckBox x:Name="CopyBannedBox" Content="banned-players &amp; banned-ips.json" IsChecked="True"
-                              Foreground="{StaticResource TextBodyBrush}" Margin="0,0,0,6"
+                              Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,0,6"
                               Checked="Inputs_Changed" Unchecked="Inputs_Changed" />
                     <CheckBox x:Name="CopyEulaBox" Content="eula.txt" IsChecked="True"
-                              Foreground="{StaticResource TextBodyBrush}" Margin="0,0,10,0"
+                              Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,10,0"
                               Checked="Inputs_Changed" Unchecked="Inputs_Changed" />
                     <CheckBox x:Name="BackupTargetBox" Content="PreMigration-Backup im Ziel anlegen" IsChecked="True"
-                              Foreground="{StaticResource TextBodyBrush}"
+                              Foreground="{DynamicResource TextBodyBrush}"
                               Checked="Inputs_Changed" Unchecked="Inputs_Changed" />
                 </UniformGrid>
 
-                <TextBlock Text="server.properties Übernahme:" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,4,0,4" />
+                <TextBlock Text="server.properties Übernahme:" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,4" />
                 <ComboBox x:Name="PropertiesModeCombo" SelectionChanged="Inputs_Changed" Margin="0,0,0,12">
                     <ComboBoxItem Content="Nur wichtige Einstellungen mergen (empfohlen bei Modpack-Upgrades)" Tag="Merge" IsSelected="True" />
                     <ComboBoxItem Content="server.properties komplett übernehmen" Tag="Full" />
@@ -88,11 +88,11 @@
 
                 <!-- Preview Box -->
                 <TextBlock Text="Vorschau (wird kopiert):" FontSize="12" FontWeight="SemiBold"
-                           Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,6" />
-                <Border Background="{StaticResource BgInputBrush}" BorderBrush="{StaticResource BorderSubtleBrush}"
+                           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
+                <Border Background="{DynamicResource BgInputBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
                         BorderThickness="1" CornerRadius="8" Padding="10,8" MaxHeight="135">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <TextBlock x:Name="PreviewText" Foreground="{StaticResource TextSecondaryBrush}"
+                        <TextBlock x:Name="PreviewText" Foreground="{DynamicResource TextSecondaryBrush}"
                                    FontSize="12" TextWrapping="Wrap" />
                     </ScrollViewer>
                 </Border>

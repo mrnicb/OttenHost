@@ -57,6 +57,12 @@ public partial class ServerDetailView : UserControl
             vm.MinecraftModSearch = string.Empty;
     }
 
+    private void ServerIcon_MouseLeftButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (DataContext is ServerCardViewModel vm)
+            vm.ChangeCustomIcon();
+    }
+
     private void MinecraftMods_DragOver(object sender, DragEventArgs e)
     {
         if (e.Data.GetDataPresent(DataFormats.FileDrop))

@@ -644,4 +644,35 @@
     <sys:String x:Key="Update_ReadyHeader">Install OttenHost {0} now?</sys:String>
     <sys:String x:Key="Update_ReadyMessage">The new version has been downloaded and verified via SHA-256.&#10;&#10;SHA-256: {0}{1}{2}&#10;&#10;OttenHost will briefly exit, replace OttenHost.exe, and restart automatically.</sys:String>
     <sys:String x:Key="Update_RestartInstallBtn">Restart &amp; Update</sys:String>
+
+    <!-- v0.6.0 Fluent Dark Redesign, Themes, Game Icons & Sidebar Search -->
+    <sys:String x:Key="Nav_SearchPlaceholder">Search server or game…</sys:String>
+    <sys:String x:Key="Nav_ClearSearch">Clear search</sys:String>
+
+    <sys:String x:Key="Theme_SectionTitle">Appearance &amp; Theme</sys:String>
+    <sys:String x:Key="Theme_SectionDesc">Choose a dark Fluent theme or customize colors live without restarting.</sys:String>
+    <sys:String x:Key="Theme_Midnight">OttenHost Midnight (Default)</sys:String>
+    <sys:String x:Key="Theme_ObsidianCarbon">Obsidian Carbon</sys:String>
+    <sys:String x:Key="Theme_EmeraldModpack">Emerald Modpack</sys:String>
+    <sys:String x:Key="Theme_CrimsonForge">Crimson Forge</sys:String>
+    <sys:String x:Key="Theme_AmethystDusk">Amethyst Dusk</sys:String>
+    <sys:String x:Key="Theme_NordicFrost">Nordic Frost</sys:String>
+    <sys:String x:Key="Theme_Custom">Custom</sys:String>
+    <sys:String x:Key="Theme_ResetBtn">Reset to Default</sys:String>
+    <sys:String x:Key="Theme_Custom_Accent">Accent Color</sys:String>
+    <sys:String x:Key="Theme_Custom_Canvas">Background (Canvas)</sys:String>
+    <sys:String x:Key="Theme_Custom_Surface">Card Surface</sys:String>
+    <sys:String x:Key="Theme_Custom_Sidebar">Sidebar</sys:String>
+    <sys:String x:Key="Theme_InvalidHexError">Please enter valid hex colors in #RRGGBB format (e.g. #3B82F6).</sys:String>
+    <sys:String x:Key="Theme_ContrastHint">Borders, hover states, and text colors are computed automatically for WCAG readability.</sys:String>
+    <sys:String x:Key="Theme_ResetToast">Theme reset to OttenHost Midnight.</sys:String>
+
+    <sys:String x:Key="Icon_ChangeTip">Click to pick a custom server icon (right-click to reset)</sys:String>
+    <sys:String x:Key="Icon_ChangeMenu">Choose Custom Icon…</sys:String>
+    <sys:String x:Key="Icon_ResetMenu">Reset to Default Icon</sys:String>
+    <sys:String x:Key="Icon_PickDialogTitle">Choose Server Icon</sys:String>
+    <sys:String x:Key="Icon_PickDialogFilter">Image files (*.png;*.jpg;*.jpeg;*.ico)|*.png;*.jpg;*.jpeg;*.ico</sys:String>
+    <sys:String x:Key="Icon_UpdatedToast">Updated icon for "{0}".</sys:String>
+    <sys:String x:Key="Icon_UpdateError">Could not load icon:&#10;{0}</sys:String>
+    <sys:String x:Key="Icon_ResetToast">Reset icon for "{0}" to default.</sys:String>
 </ResourceDictionary>

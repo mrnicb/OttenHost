@@ -39,7 +39,10 @@ This project was developed extensively with AI assistance, iteratively tested, a
 - **Extensible:** Add custom games via JSON manifests in `%LocalAppData%\OttenHost\games\` (sample: [`games/example-valheim.json.sample`](games/example-valheim.json.sample)) or via a C# `IGameDefinition`
 
 ## Highlights
-- **Dashboard Power Tools:** Game tabs, live search (name, game, map, cluster), card ↔ table view toggle, sorting & pinning, staggered bulk actions (*Start / Stop / Backup / Update All*), live SteamCMD progress & 1-click **Duplicate Server**
+- **Dashboard Power Tools:** Game tabs, live search (sidebar & dashboard), card ↔ table view toggle, sorting & pinning, staggered bulk actions (*Start / Stop / Backup / Update All*), live SteamCMD progress & 1-click **Duplicate Server**
+- **Fluent Dark Redesign & Dynamic Themes (`v0.6.0`):** 6 curated dark presets (*Midnight, Obsidian Carbon, Emerald Modpack, Crimson Forge, Amethyst Dusk, Nordic Frost*) plus **Custom Theme Editor** with quick-swatches, validated `#RRGGBB` hex inputs, WCAG contrast protection, live switching without restart, and modern Toggle-Switches
+- **Hybrid Game-Icon System (`v0.6.0`):** Custom per-server icons, automatic Minecraft `server-icon.png`, lazy cached official Steam artwork (`cache/icons/`), and crisp WPF vector fallbacks
+- **Server Archiving (`.tar.zst` & `.zip`):** Background archiving with **Full** / **Compact** modes, Zstandard compression, progress banner, cancellation with `.tmp` cleanup, and DPAPI-safe manifests
 - **Universal Server Import:** ASAM folders, Steam client installs (`steamapps\common`) & CurseForge `.zip` archives (*In-Place* or *Copy*)
 - **Dual Config Editor & Blueprints:** Virtualized GUI + raw syntax editor with live validation, `.bak` backups, old → new diff, two-way profile sync & JSON templates
 - **ASA Clusters & Mod Manager:** Cross-ARK assignment, staggered cluster operations, mod/blueprint sync, ASA load order, offline/CurseForge metadata & Minecraft `.jar` drag & drop

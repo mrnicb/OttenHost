@@ -3,6 +3,22 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-25
+
+### English
+- **Fluent Dark Redesign & Live Theme System (`ThemeService` & `ThemePaletteEngine`):** Upgraded `DarkTheme.xaml` with refined rounded Fluent cards (`CornerRadius="12"`, `Padding="20"`), sleek `8 px` scrollbars, `GhostButtonStyle`, `PillBadgeStyle`, and `ToggleSwitchCheckBoxStyle` switches across Settings, Overview, and Backups. All 15 theme brushes across 26 XAML files now use `DynamicResource` for instant live theme switching without restart.
+- **6 Curated Dark Presets + Custom Color Editor:** Choose between **OttenHost Midnight**, **Obsidian Carbon**, **Emerald Modpack**, **Crimson Forge**, **Amethyst Dusk**, **Nordic Frost**, or **Custom** (accent, canvas, surface & sidebar quick-swatches + validated `#RRGGBB` inputs with automatic hover/border generation and WCAG contrast protection), persisted in `AppSettings`.
+- **Hybrid Game-Icon System (`GameArtworkService` & `GameIconBadge`):** Supports custom server icons (clickable 48 px icon + context menu in Server Detail), automatic Minecraft `server-icon.png` loading (unlocked via `BitmapCacheOption.OnLoad`), lazy background caching of official Steam Store artwork (`cache/icons/`, zero copyrighted assets committed to Git), and crisp vector fallbacks (`GameIcons.xaml`) across sidebar, dashboard, detail header, wizard, backups, archives, and trash.
+- **Redesigned Sidebar with Live Search:** Added a live search box (name or game, case-insensitive, clear `×` button) above the status filter pills, game icons + count pills on group headers, active server highlights, tooltips, and live right-aligned player count pills for running servers.
+- **Documentation & Tests:** Updated `README.md` / `README.de.md` feature lists and added unit tests for `ThemePaletteEngine`, `GameArtworkService`, and `SidebarFilterHelper`.
+
+### Deutsch
+- **Fluent-Dark-Redesign & Live-Theme-System (`ThemeService` & `ThemePaletteEngine`):** Überarbeitetes `DarkTheme.xaml` mit modernen, abgerundeten Fluent-Karten (`CornerRadius="12"`, `Padding="20"`), schlanken `8 px`-Scrollbars, `GhostButtonStyle`, `PillBadgeStyle` und `ToggleSwitchCheckBoxStyle`-Schaltern in Einstellungen, Übersicht und Backups. Alle 15 Theme-Brushes in 26 XAML-Dateien nutzen nun `DynamicResource` für sofortigen Live-Wechsel ohne Neustart.
+- **6 dunkle Presets + Benutzerdefinierter Farbeditor:** Wahl aus **OttenHost Midnight**, **Obsidian Carbon**, **Emerald Modpack**, **Crimson Forge**, **Amethyst Dusk**, **Nordic Frost** oder **Benutzerdefiniert** (Akzent, Canvas, Kartenfläche & Sidebar per Farbfeldern oder validiertem `#RRGGBB`-Hex-Feld inkl. automatischer Hover-/Rahmen-Berechnung und WCAG-Kontrastschutz), gespeichert in `AppSettings`.
+- **Hybrides Game-Icon-System (`GameArtworkService` & `GameIconBadge`):** Unterstützt eigene Server-Icons (klickbares 48-px-Icon + Kontextmenü in der Detailansicht), automatisches Laden von Minecraft-`server-icon.png` (ohne Dateisperre via `BitmapCacheOption.OnLoad`), verzögertes Hintergrund-Caching offizieller Steam-Artworks (`cache/icons/`, keine geschützten Logos im Git-Repo) sowie scharfe Vektor-Fallbacks (`GameIcons.xaml`) in Sidebar, Dashboard, Detail-Header, Assistent, Backups, Archiv und Papierkorb.
+- **Neu gestaltete Sidebar mit Live-Suche:** Kompaktes Suchfeld (Name oder Spiel, case-insensitive, Clear-`×`-Button) über den Status-Filter-Pills, Spiel-Icons + Zähler-Pills in den Gruppenköpfen, klares Active-Highlight, Tooltips sowie kompakte Spieler-Pills bei laufenden Servern.
+- **Dokumentation & Tests:** `README.md` / `README.de.md` aktualisiert und Unit-Tests für `ThemePaletteEngine`, `GameArtworkService` und `SidebarFilterHelper` ergänzt.
+
 ## [0.5.4] - 2026-12-25
 
 ### English

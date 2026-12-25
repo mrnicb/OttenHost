@@ -12,6 +12,7 @@ public interface IGameDefinition
     string DisplayName { get; }
     string ShortName { get; }
     int SteamAppId { get; }
+    int SteamClientAppId => 0;
     string AccentHex { get; }
     string IconGlyph { get; }
     string Description { get; }

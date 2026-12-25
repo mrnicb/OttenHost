@@ -1,0 +1,128 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Minecraft: Emerald Grass Block -->
+    <DrawingImage x:Key="GameIcon_Minecraft">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#0F261A">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="0,0,64,64" RadiusX="12" RadiusY="12" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <!-- Top grass face -->
+                <GeometryDrawing Brush="#34D399" Geometry="M 32,12 L 52,23 L 32,34 L 12,23 Z" />
+                <!-- Left dirt face -->
+                <GeometryDrawing Brush="#78350F" Geometry="M 12,23 L 32,34 L 32,53 L 12,42 Z" />
+                <!-- Left grass overhang -->
+                <GeometryDrawing Brush="#10B981" Geometry="M 12,23 L 32,34 L 32,40 L 25,36 L 22,38 L 12,31 Z" />
+                <!-- Right dirt face -->
+                <GeometryDrawing Brush="#92400E" Geometry="M 52,23 L 32,34 L 32,53 L 52,42 Z" />
+                <!-- Right grass overhang -->
+                <GeometryDrawing Brush="#059669" Geometry="M 52,23 L 32,34 L 32,40 L 40,36 L 44,37 L 52,30 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <!-- ARK: Survival Ascended: Cyan Obelisk -->
+    <DrawingImage x:Key="GameIcon_Asa">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#0B222C">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="0,0,64,64" RadiusX="12" RadiusY="12" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#06B6D4" Geometry="M 32,9 L 47,47 L 32,54 L 17,47 Z" />
+                <GeometryDrawing Brush="#67E8F9" Geometry="M 32,9 L 32,54 L 17,47 Z" />
+                <GeometryDrawing Brush="#0B222C" Geometry="M 32,20 L 38,44 L 32,47 L 26,44 Z" />
+                <GeometryDrawing Brush="#22D3EE" Geometry="M 32,26 L 35,34 L 32,42 L 29,34 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <!-- Palworld: Blue Sphere Orb -->
+    <DrawingImage x:Key="GameIcon_Palworld">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#0E1F38">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="0,0,64,64" RadiusX="12" RadiusY="12" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#38BDF8">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="32,32" RadiusX="20" RadiusY="20" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#0284C7" Geometry="M 12,32 A 20,20 0 0 0 52,32 Z" />
+                <GeometryDrawing Brush="#E0F2FE" Geometry="M 13,29 H 51 V 35 H 13 Z" />
+                <GeometryDrawing Brush="#0B0F19">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="32,32" RadiusX="7" RadiusY="7" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#7DD3FC">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="32,32" RadiusX="4" RadiusY="4" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <!-- 7 Days to Die: Crimson Emblem -->
+    <DrawingImage x:Key="GameIcon_7dtd">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#261114">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="0,0,64,64" RadiusX="12" RadiusY="12" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#DC2626" Geometry="M 17,15 H 47 L 45,23 H 33 L 24,50 H 15 L 25,23 H 17 Z" />
+                <GeometryDrawing Brush="#F87171" Geometry="M 38,31 H 49 V 37 H 42 L 38,49 H 31 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <!-- Satisfactory: Orange Industrial Hexagon -->
+    <DrawingImage x:Key="GameIcon_Satisfactory">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#26170A">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="0,0,64,64" RadiusX="12" RadiusY="12" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#F97316" Geometry="M 32,10 L 51,21 V 43 L 32,54 L 13,43 V 21 Z" />
+                <GeometryDrawing Brush="#26170A" Geometry="M 32,19 L 43,25.5 V 38.5 L 32,45 L 21,38.5 V 25.5 Z" />
+                <GeometryDrawing Brush="#FDBA74" Geometry="M 32,24 L 39,28 V 36 L 32,40 L 25,36 V 28 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <!-- Default Fallback: Slate Server Node -->
+    <DrawingImage x:Key="GameIcon_Default">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#1E293B">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="0,0,64,64" RadiusX="12" RadiusY="12" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#64748B" Geometry="M 15,18 H 49 V 29 H 15 Z M 15,35 H 49 V 46 H 15 Z" />
+                <GeometryDrawing Brush="#38BDF8">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="23,23.5" RadiusX="2.5" RadiusY="2.5" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#22C55E">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="23,40.5" RadiusX="2.5" RadiusY="2.5" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+</ResourceDictionary>

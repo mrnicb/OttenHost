@@ -3,14 +3,14 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Bestätigung – OttenHost"
         Style="{StaticResource OttenWindowStyle}"
-        Background="{StaticResource BgWindowBrush}"
+        Background="{DynamicResource BgWindowBrush}"
         Width="540"
         MinWidth="460"
         MinHeight="200"
         SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResize">
-    <Grid Margin="24,22" Background="{StaticResource BgWindowBrush}">
+    <Grid Margin="24,22" Background="{DynamicResource BgWindowBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -23,7 +23,7 @@
                    x:Name="HeaderText"
                    FontSize="19"
                    FontWeight="Bold"
-                   Foreground="{StaticResource TextPrimaryBrush}"
+                   Foreground="{DynamicResource TextPrimaryBrush}"
                    TextWrapping="Wrap" />
 
         <ScrollViewer Grid.Row="1"
@@ -31,7 +31,7 @@
                       HorizontalScrollBarVisibility="Disabled"
                       Margin="0,8,0,14">
             <TextBlock x:Name="MessageText"
-                       Foreground="{StaticResource TextBodyBrush}"
+                       Foreground="{DynamicResource TextBodyBrush}"
                        FontSize="13"
                        LineHeight="19"
                        TextWrapping="Wrap" />
@@ -59,7 +59,7 @@
                 Margin="0,0,0,18"
                 Visibility="Collapsed">
             <CheckBox x:Name="OptionCheckBox"
-                      Foreground="{StaticResource TextPrimaryBrush}"
+                      Foreground="{DynamicResource TextPrimaryBrush}"
                       FontSize="13"
                       Content="" />
         </Border>

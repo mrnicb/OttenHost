@@ -10,6 +10,7 @@ public sealed partial class ArkAscendedGameDefinition : IGameDefinition
     public string DisplayName => "ARK: Survival Ascended";
     public string ShortName => "ASA";
     public int SteamAppId => 2430930;
+    public int SteamClientAppId => 2399830;
     public string AccentHex => "#22C55E";
     public string IconGlyph => "A";
     public string Description => "ARK: Survival Ascended Dedicated Server (App-ID 2430930) mit Cluster-, Mod- und Source-RCON-Support.";

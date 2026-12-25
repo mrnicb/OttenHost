@@ -5,6 +5,8 @@ using System.Windows;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Win32;
+using OttenHost.Controls;
 using OttenHost.Core.Games;
 using OttenHost.Core.Models;
 using OttenHost.Localization;
@@ -107,6 +109,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
     [ObservableProperty] private bool _isSteamCmdBusy;
     [ObservableProperty] private bool _isInstalling;
     [ObservableProperty] private bool _isArchiving;
+    [ObservableProperty] private bool _isSelected;
     [ObservableProperty] private double _steamCmdProgressPercent;
     [ObservableProperty] private bool _isSteamCmdIndeterminate;
     [ObservableProperty] private string _steamCmdStage = string.Empty;
@@ -284,8 +287,62 @@ public sealed partial class ServerCardViewModel : ObservableObject
 
     public string GameDisplayName => Game.DisplayName;
     public string GameShortName => Game.ShortName;
+    public string GameId => Game.Id;
+    public int SteamClientAppId => Game.SteamClientAppId;
+    public string InstallDirectory => Profile.InstallDirectory;
+    public string CustomIconPath => Profile.CustomIconPath;
+    public bool HasCustomIcon => !string.IsNullOrWhiteSpace(Profile.CustomIconPath);
     public string GameAccentHex => Game.AccentHex;
     public string GameIconGlyph => Game.IconGlyph;
+
+    [RelayCommand]
+    public void ChangeCustomIcon()
+    {
+        var service = GameIconBadge.ArtworkService;
+        if (service is null)
+            return;
+
+        var dialog = new OpenFileDialog
+        {
+            Title = Loc.Get("Icon_PickDialogTitle"),
+            Filter = Loc.Get("Icon_PickDialogFilter")
+        };
+
+        if (dialog.ShowDialog() != true)
+            return;
+
+        try
+        {
+            var cachedPath = service.ImportCustomServerIcon(Profile.Id, dialog.FileName);
+            Profile.CustomIconPath = cachedPath;
+            _saveProfiles();
+            OnPropertyChanged(nameof(CustomIconPath));
+            OnPropertyChanged(nameof(HasCustomIcon));
+            _showToast(Loc.Format("Icon_UpdatedToast", Profile.Name));
+        }
+        catch (Exception ex)
+        {
+            DarkMessageDialog.Show(
+                Loc.Format("Icon_UpdateError", ex.Message),
+                Loc.Get("Icon_PickDialogTitle"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+    }
+
+    [RelayCommand]
+    public void ResetCustomIcon()
+    {
+        if (string.IsNullOrWhiteSpace(Profile.CustomIconPath))
+            return;
+
+        GameIconBadge.ArtworkService?.RemoveCustomServerIcon(Profile.CustomIconPath);
+        Profile.CustomIconPath = string.Empty;
+        _saveProfiles();
+        OnPropertyChanged(nameof(CustomIconPath));
+        OnPropertyChanged(nameof(HasCustomIcon));
+        _showToast(Loc.Format("Icon_ResetToast", Profile.Name));
+    }
     public bool SupportsMods => Game.SupportsMods;
     public bool SupportsCluster => Game.SupportsCluster;
     public bool SupportsWebAdmin => Game.SupportsWebAdmin;
@@ -323,6 +380,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
             : $"{Profile.MinecraftLoader}" + (string.IsNullOrWhiteSpace(Profile.MinecraftVersion) ? string.Empty : $" · MC {Profile.MinecraftVersion}");
 
     public string PlayerCountDisplay => PlayerCount.HasValue ? $"{PlayerCount}/{Profile.MaxPlayers}" : $"-/{Profile.MaxPlayers}";
+    public string LivePlayerPillDisplay => PlayerCount.HasValue ? $"{PlayerCount}/{Profile.MaxPlayers}" : $"0/{Profile.MaxPlayers}";
     public string MemoryDisplay => MemoryMb > 0 ? $"{MemoryMb:F0} MB" : (IsRunningOrStarting ? "0 MB" : "-");
     public string CpuDisplay => CpuPercent > 0 ? $"{CpuPercent:F1} %" : (IsRunningOrStarting ? "0.0 %" : "-");
     public bool IsRunningOrStarting => Status is ServerStatus.Online or ServerStatus.Starting;
@@ -416,7 +474,11 @@ public sealed partial class ServerCardViewModel : ObservableObject
         RefreshBackupStatus();
     }
 
-    partial void OnPlayerCountChanged(int? value) => OnPropertyChanged(nameof(PlayerCountDisplay));
+    partial void OnPlayerCountChanged(int? value)
+    {
+        OnPropertyChanged(nameof(PlayerCountDisplay));
+        OnPropertyChanged(nameof(LivePlayerPillDisplay));
+    }
     partial void OnMemoryMbChanged(double value) => OnPropertyChanged(nameof(MemoryDisplay));
     partial void OnCpuPercentChanged(double value) => OnPropertyChanged(nameof(CpuDisplay));
     partial void OnSteamCmdProgressPercentChanged(double value) => OnPropertyChanged(nameof(SteamCmdPercentDisplay));

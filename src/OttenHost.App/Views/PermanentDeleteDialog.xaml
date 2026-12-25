@@ -3,11 +3,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Endgültig löschen – OttenHost"
         Style="{StaticResource OttenWindowStyle}"
-        Background="{StaticResource BgWindowBrush}"
+        Background="{DynamicResource BgWindowBrush}"
         Width="600" SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize">
-    <Grid Margin="24,22" Background="{StaticResource BgWindowBrush}">
+    <Grid Margin="24,22" Background="{DynamicResource BgWindowBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -20,9 +20,9 @@
                        Text="Server endgültig löschen"
                        FontSize="20"
                        FontWeight="Bold"
-                       Foreground="{StaticResource TextPrimaryBrush}" />
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
             <TextBlock x:Name="SubtitleText"
-                       Foreground="{StaticResource TextSecondaryBrush}"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
                        FontSize="12.5"
                        TextWrapping="Wrap"
                        Margin="0,5,0,0" />
@@ -51,28 +51,28 @@
                           Content="Serverprofil endgültig entfernen"
                           IsChecked="True"
                           IsEnabled="False"
-                          Foreground="{StaticResource TextPrimaryBrush}"
+                          Foreground="{DynamicResource TextPrimaryBrush}"
                           FontWeight="SemiBold"
                           Margin="0,0,0,12" />
 
-                <Border Height="1" Background="{StaticResource BorderSubtleBrush}" Margin="0,0,0,12" />
+                <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,0,0,12" />
 
                 <CheckBox x:Name="DeleteInstallFolderCheckBox"
                           Content="Installationsordner auf der Festplatte löschen"
-                          Foreground="{StaticResource TextPrimaryBrush}"
+                          Foreground="{DynamicResource TextPrimaryBrush}"
                           FontWeight="SemiBold" />
                 <TextBlock x:Name="InstallPathInfoText"
-                           Foreground="{StaticResource TextMutedBrush}"
+                           Foreground="{DynamicResource TextMutedBrush}"
                            FontSize="11.5"
                            TextWrapping="Wrap"
                            Margin="24,4,0,12" />
 
                 <CheckBox x:Name="DeleteBackupsCheckBox"
                           Content="Zugehörige Backups ebenfalls löschen"
-                          Foreground="{StaticResource TextPrimaryBrush}"
+                          Foreground="{DynamicResource TextPrimaryBrush}"
                           FontWeight="SemiBold" />
                 <TextBlock x:Name="BackupPathInfoText"
-                           Foreground="{StaticResource TextMutedBrush}"
+                           Foreground="{DynamicResource TextMutedBrush}"
                            FontSize="11.5"
                            TextWrapping="Wrap"
                            Margin="24,4,0,0" />

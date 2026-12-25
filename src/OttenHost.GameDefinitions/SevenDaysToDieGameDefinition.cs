@@ -11,6 +11,7 @@ public sealed partial class SevenDaysToDieGameDefinition : IGameDefinition
     public string DisplayName => "7 Days to Die";
     public string ShortName => "7DTD";
     public int SteamAppId => 294420;
+    public int SteamClientAppId => 251570;
     public string AccentHex => "#F97316";
     public string IconGlyph => "7";
     public string Description => "7 Days to Die Dedicated Server (App-ID 294420) mit XML-Konfigurationseditor, Telnet & Web-Admin.";

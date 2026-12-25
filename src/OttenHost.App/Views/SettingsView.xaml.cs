@@ -45,4 +45,15 @@ public partial class SettingsView : UserControl
             vm.Archives.Refresh();
         }
     }
+
+    private void PickAccentSwatch_Click(object sender, RoutedEventArgs e) => PickSwatch("Accent", sender);
+    private void PickCanvasSwatch_Click(object sender, RoutedEventArgs e) => PickSwatch("Canvas", sender);
+    private void PickSurfaceSwatch_Click(object sender, RoutedEventArgs e) => PickSwatch("Surface", sender);
+    private void PickSidebarSwatch_Click(object sender, RoutedEventArgs e) => PickSwatch("Sidebar", sender);
+
+    private void PickSwatch(string slot, object sender)
+    {
+        if (DataContext is MainViewModel vm && sender is FrameworkElement el && el.DataContext is string hex)
+            vm.PickCustomColor($"{slot}|{hex}");
+    }
 }

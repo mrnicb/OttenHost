@@ -5,14 +5,17 @@ using System.Windows;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using OttenHost.Controls;
 using OttenHost.Core;
 using OttenHost.Core.Games;
 using OttenHost.Core.Localization;
 using OttenHost.Core.Models;
+using OttenHost.Core.Search;
 using OttenHost.GameDefinitions;
 using OttenHost.Localization;
 using OttenHost.Services;
 using OttenHost.Services.Archive;
+using OttenHost.Services.Artwork;
 using OttenHost.Services.Automation;
 using OttenHost.Services.Backup;
 using OttenHost.Services.Blueprints;
@@ -59,22 +62,28 @@ public sealed partial class ServerGameGroup : ObservableObject
     private readonly Action<string, bool>? _onExpandedChanged;
 
     public string GameKey { get; }
+    public string GameId { get; }
+    public int SteamClientAppId { get; }
     public string GameDisplayName { get; }
     public string AccentHex { get; }
     public ObservableCollection<ServerCardViewModel> Servers { get; } = [];
 
     [ObservableProperty] private bool _isExpanded = true;
 
-    public string CountDisplay => $"({Servers.Count})";
+    public string CountDisplay => $"{Servers.Count}";
 
     public ServerGameGroup(
         string gameKey,
+        string gameId,
+        int steamClientAppId,
         string gameDisplayName,
         string accentHex,
         bool isExpanded,
         Action<string, bool>? onExpandedChanged = null)
     {
         GameKey = gameKey;
+        GameId = gameId;
+        SteamClientAppId = steamClientAppId;
         GameDisplayName = gameDisplayName;
         AccentHex = accentHex;
         _isExpanded = isExpanded;
@@ -93,6 +102,10 @@ public sealed class GlobalBackupRow
     public required BackupEntry Entry { get; init; }
     public string ServerName => Server.Name;
     public string GameShortName => Server.GameShortName;
+    public string GameId => Server.GameId;
+    public int SteamClientAppId => Server.SteamClientAppId;
+    public string InstallDirectory => Server.InstallDirectory;
+    public string CustomIconPath => Server.CustomIconPath;
 }
 
 public sealed partial class BackgroundJobItemViewModel : ObservableObject
@@ -170,6 +183,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     public DiscordBotService DiscordBot { get; }
     public ServerProcessManager ProcessManager { get; }
     public TrashService TrashService { get; }
+    public GameArtworkService ArtworkService { get; }
     public ServerArchiveService ArchiveService { get; }
     public ArchivesViewModel Archives { get; }
     public AutomationSchedulerService Scheduler { get; }
@@ -228,6 +242,11 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     [NotifyPropertyChangedFor(nameof(IsFilterOnline))]
     [NotifyPropertyChangedFor(nameof(IsFilterOffline))]
     private SidebarServerFilter _sidebarFilter = SidebarServerFilter.All;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSidebarSearchText))]
+    private string _sidebarSearchText = string.Empty;
+    public bool HasSidebarSearchText => !string.IsNullOrWhiteSpace(SidebarSearchText);
 
     public bool IsFilterAll => SidebarFilter == SidebarServerFilter.All;
     public bool IsFilterOnline => SidebarFilter == SidebarServerFilter.Online;
@@ -312,6 +331,135 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     public string DataModeBadge => Paths.IsPortable ? Loc.Get("Nav_DataModePortable") : Loc.Get("Nav_DataModeLocal");
     public string SteamCmdStatusText => IsSteamCmdInstalled ? Loc.Get("Nav_SteamCmdReady") : Loc.Get("Nav_SteamCmdMissing");
     public sealed record UiLanguageOption(string Code, string Label);
+    public sealed record ThemePresetOption(AppThemePreset Preset, string Label);
+
+    public IReadOnlyList<ThemePresetOption> ThemePresetOptions =>
+    [
+        new(AppThemePreset.Midnight, Loc.Get("Theme_Midnight")),
+        new(AppThemePreset.ObsidianCarbon, Loc.Get("Theme_ObsidianCarbon")),
+        new(AppThemePreset.EmeraldModpack, Loc.Get("Theme_EmeraldModpack")),
+        new(AppThemePreset.CrimsonForge, Loc.Get("Theme_CrimsonForge")),
+        new(AppThemePreset.AmethystDusk, Loc.Get("Theme_AmethystDusk")),
+        new(AppThemePreset.NordicFrost, Loc.Get("Theme_NordicFrost")),
+        new(AppThemePreset.Custom, Loc.Get("Theme_Custom"))
+    ];
+
+    public IReadOnlyList<string> AccentSwatches => ThemePaletteEngine.AccentSwatches;
+    public IReadOnlyList<string> CanvasSwatches => ThemePaletteEngine.CanvasSwatches;
+    public IReadOnlyList<string> SurfaceSwatches => ThemePaletteEngine.SurfaceSwatches;
+    public IReadOnlyList<string> SidebarSwatches => ThemePaletteEngine.SidebarSwatches;
+
+    public AppThemePreset SelectedThemePreset
+    {
+        get => Settings.ThemePreset;
+        set
+        {
+            if (Settings.ThemePreset == value)
+                return;
+
+            Settings.ThemePreset = value;
+            Settings.CustomTheme ??= new CustomThemeColors();
+            DataStore.SaveSettings(Settings);
+            ThemeService.ApplyTheme(value, Settings.CustomTheme);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsCustomThemeSelected));
+        }
+    }
+
+    public bool IsCustomThemeSelected => Settings.ThemePreset == AppThemePreset.Custom;
+
+    [ObservableProperty] private string _customAccentHex = "#3B82F6";
+    [ObservableProperty] private string _customCanvasHex = "#0B0F19";
+    [ObservableProperty] private string _customSurfaceHex = "#161F33";
+    [ObservableProperty] private string _customSidebarHex = "#111827";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCustomThemeHexError))]
+    private string _customThemeHexError = string.Empty;
+    public bool HasCustomThemeHexError => !string.IsNullOrWhiteSpace(CustomThemeHexError);
+    private bool _suppressCustomThemeApply;
+
+    partial void OnCustomAccentHexChanged(string value) => ApplyCustomThemeInput();
+    partial void OnCustomCanvasHexChanged(string value) => ApplyCustomThemeInput();
+    partial void OnCustomSurfaceHexChanged(string value) => ApplyCustomThemeInput();
+    partial void OnCustomSidebarHexChanged(string value) => ApplyCustomThemeInput();
+
+    private void SyncCustomThemeFieldsFromSettings()
+    {
+        _suppressCustomThemeApply = true;
+        try
+        {
+            Settings.CustomTheme ??= new CustomThemeColors();
+            CustomAccentHex = Settings.CustomTheme.AccentHex;
+            CustomCanvasHex = Settings.CustomTheme.CanvasHex;
+            CustomSurfaceHex = Settings.CustomTheme.SurfaceHex;
+            CustomSidebarHex = Settings.CustomTheme.SidebarHex;
+            CustomThemeHexError = string.Empty;
+        }
+        finally
+        {
+            _suppressCustomThemeApply = false;
+        }
+    }
+
+    private void ApplyCustomThemeInput()
+    {
+        if (_suppressCustomThemeApply)
+            return;
+
+        if (!ThemePaletteEngine.TryNormalizeHex(CustomAccentHex, out var accent) ||
+            !ThemePaletteEngine.TryNormalizeHex(CustomCanvasHex, out var canvas) ||
+            !ThemePaletteEngine.TryNormalizeHex(CustomSurfaceHex, out var surface) ||
+            !ThemePaletteEngine.TryNormalizeHex(CustomSidebarHex, out var sidebar))
+        {
+            CustomThemeHexError = Loc.Get("Theme_InvalidHexError");
+            return;
+        }
+
+        CustomThemeHexError = string.Empty;
+        Settings.CustomTheme ??= new CustomThemeColors();
+        Settings.CustomTheme.AccentHex = accent;
+        Settings.CustomTheme.CanvasHex = canvas;
+        Settings.CustomTheme.SurfaceHex = surface;
+        Settings.CustomTheme.SidebarHex = sidebar;
+        Settings.ThemePreset = AppThemePreset.Custom;
+        DataStore.SaveSettings(Settings);
+        ThemeService.ApplyTheme(AppThemePreset.Custom, Settings.CustomTheme);
+        OnPropertyChanged(nameof(SelectedThemePreset));
+        OnPropertyChanged(nameof(IsCustomThemeSelected));
+    }
+
+    [RelayCommand]
+    public void PickCustomColor(string? spec)
+    {
+        if (string.IsNullOrWhiteSpace(spec))
+            return;
+
+        var parts = spec.Split('|');
+        if (parts.Length != 2 || !ThemePaletteEngine.TryNormalizeHex(parts[1], out var hex))
+            return;
+
+        switch (parts[0])
+        {
+            case "Accent": CustomAccentHex = hex; break;
+            case "Canvas": CustomCanvasHex = hex; break;
+            case "Surface": CustomSurfaceHex = hex; break;
+            case "Sidebar": CustomSidebarHex = hex; break;
+        }
+    }
+
+    [RelayCommand]
+    public void ResetCustomTheme()
+    {
+        Settings.CustomTheme = new CustomThemeColors();
+        Settings.ThemePreset = AppThemePreset.Midnight;
+        SyncCustomThemeFieldsFromSettings();
+        DataStore.SaveSettings(Settings);
+        ThemeService.ApplyTheme(AppThemePreset.Midnight, Settings.CustomTheme);
+        OnPropertyChanged(nameof(SelectedThemePreset));
+        OnPropertyChanged(nameof(IsCustomThemeSelected));
+        ShowToast(Loc.Get("Theme_ResetToast"));
+    }
+
     public IReadOnlyList<UiLanguageOption> UiLanguageOptions { get; } =
     [
         new(LanguageResolver.Auto, "Auto (System)"),
@@ -341,6 +489,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
             OnPropertyChanged(nameof(TrashNavLabel));
             OnPropertyChanged(nameof(SidebarExpandToolTip));
             OnPropertyChanged(nameof(DashboardSortOptions));
+            OnPropertyChanged(nameof(ThemePresetOptions));
             if (!IsAppUpdateAvailable && AvailableUpdateInfo is null)
                 AppUpdateStatusText = Loc.Get("Main_UpdateSource");
             if (!Settings.DiscordBot.Enabled)
@@ -386,9 +535,14 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         DataStore = new JsonDataStore(Paths);
         TrashService = new TrashService(Paths, DataStore);
         _settings = DataStore.LoadSettings(out _recoveredSettingsFromBackup);
+        _settings.CustomTheme ??= new CustomThemeColors();
+        ArtworkService = new GameArtworkService(Paths);
+        GameIconBadge.ArtworkService = ArtworkService;
         ArchiveService = new ServerArchiveService(Paths, () => Settings, TrashService);
         Archives = new ArchivesViewModel(this, ArchiveService);
         Loc.ApplyLanguage(_settings.UiLanguage);
+        ThemeService.ApplyTheme(_settings.ThemePreset, _settings.CustomTheme);
+        SyncCustomThemeFieldsFromSettings();
         if (_recoveredSettingsFromBackup)
             AppLog.Warn("Storage", "settings.json war beschädigt und wurde aus einer automatischen .bak-Sicherung wiederhergestellt.");
 
@@ -662,6 +816,8 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
 
     partial void OnSelectedServerChanged(ServerCardViewModel? value)
     {
+        foreach (var srv in Servers)
+            srv.IsSelected = ReferenceEquals(srv, value);
         OnPropertyChanged(nameof(IsServerDetailActive));
     }
 
@@ -2561,6 +2717,10 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     }
 
     partial void OnSidebarFilterChanged(SidebarServerFilter value) => RebuildServerGroups();
+    partial void OnSidebarSearchTextChanged(string value) => RebuildServerGroups();
+
+    [RelayCommand]
+    public void ClearSidebarSearch() => SidebarSearchText = string.Empty;
 
     [RelayCommand]
     public void SetSidebarFilterAll() => SidebarFilter = SidebarServerFilter.All;
@@ -2574,12 +2734,20 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     private static bool IsOnlineForFilter(ServerCardViewModel s)
         => s.Status is ServerStatus.Online or ServerStatus.Starting;
 
-    private IEnumerable<ServerCardViewModel> GetFilteredServers() => SidebarFilter switch
+    private IEnumerable<ServerCardViewModel> GetFilteredServers()
     {
-        SidebarServerFilter.Online => Servers.Where(IsOnlineForFilter),
-        SidebarServerFilter.Offline => Servers.Where(s => !IsOnlineForFilter(s)),
-        _ => Servers
-    };
+        IEnumerable<ServerCardViewModel> query = SidebarFilter switch
+        {
+            SidebarServerFilter.Online => Servers.Where(IsOnlineForFilter),
+            SidebarServerFilter.Offline => Servers.Where(s => !IsOnlineForFilter(s)),
+            _ => Servers
+        };
+
+        if (!string.IsNullOrWhiteSpace(SidebarSearchText))
+            query = query.Where(s => SidebarFilterHelper.Matches(s.Name, s.GameDisplayName, s.GameShortName, SidebarSearchText));
+
+        return query;
+    }
 
     private void RebuildServerGroups()
     {
@@ -2590,8 +2758,16 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         {
             var first = g.First();
             var gameKey = string.IsNullOrWhiteSpace(first.Game.Id) ? g.Key : first.Game.Id;
-            var isExpanded = !collapsed.Contains(gameKey, StringComparer.OrdinalIgnoreCase);
-            var group = new ServerGameGroup(gameKey, g.Key, first.GameAccentHex, isExpanded, OnSidebarGroupExpandedChanged);
+            var isExpanded = !string.IsNullOrWhiteSpace(SidebarSearchText) ||
+                             !collapsed.Contains(gameKey, StringComparer.OrdinalIgnoreCase);
+            var group = new ServerGameGroup(
+                gameKey,
+                first.Game.Id,
+                first.Game.SteamClientAppId,
+                g.Key,
+                first.GameAccentHex,
+                isExpanded,
+                OnSidebarGroupExpandedChanged);
             foreach (var s in g.OrderBy(x => x.Name))
                 group.Servers.Add(s);
 
@@ -2847,5 +3023,6 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         ProcessManager.Dispose();
         MinecraftLoaderInstaller.Dispose();
         MinecraftAccessList.Dispose();
+        ArtworkService.Dispose();
     }
 }

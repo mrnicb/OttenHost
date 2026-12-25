@@ -644,4 +644,35 @@
     <sys:String x:Key="Update_ReadyHeader">OttenHost {0} jetzt installieren?</sys:String>
     <sys:String x:Key="Update_ReadyMessage">Die neue Version wurde heruntergeladen und per SHA-256 erfolgreich verifiziert.&#10;&#10;SHA-256: {0}{1}{2}&#10;&#10;OttenHost wird kurz beendet, ersetzt OttenHost.exe und startet anschließend automatisch neu.</sys:String>
     <sys:String x:Key="Update_RestartInstallBtn">Neustarten &amp; aktualisieren</sys:String>
+
+    <!-- v0.6.0 Fluent Dark Redesign, Themes, Game Icons & Sidebar Search -->
+    <sys:String x:Key="Nav_SearchPlaceholder">Server oder Spiel suchen…</sys:String>
+    <sys:String x:Key="Nav_ClearSearch">Suche leeren</sys:String>
+
+    <sys:String x:Key="Theme_SectionTitle">Erscheinungsbild &amp; Design</sys:String>
+    <sys:String x:Key="Theme_SectionDesc">Wähle ein dunkles Fluent-Theme oder passe deine eigenen Farben live ohne Neustart an.</sys:String>
+    <sys:String x:Key="Theme_Midnight">OttenHost Midnight (Standard)</sys:String>
+    <sys:String x:Key="Theme_ObsidianCarbon">Obsidian Carbon</sys:String>
+    <sys:String x:Key="Theme_EmeraldModpack">Emerald Modpack</sys:String>
+    <sys:String x:Key="Theme_CrimsonForge">Crimson Forge</sys:String>
+    <sys:String x:Key="Theme_AmethystDusk">Amethyst Dusk</sys:String>
+    <sys:String x:Key="Theme_NordicFrost">Nordic Frost</sys:String>
+    <sys:String x:Key="Theme_Custom">Benutzerdefiniert</sys:String>
+    <sys:String x:Key="Theme_ResetBtn">Standard wiederherstellen</sys:String>
+    <sys:String x:Key="Theme_Custom_Accent">Akzentfarbe</sys:String>
+    <sys:String x:Key="Theme_Custom_Canvas">Hintergrund (Canvas)</sys:String>
+    <sys:String x:Key="Theme_Custom_Surface">Kartenfläche (Surface)</sys:String>
+    <sys:String x:Key="Theme_Custom_Sidebar">Seitenleiste (Sidebar)</sys:String>
+    <sys:String x:Key="Theme_InvalidHexError">Bitte gültige Hex-Farben im Format #RRGGBB eingeben (z. B. #3B82F6).</sys:String>
+    <sys:String x:Key="Theme_ContrastHint">Rahmen-, Hover- und Textfarben werden automatisch kontrastreich (WCAG) berechnet, damit die Oberfläche stets gut lesbar bleibt.</sys:String>
+    <sys:String x:Key="Theme_ResetToast">Theme wurde auf OttenHost Midnight zurückgesetzt.</sys:String>
+
+    <sys:String x:Key="Icon_ChangeTip">Klicken, um ein eigenes Server-Icon zu wählen (Rechtsklick zum Zurücksetzen)</sys:String>
+    <sys:String x:Key="Icon_ChangeMenu">Eigenes Icon wählen…</sys:String>
+    <sys:String x:Key="Icon_ResetMenu">Auf Standard-Icon zurücksetzen</sys:String>
+    <sys:String x:Key="Icon_PickDialogTitle">Server-Icon auswählen</sys:String>
+    <sys:String x:Key="Icon_PickDialogFilter">Bilddateien (*.png;*.jpg;*.jpeg;*.ico)|*.png;*.jpg;*.jpeg;*.ico</sys:String>
+    <sys:String x:Key="Icon_UpdatedToast">Icon für „{0}“ aktualisiert.</sys:String>
+    <sys:String x:Key="Icon_UpdateError">Icon konnte nicht geladen werden:&#10;{0}</sys:String>
+    <sys:String x:Key="Icon_ResetToast">Icon für „{0}“ auf Standard zurückgesetzt.</sys:String>
 </ResourceDictionary>

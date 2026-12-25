@@ -1,10 +1,11 @@
 <UserControl x:Class="OttenHost.Views.TrashView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             Background="{StaticResource BgWindowBrush}">
+             xmlns:controls="clr-namespace:OttenHost.Controls"
+             Background="{DynamicResource BgWindowBrush}">
     <ScrollViewer VerticalScrollBarVisibility="Auto"
                   HorizontalScrollBarVisibility="Disabled"
-                  Background="{StaticResource BgWindowBrush}">
+                  Background="{DynamicResource BgWindowBrush}">
         <StackPanel Margin="28,24"
                     MaxWidth="1440"
                     HorizontalAlignment="Stretch">
@@ -19,10 +20,10 @@
                     <TextBlock Text="{DynamicResource Trash_Title}"
                                FontSize="26"
                                FontWeight="Bold"
-                               Foreground="{StaticResource TextPrimaryBrush}" />
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
                     <TextBlock Text="{DynamicResource Trash_Subtitle}"
                                FontSize="13"
-                               Foreground="{StaticResource TextSecondaryBrush}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
                                Margin="0,4,0,0" />
                 </StackPanel>
 
@@ -42,13 +43,13 @@
                 <StackPanel HorizontalAlignment="Center" MaxWidth="480">
                     <Border Width="54" Height="54"
                             CornerRadius="27"
-                            Background="{StaticResource BgElevatedBrush}"
-                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                            Background="{DynamicResource BgElevatedBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
                             BorderThickness="1"
                             HorizontalAlignment="Center"
                             Margin="0,0,0,16">
                         <Canvas Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Path Stroke="{StaticResource TextMutedBrush}"
+                            <Path Stroke="{DynamicResource TextMutedBrush}"
                                   StrokeThickness="1.8"
                                   StrokeLineJoin="Round"
                                   StrokeStartLineCap="Round"
@@ -59,11 +60,11 @@
                     <TextBlock Text="{DynamicResource Trash_EmptyTitle}"
                                FontSize="18"
                                FontWeight="Bold"
-                               Foreground="{StaticResource TextPrimaryBrush}"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
                                HorizontalAlignment="Center" />
                     <TextBlock Text="{DynamicResource Trash_EmptyDesc}"
                                FontSize="13"
-                               Foreground="{StaticResource TextSecondaryBrush}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
                                TextWrapping="Wrap"
                                TextAlignment="Center"
                                Margin="0,8,0,0"
@@ -84,18 +85,14 @@
                                 </Grid.ColumnDefinitions>
 
                                 <!-- Game Icon -->
-                                <Border Width="44" Height="44"
-                                        CornerRadius="10"
-                                        Background="{Binding GameAccentHex, Converter={StaticResource HexToBrush}}"
-                                        Margin="0,0,16,0"
-                                        VerticalAlignment="Top">
-                                    <TextBlock Text="{Binding GameIconGlyph}"
-                                               FontSize="20"
-                                               FontWeight="Bold"
-                                               Foreground="#0B0F19"
-                                               HorizontalAlignment="Center"
-                                               VerticalAlignment="Center" />
-                                </Border>
+                                <controls:GameIconBadge GameId="{Binding GameId}"
+                                                        SteamClientAppId="{Binding SteamClientAppId}"
+                                                        InstallDirectory="{Binding InstallDirectory}"
+                                                        CustomIconPath="{Binding CustomIconPath}"
+                                                        BadgeSize="44"
+                                                        BadgeCornerRadius="10"
+                                                        Margin="0,0,16,0"
+                                                        VerticalAlignment="Top" />
 
                                 <!-- Details -->
                                 <StackPanel Grid.Column="1" Margin="0,0,18,0">
@@ -103,7 +100,7 @@
                                         <TextBlock Text="{Binding Name}"
                                                    FontSize="16"
                                                    FontWeight="Bold"
-                                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"
                                                    VerticalAlignment="Center" />
                                         <Border CornerRadius="6"
                                                 Padding="8,2"
@@ -113,7 +110,7 @@
                                             <Border.Style>
                                                 <Style TargetType="Border">
                                                     <Setter Property="Background" Value="#172554" />
-                                                    <Setter Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBlueBrush}" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsInPlaceLinked}" Value="True">
                                                             <Setter Property="Background" Value="#2A1B0A" />
@@ -139,10 +136,10 @@
                                         </Border>
                                     </StackPanel>
 
-                                    <TextBlock FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,3,0,8">
+                                    <TextBlock FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,8">
                                         <Run Text="{Binding GameDisplayName, Mode=OneWay}" />
                                         <Run Text="{DynamicResource Trash_RemovedPrefix}" />
-                                        <Run Text="{Binding TrashedAtDisplay, Mode=OneWay}" Foreground="{StaticResource TextBodyBrush}" />
+                                        <Run Text="{Binding TrashedAtDisplay, Mode=OneWay}" Foreground="{DynamicResource TextBodyBrush}" />
                                     </TextBlock>
 
                                     <Grid>
@@ -157,32 +154,32 @@
 
                                         <TextBlock Grid.Row="0" Grid.Column="0"
                                                    FontSize="12"
-                                                   Foreground="{StaticResource TextMutedBrush}"
+                                                   Foreground="{DynamicResource TextMutedBrush}"
                                                    TextTrimming="CharacterEllipsis"
                                                    ToolTip="{Binding InstallDirectory}"
                                                    Margin="0,0,16,3">
                                             <Run Text="{DynamicResource Trash_InstallPathPrefix}" />
-                                            <Run Text="{Binding ShortInstallPath, Mode=OneWay}" Foreground="{StaticResource TextBodyBrush}" />
+                                            <Run Text="{Binding ShortInstallPath, Mode=OneWay}" Foreground="{DynamicResource TextBodyBrush}" />
                                         </TextBlock>
                                         <TextBlock Grid.Row="0" Grid.Column="1"
                                                    FontSize="12"
-                                                   Foreground="{StaticResource TextBodyBrush}"
+                                                   Foreground="{DynamicResource TextBodyBrush}"
                                                    FontWeight="SemiBold"
                                                    Margin="0,0,0,3"
                                                    Text="{Binding InstallSizeDisplay}" />
 
                                         <TextBlock Grid.Row="1" Grid.Column="0"
                                                    FontSize="12"
-                                                   Foreground="{StaticResource TextMutedBrush}"
+                                                   Foreground="{DynamicResource TextMutedBrush}"
                                                    TextTrimming="CharacterEllipsis"
                                                    ToolTip="{Binding BackupDirectory}"
                                                    Margin="0,0,16,0">
                                             <Run Text="{DynamicResource Trash_BackupPathPrefix}" />
-                                            <Run Text="{Binding ShortBackupPath, Mode=OneWay}" Foreground="{StaticResource TextBodyBrush}" />
+                                            <Run Text="{Binding ShortBackupPath, Mode=OneWay}" Foreground="{DynamicResource TextBodyBrush}" />
                                         </TextBlock>
                                         <TextBlock Grid.Row="1" Grid.Column="1"
                                                    FontSize="12"
-                                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                                    Text="{Binding BackupSizeDisplay}" />
                                     </Grid>
                                 </StackPanel>

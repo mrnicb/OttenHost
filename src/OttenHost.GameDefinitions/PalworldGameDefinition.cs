@@ -10,6 +10,7 @@ public sealed partial class PalworldGameDefinition : IGameDefinition
     public string DisplayName => "Palworld Dedicated Server";
     public string ShortName => "Palworld";
     public int SteamAppId => 2394010;
+    public int SteamClientAppId => 1623730;
     public string AccentHex => "#38BDF8";
     public string IconGlyph => "P";
     public string Description => "Palworld Dedicated Server (App-ID 2394010) mit OptionSettings-Formular, RCON & REST-API.";

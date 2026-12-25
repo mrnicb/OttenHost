@@ -3,11 +3,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Server läuft – Änderungen speichern"
         Style="{StaticResource OttenWindowStyle}"
-        Background="{StaticResource BgWindowBrush}"
+        Background="{DynamicResource BgWindowBrush}"
         Width="560" SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize">
-    <Grid Margin="24,22" Background="{StaticResource BgWindowBrush}">
+    <Grid Margin="24,22" Background="{DynamicResource BgWindowBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -22,10 +22,10 @@
             </Border>
             <StackPanel VerticalAlignment="Center">
                 <TextBlock Text="Server ist aktuell Online" FontSize="18" FontWeight="Bold"
-                           Foreground="{StaticResource TextPrimaryBrush}" />
+                           Foreground="{DynamicResource TextPrimaryBrush}" />
                 <TextBlock x:Name="SubtitleText"
                            Text="Änderungen an Konfigurationsdateien können beim Herunterfahren vom laufenden Spiel überschrieben werden."
-                           Foreground="{StaticResource TextSecondaryBrush}" FontSize="12.5" TextWrapping="Wrap" MaxWidth="450" Margin="0,3,0,0" />
+                           Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" TextWrapping="Wrap" MaxWidth="450" Margin="0,3,0,0" />
             </StackPanel>
         </StackPanel>
 
@@ -33,7 +33,7 @@
             <StackPanel>
                 <TextBlock x:Name="DetailText"
                            Text="Empfohlen: Stoppe den Server sauber (inkl. World-Save), schreibe deine Änderungen (.bak wird erstellt) und starte ihn direkt neu, damit alle Werte sofort greifen."
-                           Foreground="{StaticResource TextBodyBrush}" TextWrapping="Wrap" />
+                           Foreground="{DynamicResource TextBodyBrush}" TextWrapping="Wrap" />
             </StackPanel>
         </Border>
 

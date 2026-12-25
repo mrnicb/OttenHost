@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{DynamicResource Archive_DialogTitle}"
         Style="{StaticResource OttenWindowStyle}"
-        Background="{StaticResource BgWindowBrush}"
+        Background="{DynamicResource BgWindowBrush}"
         Width="560"
         SizeToContent="Height"
         MinHeight="380"
@@ -23,10 +23,10 @@
                        FontSize="20"
                        FontWeight="Bold"
                        TextWrapping="Wrap"
-                       Foreground="{StaticResource TextPrimaryBrush}" />
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
             <TextBlock x:Name="SubtitleText"
                        FontSize="12.5"
-                       Foreground="{StaticResource TextSecondaryBrush}"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
                        TextWrapping="Wrap"
                        Margin="0,4,0,0" />
         </StackPanel>
@@ -36,33 +36,33 @@
             <StackPanel x:Name="OptionsPanel">
                 <!-- Mode -->
                 <TextBlock Text="{DynamicResource Archive_ModeLabel}" FontSize="12" FontWeight="SemiBold"
-                           Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                           Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                 <ComboBox x:Name="ModeCombo" SelectionChanged="ModeCombo_SelectionChanged" Margin="0,0,0,4" />
                 <TextBlock x:Name="ModeHintText" FontSize="11.5"
-                           Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
+                           Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
 
                 <!-- Format -->
                 <TextBlock Text="{DynamicResource Archive_FormatLabel}" FontSize="12" FontWeight="SemiBold"
-                           Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                           Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                 <ComboBox x:Name="FormatCombo" SelectionChanged="FormatCombo_SelectionChanged" Margin="0,0,0,4" />
                 <TextBlock x:Name="FormatHintText" FontSize="11.5"
-                           Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
+                           Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
 
                 <!-- Compression -->
                 <TextBlock Text="{DynamicResource Archive_CompressionLabel}" FontSize="12" FontWeight="SemiBold"
-                           Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                           Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                 <ComboBox x:Name="CompressionCombo" Margin="0,0,0,12" />
 
                 <!-- Note -->
                 <TextBlock Text="{DynamicResource Archive_NoteLabel}" FontSize="12" FontWeight="SemiBold"
-                           Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
+                           Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                 <TextBox x:Name="NoteBox"
                          ToolTip="{DynamicResource Archive_NoteTip}"
                          Margin="0,0,0,10" />
 
                 <TextBlock Text="{DynamicResource Archive_BackgroundHint}"
                            FontSize="11.5"
-                           Foreground="{StaticResource TextMutedBrush}"
+                           Foreground="{DynamicResource TextMutedBrush}"
                            TextWrapping="Wrap"
                            Margin="0,0,0,6" />
 

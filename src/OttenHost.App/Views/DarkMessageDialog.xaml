@@ -3,14 +3,14 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="OttenHost"
         Style="{StaticResource OttenWindowStyle}"
-        Background="{StaticResource BgWindowBrush}"
+        Background="{DynamicResource BgWindowBrush}"
         Width="520"
         MinWidth="440"
         MinHeight="180"
         SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResize">
-    <Grid Margin="24,22" Background="{StaticResource BgWindowBrush}">
+    <Grid Margin="24,22" Background="{DynamicResource BgWindowBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -40,7 +40,7 @@
                        Grid.Column="1"
                        FontSize="17"
                        FontWeight="Bold"
-                       Foreground="{StaticResource TextPrimaryBrush}"
+                       Foreground="{DynamicResource TextPrimaryBrush}"
                        TextWrapping="Wrap"
                        VerticalAlignment="Center" />
         </Grid>
@@ -50,7 +50,7 @@
                       HorizontalScrollBarVisibility="Disabled"
                       Margin="0,14,0,18">
             <TextBlock x:Name="MessageText"
-                       Foreground="{StaticResource TextBodyBrush}"
+                       Foreground="{DynamicResource TextBodyBrush}"
                        FontSize="13.5"
                        LineHeight="20"
                        TextWrapping="Wrap" />

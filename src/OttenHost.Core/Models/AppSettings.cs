@@ -33,6 +33,8 @@ public sealed class AppSettings
     public bool SidebarCollapsed { get; set; }
     public string DashboardSortMode { get; set; } = "OnlineFirst";
     public string UiLanguage { get; set; } = "Auto";
+    public AppThemePreset ThemePreset { get; set; } = AppThemePreset.Midnight;
+    public CustomThemeColors CustomTheme { get; set; } = new();
     public DiscordWebhookSettings DiscordWebhook { get; set; } = new();
     public DiscordBotSettings DiscordBot { get; set; } = new();
 

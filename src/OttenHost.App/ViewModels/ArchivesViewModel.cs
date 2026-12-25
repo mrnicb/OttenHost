@@ -17,9 +17,11 @@ public sealed partial class ArchivedServerItemViewModel : ObservableObject
 {
     public ServerArchiveManifest Manifest { get; }
     public string FullPath { get; }
+    public int SteamClientAppId { get; }
 
     public string ArchiveId => Manifest.ArchiveId;
     public string ServerName => Manifest.ServerName;
+    public string GameId => Manifest.GameId;
     public string GameDisplayName => string.IsNullOrWhiteSpace(Manifest.GameDisplayName) ? Manifest.GameId : Manifest.GameDisplayName;
     public string ArchivedAtDisplay => Manifest.ArchivedAtUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
     public string ModeLabel => Manifest.Mode == ArchiveMode.Compact ? Loc.Get("Archive_Mode_Compact_Short") : Loc.Get("Archive_Mode_Full_Short");
@@ -28,10 +30,11 @@ public sealed partial class ArchivedServerItemViewModel : ObservableObject
     public string Note => Manifest.Note;
     public string SavingsDisplay => ServerArchiveService.FormatSavings(Manifest.OriginalSizeBytes, Manifest.ArchiveSizeBytes);
 
-    public ArchivedServerItemViewModel(ServerArchiveManifest manifest, string fullPath)
+    public ArchivedServerItemViewModel(ServerArchiveManifest manifest, string fullPath, int steamClientAppId = 0)
     {
         Manifest = manifest;
         FullPath = fullPath;
+        SteamClientAppId = steamClientAppId;
     }
 
     public void NotifyLocalized()
@@ -107,7 +110,8 @@ public sealed partial class ArchivesViewModel : ObservableObject
         foreach (var manifest in items)
         {
             var fullPath = Path.Combine(dir, manifest.ArchiveFileName);
-            Archives.Add(new ArchivedServerItemViewModel(manifest, fullPath));
+            var steamClientAppId = _main.Registry.GetById(manifest.GameId)?.SteamClientAppId ?? 0;
+            Archives.Add(new ArchivedServerItemViewModel(manifest, fullPath, steamClientAppId));
         }
 
         OnPropertyChanged(nameof(HasNoArchives));

@@ -3,11 +3,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Als Blueprint speichern – OttenHost"
         Style="{StaticResource OttenWindowStyle}"
-        Background="{StaticResource BgWindowBrush}"
+        Background="{DynamicResource BgWindowBrush}"
         Width="540" SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize">
-    <Grid Margin="24,22" Background="{StaticResource BgWindowBrush}">
+    <Grid Margin="24,22" Background="{DynamicResource BgWindowBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -16,33 +16,33 @@
 
         <StackPanel Margin="0,0,0,16">
             <TextBlock Text="Server als Blueprint speichern" FontSize="20" FontWeight="Bold"
-                       Foreground="{StaticResource TextPrimaryBrush}" />
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
             <TextBlock Text="Speichert Mods, abweichende Config-Einstellungen und Automatisierungsregeln als wiederverwendbare Vorlage."
-                       Foreground="{StaticResource TextSecondaryBrush}" FontSize="12.5" TextWrapping="Wrap" Margin="0,4,0,0" />
+                       Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" TextWrapping="Wrap" Margin="0,4,0,0" />
         </StackPanel>
 
         <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Margin="0,0,0,18">
             <StackPanel>
-                <TextBlock Text="Blueprint-Name" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                <TextBlock Text="Blueprint-Name" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                 <TextBox x:Name="NameBox" Margin="0,0,0,12" />
 
-                <TextBlock Text="Beschreibung" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                <TextBlock Text="Beschreibung" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                 <TextBox x:Name="DescriptionBox" Height="62" AcceptsReturn="True" TextWrapping="Wrap" Margin="0,0,0,12" />
 
-                <TextBlock Text="Tags (kommagetrennt, z.B. QoL PvE, Schnelles Züchten)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                <TextBlock Text="Tags (kommagetrennt, z.B. QoL PvE, Schnelles Züchten)" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                 <TextBox x:Name="TagsBox" Margin="0,0,0,14" />
 
                 <TextBlock Text="Welche Bestandteile sollen übernommen werden?" FontSize="12" FontWeight="SemiBold"
-                           Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,8" />
+                           Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
 
                 <CheckBox x:Name="IncludeModsBox" Content="Mods / Mod-IDs übernehmen" IsChecked="True"
-                          Foreground="{StaticResource TextBodyBrush}" Margin="0,0,0,6" />
+                          Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,0,6" />
                 <CheckBox x:Name="IncludeConfigsBox" Content="Config-Änderungen gegenüber Standard übernehmen (ohne Map/Ports/Cluster-ID)" IsChecked="True"
-                          Foreground="{StaticResource TextBodyBrush}" Margin="0,0,0,6" />
+                          Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,0,6" />
                 <CheckBox x:Name="IncludeAutomationBox" Content="Automatisierungs- &amp; Backup-Regeln (inkl. MaxPlayers) übernehmen" IsChecked="True"
-                          Foreground="{StaticResource TextBodyBrush}" Margin="0,0,0,6" />
+                          Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,0,6" />
                 <CheckBox x:Name="IncludePasswordsBox" Content="Passwörter mitexportieren (nicht empfohlen)" IsChecked="False"
-                          Foreground="{StaticResource TextSecondaryBrush}" />
+                          Foreground="{DynamicResource TextSecondaryBrush}" />
             </StackPanel>
         </Border>
 

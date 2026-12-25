@@ -3,8 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:avalon="http://icsharpcode.net/sharpdevelop/avalonedit"
              xmlns:controls="clr-namespace:OttenHost.Controls"
-             Background="{StaticResource BgWindowBrush}">
-    <Grid Margin="0,12,0,0" Background="{StaticResource BgWindowBrush}">
+             Background="{DynamicResource BgWindowBrush}">
+    <Grid Margin="0,12,0,0" Background="{DynamicResource BgWindowBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -41,7 +41,7 @@
                                  Padding="10,7,28,7"
                                  ToolTip="Live-Suche nach Parametername, Key oder Beschreibung (Ctrl+F)" />
                         <TextBlock Text="Parameter / Key suchen (Ctrl+F)..."
-                                   Foreground="{StaticResource TextMutedBrush}"
+                                   Foreground="{DynamicResource TextMutedBrush}"
                                    FontSize="12"
                                    IsHitTestVisible="False"
                                    VerticalAlignment="Center"
@@ -65,7 +65,7 @@
                                 FontSize="11"
                                 Background="Transparent"
                                 BorderThickness="0"
-                                Foreground="{StaticResource TextMutedBrush}"
+                                Foreground="{DynamicResource TextMutedBrush}"
                                 Cursor="Hand"
                                 ToolTip="Suche leeren"
                                 Command="{Binding ClearSearchCommand}">
@@ -85,13 +85,13 @@
                     <CheckBox Grid.Column="2"
                               Content="Nur geänderte"
                               IsChecked="{Binding ShowModifiedOnly}"
-                              Foreground="{StaticResource TextBodyBrush}"
+                              Foreground="{DynamicResource TextBodyBrush}"
                               VerticalAlignment="Center"
                               Margin="0,0,14,0" />
 
                     <!-- View Mode Segmented Control: GUI | Raw | Split -->
-                    <Border Grid.Column="3" Background="{StaticResource BgInputBrush}"
-                            BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1"
+                    <Border Grid.Column="3" Background="{DynamicResource BgInputBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"
                             CornerRadius="8" Padding="3">
                         <StackPanel Orientation="Horizontal">
                             <Button Content="GUI" Command="{Binding SetViewModeGuiCommand}" Padding="12,5" Margin="0,0,2,0">
@@ -101,7 +101,7 @@
                                         <Setter Property="BorderThickness" Value="0" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsGuiMode}" Value="True">
-                                                <Setter Property="Background" Value="{StaticResource AccentBlueBrush}" />
+                                                <Setter Property="Background" Value="{DynamicResource AccentBlueBrush}" />
                                                 <Setter Property="Foreground" Value="#FFFFFF" />
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -115,7 +115,7 @@
                                         <Setter Property="BorderThickness" Value="0" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsRawMode}" Value="True">
-                                                <Setter Property="Background" Value="{StaticResource AccentBlueBrush}" />
+                                                <Setter Property="Background" Value="{DynamicResource AccentBlueBrush}" />
                                                 <Setter Property="Foreground" Value="#FFFFFF" />
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -129,7 +129,7 @@
                                         <Setter Property="BorderThickness" Value="0" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsSplitMode}" Value="True">
-                                                <Setter Property="Background" Value="{StaticResource AccentBlueBrush}" />
+                                                <Setter Property="Background" Value="{DynamicResource AccentBlueBrush}" />
                                                 <Setter Property="Foreground" Value="#FFFFFF" />
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -172,7 +172,7 @@
                     <Ellipse Grid.Column="0" Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,8,0"
                              Visibility="{Binding HasUnsavedChanges, Converter={StaticResource BoolToVis}}"
                              Fill="{StaticResource WarningAmberBrush}" />
-                    <TextBlock Grid.Column="1" Text="{Binding StatusBanner}" Foreground="{StaticResource TextSecondaryBrush}"
+                    <TextBlock Grid.Column="1" Text="{Binding StatusBanner}" Foreground="{DynamicResource TextSecondaryBrush}"
                                FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 </Grid>
             </Grid>
@@ -197,12 +197,12 @@
                     Visibility="{Binding IsDiffPanelVisible, Converter={StaticResource BoolToVis}}">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,8">
-                        <TextBlock Text="{Binding DiffTitle}" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding DiffTitle}" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
                         <Button DockPanel.Dock="Right" Content="Schließen" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                 Command="{Binding ToggleDiffPreviewCommand}" Padding="8,2" FontSize="11" HorizontalAlignment="Right" />
                     </DockPanel>
                     <TextBlock Text="Keine Änderungen gegenüber der letzten gespeicherten Version."
-                               Foreground="{StaticResource TextMutedBrush}" FontSize="12"
+                               Foreground="{DynamicResource TextMutedBrush}" FontSize="12"
                                Visibility="{Binding DiffEntries.Count, Converter={StaticResource ZeroToVis}}" />
                     <ItemsControl ItemsSource="{Binding DiffEntries}" MaxHeight="160">
                         <ItemsControl.ItemTemplate>
@@ -214,9 +214,9 @@
                                         <ColumnDefinition Width="24" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" Foreground="{StaticResource TextBodyBrush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" Foreground="{DynamicResource TextBodyBrush}" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Grid.Column="1" Text="{Binding OldValue}" Foreground="#FCA5A5" FontFamily="Consolas" FontSize="12" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Grid.Column="2" Text="→" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" />
+                                    <TextBlock Grid.Column="2" Text="→" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" />
                                     <TextBlock Grid.Column="3" Text="{Binding NewValue}" Foreground="#86EFAC" FontFamily="Consolas" FontSize="12" TextTrimming="CharacterEllipsis" />
                                 </Grid>
                             </DataTemplate>
@@ -227,7 +227,7 @@
         </StackPanel>
 
         <!-- Row 2: Main Editor Content (GUI / Split / Raw) -->
-        <Grid Grid.Row="2" Background="{StaticResource BgWindowBrush}">
+        <Grid Grid.Row="2" Background="{DynamicResource BgWindowBrush}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="{Binding GuiColumnWidth}" />
                 <ColumnDefinition Width="{Binding SplitterColumnWidth}" />
@@ -247,7 +247,7 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
                             <TextBlock Text="KATEGORIEN" FontSize="10.5" FontWeight="Bold"
-                                       Foreground="{StaticResource TextMutedBrush}" Margin="8,4,0,8" />
+                                       Foreground="{DynamicResource TextMutedBrush}" Margin="8,4,0,8" />
                             <ItemsControl ItemsSource="{Binding Categories}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -258,11 +258,11 @@
                                             <Button.Style>
                                                 <Style TargetType="Button" BasedOn="{StaticResource SidebarNavButtonStyle}">
                                                     <Setter Property="Background" Value="Transparent" />
-                                                    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                            <Setter Property="Background" Value="{StaticResource BgElevatedBrush}" />
-                                                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                                                            <Setter Property="Background" Value="{DynamicResource BgElevatedBrush}" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
                                                             <Setter Property="FontWeight" Value="Bold" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
@@ -276,7 +276,7 @@
                                                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"
                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                                                 <TextBlock Grid.Column="1" Text="{Binding Count}" FontSize="11"
-                                                           Foreground="{StaticResource TextMutedBrush}" Margin="6,0,0,0" />
+                                                           Foreground="{DynamicResource TextMutedBrush}" Margin="6,0,0,0" />
                                             </Grid>
                                         </Button>
                                     </DataTemplate>
@@ -289,7 +289,7 @@
                 <!-- Virtualized Settings Cards -->
                 <ListBox Grid.Column="2"
                          ItemsSource="{Binding FilteredFields}"
-                         Background="{StaticResource BgWindowBrush}"
+                         Background="{DynamicResource BgWindowBrush}"
                          BorderThickness="0"
                          Padding="0,0,4,0"
                          HorizontalContentAlignment="Stretch"
@@ -339,15 +339,15 @@
                                     <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
                                         <WrapPanel Orientation="Horizontal" Margin="0,0,0,3">
                                             <TextBlock Text="{Binding Schema.DisplayName}" FontWeight="SemiBold"
-                                                       Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,8,0" />
+                                                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,8,0" />
                                             <Border Background="#1E3A5F" CornerRadius="4" Padding="6,1" Margin="0,0,6,0"
                                                     Visibility="{Binding IsModifiedFromLoaded, Converter={StaticResource BoolToVis}}">
                                                 <TextBlock Text="Geändert" FontSize="10" FontWeight="SemiBold" Foreground="#93C5FD" />
                                             </Border>
-                                            <Border Background="{StaticResource BgInputBrush}" BorderBrush="{StaticResource BorderSubtleBrush}"
+                                            <Border Background="{DynamicResource BgInputBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
                                                     BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="0,0,6,0"
                                                     Visibility="{Binding IsDefaultUnset, Converter={StaticResource BoolToVis}}">
-                                                <TextBlock Text="Standard (nicht gesetzt)" FontSize="10" Foreground="{StaticResource TextMutedBrush}" />
+                                                <TextBlock Text="Standard (nicht gesetzt)" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" />
                                             </Border>
                                             <Border Background="#1B2E26" CornerRadius="4" Padding="6,1"
                                                     Visibility="{Binding HasDirectionHint, Converter={StaticResource BoolToVis}}">
@@ -356,9 +356,9 @@
                                         </WrapPanel>
 
                                         <TextBlock Text="{Binding Schema.Description}" FontSize="12"
-                                                   Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                                   Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
 
-                                        <TextBlock FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,4,0,0">
+                                        <TextBlock FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,0">
                                             <Run Text="{Binding Schema.Key, Mode=OneWay}" FontFamily="Consolas" />
                                             <Run Text="  ·  Standard: " /><Run Text="{Binding DefaultLabel, Mode=OneWay}" />
                                         </TextBlock>
@@ -444,14 +444,14 @@
                           Visibility="{Binding IsSplitMode, Converter={StaticResource BoolToVis}}" />
 
             <!-- Raw Syntax-Highlighted AvalonEdit View (Raw or Split Mode) -->
-            <Border Grid.Column="2" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10"
-                    Background="{StaticResource BgInputBrush}" Padding="4"
+            <Border Grid.Column="2" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10"
+                    Background="{DynamicResource BgInputBrush}" Padding="4"
                     Visibility="{Binding IsRawVisible, Converter={StaticResource BoolToVis}}">
                 <avalon:TextEditor FontFamily="Consolas"
                                    FontSize="13"
-                                   Background="{StaticResource BgInputBrush}"
-                                   Foreground="{StaticResource TextBodyBrush}"
-                                   LineNumbersForeground="{StaticResource TextMutedBrush}"
+                                   Background="{DynamicResource BgInputBrush}"
+                                   Foreground="{DynamicResource TextBodyBrush}"
+                                   LineNumbersForeground="{DynamicResource TextMutedBrush}"
                                    ShowLineNumbers="True"
                                    WordWrap="False"
                                    controls:AvalonEditBindingHelper.BindableText="{Binding RawText, Mode=TwoWay}"
