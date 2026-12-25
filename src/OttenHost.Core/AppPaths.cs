@@ -24,6 +24,7 @@ public sealed class AppPaths
     public string ClustersFile => Path.Combine(DataRoot, "clusters.json");
     public string TrashFile => Path.Combine(DataRoot, "trash.json");
     public string ModCacheFile => Path.Combine(DataRoot, "mod-metadata-cache.json");
+    public string RunningServersFile => Path.Combine(DataRoot, "running-servers.json");
     public string RuntimeStateFile => Path.Combine(DataRoot, "runtime-state.json");
 
     public AppPaths(string? explicitDataRoot = null, string[]? args = null, bool? forcePortable = null)

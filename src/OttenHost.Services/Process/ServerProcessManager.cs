@@ -6,6 +6,7 @@ using OttenHost.Core.Games;
 using OttenHost.Core.Models;
 using OttenHost.GameDefinitions;
 using OttenHost.Services.Backup;
+using OttenHost.Services.Config;
 using OttenHost.Services.Diagnostics;
 using OttenHost.Services.Discord;
 using OttenHost.Services.Java;
@@ -53,6 +54,7 @@ public sealed partial class ServerProcessManager : IDisposable
     private readonly JavaRuntimeService? _javaRuntime;
     private readonly BackgroundTaskService? _backgroundTasks;
     private readonly TelemetryHistoryService? _telemetry;
+    private readonly PreStartConfigSyncService _preStartConfigSync;
     private readonly ConcurrentDictionary<string, ManagedServer> _servers = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationTokenSource _monitorCts = new();
     private readonly Task _monitorTask;
@@ -74,7 +76,8 @@ public sealed partial class ServerProcessManager : IDisposable
         AppLogService? appLog = null,
         JavaRuntimeService? javaRuntime = null,
         BackgroundTaskService? backgroundTasks = null,
-        TelemetryHistoryService? telemetry = null)
+        TelemetryHistoryService? telemetry = null,
+        PreStartConfigSyncService? preStartConfigSync = null)
     {
         _registry = registry;
         _remoteAdmin = remoteAdmin;
@@ -87,6 +90,7 @@ public sealed partial class ServerProcessManager : IDisposable
         _javaRuntime = javaRuntime;
         _backgroundTasks = backgroundTasks;
         _telemetry = telemetry;
+        _preStartConfigSync = preStartConfigSync ?? new PreStartConfigSyncService();
         _monitorTask = Task.Run(() => MonitorLoopAsync(_monitorCts.Token));
     }
 
@@ -332,6 +336,12 @@ public sealed partial class ServerProcessManager : IDisposable
                     if (!string.IsNullOrWhiteSpace(inspection.MinecraftVersion) && string.IsNullOrWhiteSpace(profile.MinecraftVersion))
                         profile.MinecraftVersion = inspection.MinecraftVersion;
 
+                    var syncResult = _preStartConfigSync.SyncBeforeStart(profile, game);
+                    foreach (var log in syncResult.ChangeLogs)
+                        AppendSystemLog(profile.Id, log, LogSource.System);
+
+                    EnsureGamePortAvailable(managed, profile, game);
+
                     var presetRequiresJava25 = MinecraftJvmPresets.RequiresJava25(profile.JvmPreset);
                     var requiresJava25 = presetRequiresJava25 || inspection.RequiresJava25 || MinecraftLoaderInspector.RequiresJava25FromDirectory(profile.InstallDirectory);
                     var recommendedJava = requiresJava25
@@ -341,6 +351,14 @@ public sealed partial class ServerProcessManager : IDisposable
                     var targetJava = profile.JavaMajorVersion > 0
                         ? profile.JavaMajorVersion
                         : recommendedJava;
+
+                    if (syncResult.EnforcedJavaMajor is int enforcedJava && targetJava < enforcedJava)
+                    {
+                        var enforcedMsg = $"JVM-Preset '{profile.JvmPreset}' erfordert mindestens Java {enforcedJava}: erzwinge Java {enforcedJava} statt Java {targetJava}.";
+                        AppendSystemLog(profile.Id, enforcedMsg, LogSource.System, LogLevel.Warning);
+                        _appLog?.Warn("MinecraftStart", enforcedMsg);
+                        targetJava = enforcedJava;
+                    }
 
                     if (requiresJava25 && targetJava < 25)
                     {
@@ -376,6 +394,12 @@ public sealed partial class ServerProcessManager : IDisposable
                         NotifyState(managed);
                         throw new FileNotFoundException(msg, exePath);
                     }
+
+                    var syncResult = _preStartConfigSync.SyncBeforeStart(profile, game);
+                    foreach (var log in syncResult.ChangeLogs)
+                        AppendSystemLog(profile.Id, log, LogSource.System);
+
+                    EnsureGamePortAvailable(managed, profile, game);
 
                     workingDir = Path.GetDirectoryName(exePath) ?? profile.InstallDirectory;
                 }
@@ -957,22 +981,34 @@ public sealed partial class ServerProcessManager : IDisposable
                 continue;
 
             SystemProcess? matchedProc = null;
+            string matchTier = "running-servers.json";
 
+            // Tier 1: Primary match via running-servers.json (or legacy runtime-state.json fallback)
             if (savedByServer.TryGetValue(profile.Id, out var saved) && !claimedPids.Contains(saved.Pid))
             {
                 matchedProc = TryVerifyProcessByPid(saved, profile.InstallDirectory);
             }
 
-            // Fallback: find child/real server executable directly inside this server's InstallDirectory (handles wrapper EXEs)
+            // Tier 2 (Fallback 1): ExecutablePath or CommandLine contains profile.InstallDirectory
             if (matchedProc is null)
             {
                 matchedProc = TryFindServerProcessUnderInstallDir(profile.InstallDirectory, managed.Game, claimedPids);
+                if (matchedProc is not null)
+                    matchTier = "Pfad/CommandLine";
+            }
+
+            // Tier 3 (Fallback 2): Java / Forge / NeoForge listening on TCP GamePort
+            if (matchedProc is null && managed.Game.SupportsJavaRuntime && profile.GamePort > 0)
+            {
+                matchedProc = TryFindJavaProcessByListeningPort(profile.GamePort, claimedPids);
+                if (matchedProc is not null)
+                    matchTier = $"TCP-Port {profile.GamePort}";
             }
 
             if (matchedProc is null)
                 continue;
 
-            AttachExistingProcess(managed, matchedProc);
+            AttachExistingProcess(managed, matchedProc, matchTier);
             claimedPids.Add(matchedProc.Id);
             reattachedCount++;
         }
@@ -986,7 +1022,8 @@ public sealed partial class ServerProcessManager : IDisposable
         int candidatePid,
         string? candidateExecutablePath,
         long? candidateStartTimeUtcTicks,
-        string expectedInstallDir)
+        string expectedInstallDir,
+        string? candidateProcessName = null)
     {
         if (saved.Pid <= 0 || candidatePid != saved.Pid)
             return false;
@@ -997,11 +1034,52 @@ public sealed partial class ServerProcessManager : IDisposable
                 return false;
 
             var deltaTicks = Math.Abs(candidateStartTimeUtcTicks.Value - saved.StartTimeUtcTicks);
-            if (deltaTicks > TimeSpan.FromSeconds(5).Ticks)
+            if (deltaTicks > TimeSpan.FromSeconds(2).Ticks)
                 return false;
         }
 
-        return IsPathMatchingServer(candidateExecutablePath, saved.ExecutablePath, expectedInstallDir);
+        if (IsPathMatchingServer(candidateExecutablePath, saved.ExecutablePath, expectedInstallDir))
+            return true;
+
+        // When executable path is unavailable (e.g. access denied on MainModule), fall back to ProcessName match
+        if (string.IsNullOrWhiteSpace(candidateExecutablePath) &&
+            !string.IsNullOrWhiteSpace(candidateProcessName) &&
+            !string.IsNullOrWhiteSpace(saved.ProcessName) &&
+            string.Equals(candidateProcessName, saved.ProcessName, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    public static bool CommandLineMatchesInstallDir(string? commandLine, string? installDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(commandLine) || string.IsNullOrWhiteSpace(installDirectory))
+            return false;
+
+        var normalizedDir = NormalizePathSafe(installDirectory)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (normalizedDir.Length == 0)
+            return false;
+
+        var searchIndex = 0;
+        while (searchIndex < commandLine.Length)
+        {
+            var idx = commandLine.IndexOf(normalizedDir, searchIndex, StringComparison.OrdinalIgnoreCase);
+            if (idx < 0)
+                return false;
+
+            var endIdx = idx + normalizedDir.Length;
+            var validEnd = endIdx == commandLine.Length ||
+                           commandLine[endIdx] is '\\' or '/' or '"' or '\'' or ' ' or '\t' or ';' or ',';
+            if (validEnd)
+                return true;
+
+            searchIndex = idx + 1;
+        }
+
+        return false;
     }
 
     public static bool IsPathMatchingServer(string? candidateExecutablePath, string? savedExecutablePath, string expectedInstallDir)
@@ -1027,7 +1105,33 @@ public sealed partial class ServerProcessManager : IDisposable
         return false;
     }
 
-    private void AttachExistingProcess(ManagedServer managed, SystemProcess proc)
+    private void EnsureGamePortAvailable(ManagedServer managed, ServerProfile profile, IGameDefinition game)
+    {
+        if (profile.GamePort <= 0)
+            return;
+
+        var isTcp = string.Equals(game.Id, "minecraft", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(game.Id, "satisfactory", StringComparison.OrdinalIgnoreCase);
+
+        var ownedPid = managed.Process is { HasExited: false } p ? p.Id : (int?)null;
+        var listeners = WindowsPortProcessInspector.GetListenersForPort(profile.GamePort, isTcp);
+        foreach (var listener in listeners)
+        {
+            if (ownedPid.HasValue && listener.Pid == ownedPid.Value)
+                continue;
+
+            var proto = isTcp ? "TCP" : "UDP";
+            var msg = $"Port {profile.GamePort} ({proto}) ist bereits durch '{listener.ProcessName}' (PID {listener.Pid}) belegt. Bitte stoppe den Prozess oder ändere den Game-Port.";
+            managed.State.Status = ServerStatus.Error;
+            managed.State.LastError = msg;
+            AppendSystemLog(profile.Id, msg, LogSource.System, LogLevel.Error);
+            _appLog?.Error("PortConflict", $"{profile.Name}: {msg}");
+            NotifyState(managed);
+            throw new InvalidOperationException(msg);
+        }
+    }
+
+    private void AttachExistingProcess(ManagedServer managed, SystemProcess proc, string? matchTier = null)
     {
         try
         {
@@ -1051,8 +1155,9 @@ public sealed partial class ServerProcessManager : IDisposable
         managed.LastCpuSampleUtc = DateTime.UtcNow;
 
         StartLogTailers(managed);
-        AppendSystemLog(managed.Profile.Id, $"Laufenden Server-Prozess nach App-Neustart wieder eingebunden (PID {proc.Id}).", LogSource.System);
-        _appLog?.Info("Process", $"Re-attached running server '{managed.Profile.Name}' (PID {proc.Id}).");
+        var tierSuffix = string.IsNullOrWhiteSpace(matchTier) ? string.Empty : $", {matchTier}";
+        AppendSystemLog(managed.Profile.Id, $"Laufenden Server-Prozess nach App-Neustart wieder eingebunden (PID {proc.Id}{tierSuffix}).", LogSource.System);
+        _appLog?.Info("Process", $"Re-attached running server '{managed.Profile.Name}' (PID {proc.Id}{tierSuffix}).");
         NotifyState(managed);
     }
 
@@ -1117,7 +1222,8 @@ public sealed partial class ServerProcessManager : IDisposable
 
             var exePath = TryGetExecutablePath(proc);
             var startTicks = TryGetStartTimeUtcTicks(proc);
-            if (IsTrackedProcessMatch(saved, proc.Id, exePath, startTicks, expectedInstallDir))
+            var procName = TryGetProcessName(proc);
+            if (IsTrackedProcessMatch(saved, proc.Id, exePath, startTicks, expectedInstallDir, procName))
                 return proc;
 
             proc.Dispose();
@@ -1141,6 +1247,11 @@ public sealed partial class ServerProcessManager : IDisposable
         var candidateNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (!string.IsNullOrWhiteSpace(game.ProcessName))
             candidateNames.Add(game.ProcessName);
+        if (game.SupportsJavaRuntime)
+        {
+            candidateNames.Add("java");
+            candidateNames.Add("javaw");
+        }
         if (!string.IsNullOrWhiteSpace(game.ServerExecutableRelativePath))
             candidateNames.Add(Path.GetFileNameWithoutExtension(game.ServerExecutableRelativePath));
         if (!string.IsNullOrWhiteSpace(game.FallbackExecutableRelativePath))
@@ -1168,7 +1279,14 @@ public sealed partial class ServerProcessManager : IDisposable
                 }
 
                 var exePath = TryGetExecutablePath(p);
-                if (IsPathMatchingServer(exePath, savedExecutablePath: null, installDir))
+                var isMatch = IsPathMatchingServer(exePath, savedExecutablePath: null, installDir);
+                if (!isMatch)
+                {
+                    var cmdLine = WindowsPortProcessInspector.TryGetProcessCommandLine(p.Id);
+                    isMatch = CommandLineMatchesInstallDir(cmdLine, installDir);
+                }
+
+                if (isMatch)
                 {
                     matched = p;
                 }
@@ -1183,6 +1301,36 @@ public sealed partial class ServerProcessManager : IDisposable
         }
 
         return matched;
+    }
+
+    private static SystemProcess? TryFindJavaProcessByListeningPort(int gamePort, HashSet<int> claimedPids)
+    {
+        var listeners = WindowsPortProcessInspector.GetListenersForPort(gamePort, isTcp: true);
+        foreach (var listener in listeners)
+        {
+            if (claimedPids.Contains(listener.Pid))
+                continue;
+
+            var isJava = string.Equals(listener.ProcessName, "java", StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(listener.ProcessName, "javaw", StringComparison.OrdinalIgnoreCase);
+            if (!isJava)
+                continue;
+
+            try
+            {
+                var proc = SystemProcess.GetProcessById(listener.Pid);
+                if (!SafeHasExited(proc))
+                    return proc;
+
+                proc.Dispose();
+            }
+            catch
+            {
+                // Process exited between lookup and attach
+            }
+        }
+
+        return null;
     }
 
     private void PersistRuntimeState()
@@ -1214,7 +1362,7 @@ public sealed partial class ServerProcessManager : IDisposable
         }
         catch (Exception ex)
         {
-            _appLog?.Warn("Process", $"Konnte runtime-state.json nicht speichern: {ex.Message}");
+            _appLog?.Warn("Process", $"Konnte running-servers.json nicht speichern: {ex.Message}");
         }
     }
 

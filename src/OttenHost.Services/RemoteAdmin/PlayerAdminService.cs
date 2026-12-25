@@ -10,10 +10,14 @@ namespace OttenHost.Services.RemoteAdmin;
 public sealed partial class PlayerAdminService
 {
     private readonly RemoteAdminRouter _router;
+    private readonly Func<string, string, CancellationToken, Task<bool>>? _trySendConsoleCommand;
 
-    public PlayerAdminService(RemoteAdminRouter router)
+    public PlayerAdminService(
+        RemoteAdminRouter router,
+        Func<string, string, CancellationToken, Task<bool>>? trySendConsoleCommand = null)
     {
         _router = router;
+        _trySendConsoleCommand = trySendConsoleCommand;
     }
 
     public async Task<List<OnlinePlayerInfo>> GetOnlinePlayersAsync(
@@ -75,6 +79,9 @@ public sealed partial class PlayerAdminService
             _ => $"kick {target}"
         };
 
+        if (string.Equals(game.Id, "minecraft", StringComparison.OrdinalIgnoreCase))
+            return await ExecuteMinecraftWithStdInFallbackAsync(profile, game, cmd, cancellationToken).ConfigureAwait(false);
+
         return await _router.ExecuteCommandAsync(profile, game, cmd, cancellationToken).ConfigureAwait(false);
     }
 
@@ -93,6 +100,9 @@ public sealed partial class PlayerAdminService
             "7dtd" => string.IsNullOrWhiteSpace(reason) ? $"ban add {target} 10 years" : $"ban add {target} 10 years \"{reason.Trim().Replace("\"", "'")}\"",
             _ => $"ban {target}"
         };
+
+        if (string.Equals(game.Id, "minecraft", StringComparison.OrdinalIgnoreCase))
+            return await ExecuteMinecraftWithStdInFallbackAsync(profile, game, cmd, cancellationToken).ConfigureAwait(false);
 
         return await _router.ExecuteCommandAsync(profile, game, cmd, cancellationToken).ConfigureAwait(false);
     }
@@ -133,7 +143,81 @@ public sealed partial class PlayerAdminService
             };
         }
 
+        if (string.Equals(game.Id, "minecraft", StringComparison.OrdinalIgnoreCase))
+            return await ExecuteMinecraftWithStdInFallbackAsync(profile, game, cmd, cancellationToken).ConfigureAwait(false);
+
         return await _router.ExecuteCommandAsync(profile, game, cmd, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<string> ExecuteMinecraftAdminCommandAsync(
+        ServerProfile profile,
+        IGameDefinition game,
+        string command,
+        CancellationToken cancellationToken = default)
+    {
+        var cleanCmd = command?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(cleanCmd))
+            return string.Empty;
+
+        if (cleanCmd.Contains('\r') || cleanCmd.Contains('\n'))
+            throw new ArgumentException("Befehl darf keine Zeilenumbrüche enthalten.", nameof(command));
+
+        if (string.Equals(game.Id, "minecraft", StringComparison.OrdinalIgnoreCase))
+            return await ExecuteMinecraftWithStdInFallbackAsync(profile, game, cleanCmd, cancellationToken).ConfigureAwait(false);
+
+        return await _router.ExecuteCommandAsync(profile, game, cleanCmd, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<string> ExecuteMinecraftWithStdInFallbackAsync(
+        ServerProfile profile,
+        IGameDefinition game,
+        string command,
+        CancellationToken cancellationToken)
+    {
+        Exception? rconFailure = null;
+        var rconConfigured = _router.IsConfigured(profile, game);
+
+        if (rconConfigured)
+        {
+            try
+            {
+                return await _router.ExecuteCommandAsync(profile, game, command, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                rconFailure = ex;
+            }
+        }
+
+        if (_trySendConsoleCommand is not null)
+        {
+            try
+            {
+                var sent = await _trySendConsoleCommand(profile.Id, command, cancellationToken).ConfigureAwait(false);
+                if (sent)
+                    return $"Befehl '{command}' über Server-Konsole (StdIn) gesendet.";
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch
+            {
+                // Fall through to friendly error below
+            }
+        }
+
+        var message = rconConfigured
+            ? "Minecraft RCON ist nicht erreichbar und die direkte Server-Konsole (StdIn) ist nicht verfügbar (z. B. nach einem App-Neustart). Bitte aktiviere/prüfe RCON oder starte den Server einmal neu."
+            : "RCON ist für diesen Minecraft-Server nicht aktiviert und die direkte Server-Konsole (StdIn) ist nicht verfügbar (z. B. nach einem App-Neustart). Bitte aktiviere RCON oder starte den Server einmal neu.";
+
+        throw rconFailure is not null
+            ? new InvalidOperationException(message, rconFailure)
+            : new InvalidOperationException(message);
     }
 
     public static List<OnlinePlayerInfo> ParsePlayers(string gameId, string response)

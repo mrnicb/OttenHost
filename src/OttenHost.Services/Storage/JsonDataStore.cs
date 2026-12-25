@@ -188,12 +188,16 @@ public sealed class JsonDataStore
     {
         lock (_lock)
         {
-            if (!File.Exists(_paths.RuntimeStateFile))
+            var pathToRead = File.Exists(_paths.RunningServersFile)
+                ? _paths.RunningServersFile
+                : _paths.RuntimeStateFile;
+
+            if (!File.Exists(pathToRead))
                 return [];
 
             try
             {
-                var json = File.ReadAllText(_paths.RuntimeStateFile, Encoding.UTF8);
+                var json = File.ReadAllText(pathToRead, Encoding.UTF8);
                 return JsonSerializer.Deserialize<List<TrackedProcessEntry>>(json, JsonOptions) ?? [];
             }
             catch
@@ -208,7 +212,7 @@ public sealed class JsonDataStore
         lock (_lock)
         {
             _paths.EnsureDirectoriesExist();
-            WriteAtomic(_paths.RuntimeStateFile, JsonSerializer.Serialize(entries.ToList(), JsonOptions), keepRollingBackups: false);
+            WriteAtomicJson(_paths.RunningServersFile, entries.ToList(), keepRollingBackups: false);
         }
     }
 
@@ -262,6 +266,9 @@ public sealed class JsonDataStore
             return false;
         }
     }
+
+    private static void WriteAtomicJson<T>(string targetPath, T value, bool keepRollingBackups)
+        => WriteAtomic(targetPath, JsonSerializer.Serialize(value, JsonOptions), keepRollingBackups);
 
     private static void WriteAtomic(string targetPath, string content, bool keepRollingBackups)
     {
