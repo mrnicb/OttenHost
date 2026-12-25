@@ -18,17 +18,23 @@ This project was developed extensively with AI assistance, iteratively tested, a
 
 ## Screenshots
 
-### Dashboard & Multi-Server Overview
+### Dashboard & Redesigned Sidebar (`v0.6.0`)
 ![OttenHost Dashboard](docs/screenshots/dashboard.png)
+
+### Server Detail View (Hero Header & Settings)
+![OttenHost Server Detail](docs/screenshots/server-detail.png)
 
 ### Dual Config Editor (GUI & Raw)
 ![OttenHost Config Editor](docs/screenshots/config-editor.png)
 
-### Backups & Restore
-![OttenHost Backups](docs/screenshots/backups.png)
+### Backups & Archived Servers (`.tar.zst` / `.zip`)
+![OttenHost Backups & Archives](docs/screenshots/backups.png)
 
 ### ASA Cross-ARK Cluster Manager
 ![OttenHost Cluster Manager](docs/screenshots/clusters.png)
+
+### Appearance & Live Theme System
+![OttenHost Themes & Settings](docs/screenshots/settings-themes.png)
 
 ## Supported Games
 - **ARK: Survival Ascended (ASA)** – SteamCMD `2430930`, `GameUserSettings.ini` & `Game.ini`, all 12 official maps (`_WP`) + free custom input, Cross-ARK Cluster Manager, hybrid mod manager, Source RCON

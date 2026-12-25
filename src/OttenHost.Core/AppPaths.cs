@@ -40,6 +40,18 @@ public sealed class AppPaths
             return;
         }
 
+        var dataDirArg = args?.FirstOrDefault(a => a.StartsWith("--data-dir=", StringComparison.OrdinalIgnoreCase));
+        if (dataDirArg is not null)
+        {
+            var rawPath = dataDirArg["--data-dir=".Length..].Trim().Trim('"');
+            if (!string.IsNullOrWhiteSpace(rawPath))
+            {
+                DataRoot = Path.GetFullPath(rawPath);
+                IsPortable = forcePortable ?? true;
+                return;
+            }
+        }
+
         var portableDataDir = Path.Combine(BaseDirectory, "data");
         var portableFlag = Path.Combine(BaseDirectory, "portable.flag");
         var hasPortableArg = args?.Any(a => string.Equals(a, "--portable", StringComparison.OrdinalIgnoreCase)) == true;

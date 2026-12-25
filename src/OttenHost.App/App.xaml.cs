@@ -17,6 +17,14 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        var demoOutDir = DemoScreenshotRunner.TryGetOutputDirectory(e.Args);
+        if (demoOutDir is not null)
+        {
+            base.OnStartup(e);
+            _ = DemoScreenshotRunner.RunAsync(this, demoOutDir);
+            return;
+        }
+
         var paths = new AppPaths(args: e.Args);
         paths.EnsureDirectoriesExist();
         _appLog = new AppLogService(paths);
