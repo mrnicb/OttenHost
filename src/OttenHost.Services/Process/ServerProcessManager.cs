@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using OttenHost.Core.Config;
 using OttenHost.Core.Games;
 using OttenHost.Core.Models;
@@ -17,7 +18,7 @@ using SystemProcess = System.Diagnostics.Process;
 
 namespace OttenHost.Services.Process;
 
-public sealed class ServerProcessManager : IDisposable
+public sealed partial class ServerProcessManager : IDisposable
 {
     private const int MaxLogLinesPerServer = 2000;
 
@@ -30,6 +31,8 @@ public sealed class ServerProcessManager : IDisposable
         public List<LogFileTailer> Tailers { get; } = [];
         public Queue<LogLine> Logs { get; } = new();
         public object LogLock { get; } = new();
+        public HashSet<string> ConsolePlayers { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public object ConsolePlayersLock { get; } = new();
         public bool IntentionalStop { get; set; }
         public bool PreserveCrashHistoryOnNextStop { get; set; }
         public List<DateTimeOffset> RecentCrashTimestampsUtc { get; } = [];
@@ -102,6 +105,54 @@ public sealed class ServerProcessManager : IDisposable
         {
             return managed.Logs.ToList();
         }
+    }
+
+    public IReadOnlyList<OnlinePlayerInfo> GetTrackedConsolePlayers(string serverId)
+    {
+        if (!_servers.TryGetValue(serverId, out var managed))
+            return [];
+
+        lock (managed.ConsolePlayersLock)
+        {
+            return managed.ConsolePlayers
+                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+                .Select(n => new OnlinePlayerInfo
+                {
+                    Name = n,
+                    PlayerId = n,
+                    Details = "Konsole (Live-Tracking)"
+                })
+                .ToList();
+        }
+    }
+
+    public static (string? Joined, string? Left) TryParseMinecraftConsolePlayerEvent(string? rawLine)
+    {
+        if (string.IsNullOrWhiteSpace(rawLine))
+            return (null, null);
+
+        var cleaned = ConsoleFormattingCodesRegex().Replace(rawLine, string.Empty).Trim();
+        if (cleaned.Length == 0)
+            return (null, null);
+
+        // Strip standard Minecraft / Paper / Forge / NeoForge log header up to "]: "
+        var body = MinecraftLogHeaderRegex().Replace(cleaned, string.Empty).Trim();
+        if (body.Length == 0 || body.StartsWith('<'))
+            return (null, null);
+
+        var joinMatch = MinecraftPlayerJoinedRegex().Match(body);
+        if (joinMatch.Success)
+            return (joinMatch.Groups["name"].Value, null);
+
+        var leaveMatch = MinecraftPlayerLeftRegex().Match(body);
+        if (leaveMatch.Success)
+            return (null, leaveMatch.Groups["name"].Value);
+
+        var lostMatch = MinecraftPlayerLostConnectionRegex().Match(body);
+        if (lostMatch.Success)
+            return (null, lostMatch.Groups["name"].Value);
+
+        return (null, null);
     }
 
     public void ClearLogs(string serverId)
@@ -200,14 +251,16 @@ public sealed class ServerProcessManager : IDisposable
                 }
 
                 managed.IntentionalStop = false;
+                ClearTrackedConsolePlayers(managed);
                 managed.State.Status = ServerStatus.Starting;
                 managed.State.LastError = null;
                 managed.State.MaxPlayers = profile.MaxPlayers;
-                managed.State.PlayerCount = 0;
+                managed.State.PlayerCount = null;
                 NotifyState(managed);
 
                 string exePath;
                 string workingDir;
+                int? resolvedJavaMajor = null;
 
                 if (game.SupportsJavaRuntime)
                 {
@@ -252,7 +305,8 @@ public sealed class ServerProcessManager : IDisposable
                     if (!string.IsNullOrWhiteSpace(inspection.MinecraftVersion) && string.IsNullOrWhiteSpace(profile.MinecraftVersion))
                         profile.MinecraftVersion = inspection.MinecraftVersion;
 
-                    var requiresJava25 = inspection.RequiresJava25 || MinecraftLoaderInspector.RequiresJava25FromDirectory(profile.InstallDirectory);
+                    var presetRequiresJava25 = MinecraftJvmPresets.RequiresJava25(profile.JvmPreset);
+                    var requiresJava25 = presetRequiresJava25 || inspection.RequiresJava25 || MinecraftLoaderInspector.RequiresJava25FromDirectory(profile.InstallDirectory);
                     var recommendedJava = requiresJava25
                         ? 25
                         : JavaRuntimeService.RecommendJavaMajorVersion(profile.MinecraftVersion, profile.MinecraftLoader, profile.InstallDirectory, profile.Name);
@@ -263,7 +317,9 @@ public sealed class ServerProcessManager : IDisposable
 
                     if (requiresJava25 && targetJava < 25)
                     {
-                        var overrideMsg = $"Flag 'UseCompactObjectHeaders' oder Minecraft 26.1+/ATM11 erkannt: erzwinge Java 25 statt Java {targetJava}.";
+                        var overrideMsg = presetRequiresJava25
+                            ? $"JVM-Preset 'Java25Compact' erfordert Java 25: erzwinge Java 25 statt Java {targetJava}."
+                            : $"Flag 'UseCompactObjectHeaders' oder Minecraft 26.1+/ATM11 erkannt: erzwinge Java 25 statt Java {targetJava}.";
                         AppendSystemLog(profile.Id, overrideMsg, LogSource.System, LogLevel.Warning);
                         _appLog?.Warn("MinecraftStart", overrideMsg);
                         targetJava = 25;
@@ -274,6 +330,7 @@ public sealed class ServerProcessManager : IDisposable
 
                     exePath = await ResolveJavaWithProgressAsync(profile, targetJava, cancellationToken).ConfigureAwait(false);
                     var actualJava = JavaRuntimeService.GetJavaMajorVersion(exePath) ?? targetJava;
+                    resolvedJavaMajor = actualJava;
                     var resolvedJavaMsg = $"Verwende Java {actualJava} (Ziel: Java {targetJava}) -> {exePath}";
                     AppendSystemLog(profile.Id, resolvedJavaMsg, LogSource.System);
                     _appLog?.Info("MinecraftStart", resolvedJavaMsg);
@@ -296,7 +353,9 @@ public sealed class ServerProcessManager : IDisposable
                     workingDir = Path.GetDirectoryName(exePath) ?? profile.InstallDirectory;
                 }
 
-                var args = game.BuildLaunchArguments(profile);
+                var args = game is MinecraftGameDefinition mcGame && resolvedJavaMajor.HasValue
+                    ? mcGame.BuildLaunchArguments(profile, resolvedJavaMajor.Value)
+                    : game.BuildLaunchArguments(profile);
                 AppendSystemLog(profile.Id, $"Starte {exePath} {args}", LogSource.System);
                 if (game.SupportsJavaRuntime)
                 {
@@ -329,6 +388,9 @@ public sealed class ServerProcessManager : IDisposable
                         AppendSystemLog(profile.Id, fatalHint, LogSource.System, LogLevel.Error);
                         _appLog?.Error("MinecraftStart", $"{fatalHint} Zeile: {line}");
                     }
+
+                    if (managed.Game.SupportsJavaRuntime)
+                        TrackMinecraftConsolePlayerEvent(managed, line);
 
                     AppendLog(managed, new LogLine
                     {
@@ -1315,12 +1377,43 @@ public sealed class ServerProcessManager : IDisposable
 
     private async Task PollPlayersAsync(ManagedServer managed)
     {
-        var count = await _remoteAdmin.GetPlayerCountAsync(managed.Profile, managed.Game);
+        var count = await _remoteAdmin.GetPlayerCountAsync(managed.Profile, managed.Game).ConfigureAwait(false);
         if (count.HasValue)
         {
             managed.State.PlayerCount = count.Value;
             NotifyState(managed);
         }
+        else if (string.Equals(managed.Game.Id, "minecraft", StringComparison.OrdinalIgnoreCase) &&
+                 managed.State.Status == ServerStatus.Online)
+        {
+            int trackedCount;
+            lock (managed.ConsolePlayersLock)
+                trackedCount = managed.ConsolePlayers.Count;
+
+            managed.State.PlayerCount = trackedCount;
+            NotifyState(managed);
+        }
+    }
+
+    private static void TrackMinecraftConsolePlayerEvent(ManagedServer managed, string line)
+    {
+        var (joined, left) = TryParseMinecraftConsolePlayerEvent(line);
+        if (joined is null && left is null)
+            return;
+
+        lock (managed.ConsolePlayersLock)
+        {
+            if (joined is not null)
+                managed.ConsolePlayers.Add(joined);
+            if (left is not null)
+                managed.ConsolePlayers.Remove(left);
+        }
+    }
+
+    private static void ClearTrackedConsolePlayers(ManagedServer managed)
+    {
+        lock (managed.ConsolePlayersLock)
+            managed.ConsolePlayers.Clear();
     }
 
     private void StartLogTailers(ManagedServer managed)
@@ -1330,6 +1423,9 @@ public sealed class ServerProcessManager : IDisposable
         {
             var tailer = new LogFileTailer(logPath, line =>
             {
+                if (managed.Game.SupportsJavaRuntime)
+                    TrackMinecraftConsolePlayerEvent(managed, line);
+
                 var level = line.Contains("error", StringComparison.OrdinalIgnoreCase)
                     ? LogLevel.Error
                     : line.Contains("warn", StringComparison.OrdinalIgnoreCase)
@@ -1352,9 +1448,25 @@ public sealed class ServerProcessManager : IDisposable
     private static void CleanupProcessResources(ManagedServer managed)
     {
         StopLogTailers(managed);
+        ClearTrackedConsolePlayers(managed);
         try { managed.Process?.Dispose(); } catch { }
         managed.Process = null;
     }
+
+    [GeneratedRegex(@"(?:\x1B\[[0-9;]*[A-Za-z]|§.)")]
+    private static partial Regex ConsoleFormattingCodesRegex();
+
+    [GeneratedRegex(@"^\[[^\]]*\](?:\s+\[[^\]]*\])*:\s*")]
+    private static partial Regex MinecraftLogHeaderRegex();
+
+    [GeneratedRegex(@"^(?<name>\.?[A-Za-z0-9_]{1,32})\s+joined the game\s*$")]
+    private static partial Regex MinecraftPlayerJoinedRegex();
+
+    [GeneratedRegex(@"^(?<name>\.?[A-Za-z0-9_]{1,32})\s+left the game\s*$")]
+    private static partial Regex MinecraftPlayerLeftRegex();
+
+    [GeneratedRegex(@"^(?<name>\.?[A-Za-z0-9_]{1,32})\s+lost connection\s*:")]
+    private static partial Regex MinecraftPlayerLostConnectionRegex();
 
     private ManagedServer GetOrCreateManaged(ServerProfile profile)
     {

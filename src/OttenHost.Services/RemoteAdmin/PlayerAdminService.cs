@@ -21,12 +21,42 @@ public sealed partial class PlayerAdminService
         IGameDefinition game,
         CancellationToken cancellationToken = default)
     {
-        var cmd = game.GetPlayerListCommand();
-        if (string.IsNullOrWhiteSpace(cmd) || !_router.IsConfigured(profile, game))
+        if (string.Equals(game.Id, "minecraft", StringComparison.OrdinalIgnoreCase))
+        {
+            var cmd = game.GetPlayerListCommand();
+            if (!string.IsNullOrWhiteSpace(cmd) && _router.IsConfigured(profile, game))
+            {
+                try
+                {
+                    var raw = await _router.ExecuteCommandAsync(profile, game, cmd, cancellationToken).ConfigureAwait(false);
+                    return ParsePlayers(game.Id, raw);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch
+                {
+                    // Fall back to Minecraft Server List Ping when RCON is unreachable
+                }
+            }
+
+            if (profile.GamePort > 0)
+            {
+                var status = await RemoteAdminRouter.QueryMinecraftStatusAsync("127.0.0.1", profile.GamePort, 3, cancellationToken).ConfigureAwait(false);
+                if (status is not null)
+                    return status.SamplePlayers.ToList();
+            }
+
+            return [];
+        }
+
+        var listCmd = game.GetPlayerListCommand();
+        if (string.IsNullOrWhiteSpace(listCmd) || !_router.IsConfigured(profile, game))
             return [];
 
-        var raw = await _router.ExecuteCommandAsync(profile, game, cmd, cancellationToken).ConfigureAwait(false);
-        return ParsePlayers(game.Id, raw);
+        var response = await _router.ExecuteCommandAsync(profile, game, listCmd, cancellationToken).ConfigureAwait(false);
+        return ParsePlayers(game.Id, response);
     }
 
     public async Task<string> KickPlayerAsync(
@@ -153,22 +183,51 @@ public sealed partial class PlayerAdminService
 
         if (idLower == "minecraft")
         {
-            var colonIdx = response.IndexOf(':');
-            if (colonIdx >= 0 && colonIdx + 1 < response.Length)
+            var cleaned = MinecraftFormattingRegex().Replace(response, string.Empty).Trim();
+            var listBody = string.Empty;
+
+            var headerMatch = MinecraftListHeaderRegex().Match(cleaned);
+            if (headerMatch.Success)
             {
-                var namesPart = response[(colonIdx + 1)..];
-                foreach (var name in namesPart.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                {
-                    if (!string.IsNullOrWhiteSpace(name))
+                listBody = cleaned[(headerMatch.Index + headerMatch.Length)..];
+            }
+            else
+            {
+                var lastColon = cleaned.LastIndexOf(':');
+                if (lastColon >= 0 && lastColon + 1 < cleaned.Length)
+                    listBody = cleaned[(lastColon + 1)..];
+            }
+
+            // Handle multi-line Bukkit/Essentials group prefixes like "default: Steve, Alex"
+            if (listBody.Contains('\n') || listBody.Contains('\r'))
+            {
+                var segments = listBody
+                    .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(line =>
                     {
-                        list.Add(new OnlinePlayerInfo
-                        {
-                            Name = name,
-                            PlayerId = name,
-                            Details = "Minecraft Spieler"
-                        });
-                    }
+                        var groupColon = line.IndexOf(':');
+                        return groupColon >= 0 ? line[(groupColon + 1)..] : line;
+                    });
+                listBody = string.Join(",", segments);
+            }
+
+            foreach (var rawName in listBody.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var name = rawName.Trim();
+                if (string.IsNullOrWhiteSpace(name) ||
+                    name is "-" or "(none)" or "none" ||
+                    name.Equals("no players online", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("no players", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
                 }
+
+                list.Add(new OnlinePlayerInfo
+                {
+                    Name = name,
+                    PlayerId = name,
+                    Details = "Minecraft Spieler"
+                });
             }
             return list;
         }
@@ -216,6 +275,12 @@ public sealed partial class PlayerAdminService
             _ => string.IsNullOrWhiteSpace(player.PlayerId) ? player.Name : player.PlayerId
         };
     }
+
+    [GeneratedRegex(@"(?:\x1B\[[0-9;]*[A-Za-z]|§.)")]
+    private static partial Regex MinecraftFormattingRegex();
+
+    [GeneratedRegex(@"(?:There are\s+\d+\s+of a max(?:\s+of)?\s+\d+(?:\s+players?\s+online)?|Online\s+players?\s*\(\s*\d+\s*/\s*\d+\s*\))\s*:", RegexOptions.IgnoreCase)]
+    private static partial Regex MinecraftListHeaderRegex();
 
     [GeneratedRegex(@"^\s*\d+\.\s+(?<name>.+?),\s*(?<id>[A-Za-z0-9_\-]+)\s*$", RegexOptions.Multiline)]
     private static partial Regex AsaPlayerRegex();

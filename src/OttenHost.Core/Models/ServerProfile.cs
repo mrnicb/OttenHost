@@ -24,6 +24,7 @@ public sealed class ServerProfile
     public string SatisfactoryApiToken { get; set; } = string.Empty;
 
     public int JavaMajorVersion { get; set; } = 0; // 0 = Auto (17 / 21 / 25 depending on MC version)
+    public string JvmPreset { get; set; } = "Default";
     public int MinRamMb { get; set; } = 2048;
     public int MaxRamMb { get; set; } = 6144;
     public bool EulaAccepted { get; set; } = false;

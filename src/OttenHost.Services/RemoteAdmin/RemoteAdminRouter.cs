@@ -1,11 +1,18 @@
 using System.Net.Sockets;
 using System.Text;
+using System.Text.Json;
 using OttenHost.Core.Games;
 using OttenHost.Core.Models;
 
 namespace OttenHost.Services.RemoteAdmin;
 
 public sealed record WatchdogPingResult(bool IsSupported, bool IsResponsive, string Reason);
+
+public sealed record MinecraftStatusResult(
+    int OnlinePlayers,
+    int MaxPlayers,
+    string? VersionName,
+    IReadOnlyList<OnlinePlayerInfo> SamplePlayers);
 
 public sealed class RemoteAdminRouter : IDisposable
 {
@@ -69,14 +76,25 @@ public sealed class RemoteAdminRouter : IDisposable
         IGameDefinition game,
         CancellationToken cancellationToken = default)
     {
+        if (string.Equals(game.Id, "minecraft", StringComparison.OrdinalIgnoreCase) && profile.GamePort > 0)
+        {
+            var status = await QueryMinecraftStatusAsync("127.0.0.1", profile.GamePort, 3, cancellationToken).ConfigureAwait(false);
+            if (status is not null)
+                return status.OnlinePlayers;
+        }
+
         var listCmd = game.GetPlayerListCommand();
         if (string.IsNullOrWhiteSpace(listCmd) || !IsConfigured(profile, game))
             return null;
 
         try
         {
-            var response = await ExecuteCommandAsync(profile, game, listCmd, cancellationToken);
+            var response = await ExecuteCommandAsync(profile, game, listCmd, cancellationToken).ConfigureAwait(false);
             return game.TryParsePlayerCount(response);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch
         {
@@ -196,14 +214,17 @@ public sealed class RemoteAdminRouter : IDisposable
     }
 
     /// <summary>
-    /// Performs a lightweight Minecraft Server List Ping (Status handshake + request) over TCP.
+    /// Performs a full Minecraft Server List Ping (Status handshake + request) over TCP and parses the status JSON.
     /// </summary>
-    public static async Task<WatchdogPingResult> ProbeMinecraftStatusPingAsync(
+    public static async Task<MinecraftStatusResult?> QueryMinecraftStatusAsync(
         string host,
         int port,
         int timeoutSeconds = 5,
         CancellationToken cancellationToken = default)
     {
+        if (port <= 0 || port > 65535 || string.IsNullOrWhiteSpace(host))
+            return null;
+
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
         var ct = timeoutCts.Token;
@@ -239,26 +260,97 @@ public sealed class RemoteAdminRouter : IDisposable
 
             var packetLength = await ReadVarIntAsync(stream, ct).ConfigureAwait(false);
             if (packetLength <= 0)
-                return new WatchdogPingResult(IsSupported: true, IsResponsive: false, "Minecraft Status-Ping: Leere Antwort.");
+                return null;
 
             var packetId = await ReadVarIntAsync(stream, ct).ConfigureAwait(false);
             if (packetId != 0x00)
-                return new WatchdogPingResult(IsSupported: true, IsResponsive: false, $"Minecraft Status-Ping: Unerwartete Paket-ID 0x{packetId:X2}.");
+                return null;
 
             var jsonLength = await ReadVarIntAsync(stream, ct).ConfigureAwait(false);
             if (jsonLength <= 0 || jsonLength > 1024 * 1024)
-                return new WatchdogPingResult(IsSupported: true, IsResponsive: false, "Minecraft Status-Ping: Ungültige JSON-Länge.");
+                return null;
 
-            return new WatchdogPingResult(IsSupported: true, IsResponsive: true, "Minecraft Status OK");
+            var jsonBytes = new byte[jsonLength];
+            await stream.ReadExactlyAsync(jsonBytes.AsMemory(0, jsonLength), ct).ConfigureAwait(false);
+
+            using var doc = JsonDocument.Parse(jsonBytes);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                return null;
+
+            if (!root.TryGetProperty("players", out var playersEl) ||
+                playersEl.ValueKind != JsonValueKind.Object ||
+                !playersEl.TryGetProperty("online", out var onlineEl) ||
+                !onlineEl.TryGetInt32(out var onlinePlayers))
+            {
+                return null;
+            }
+
+            var maxPlayers = playersEl.TryGetProperty("max", out var maxEl) && maxEl.TryGetInt32(out var maxVal)
+                ? maxVal
+                : 0;
+
+            string? versionName = null;
+            if (root.TryGetProperty("version", out var versionEl) &&
+                versionEl.ValueKind == JsonValueKind.Object &&
+                versionEl.TryGetProperty("name", out var verNameEl) &&
+                verNameEl.ValueKind == JsonValueKind.String)
+            {
+                versionName = verNameEl.GetString();
+            }
+
+            var samplePlayers = new List<OnlinePlayerInfo>();
+            if (playersEl.TryGetProperty("sample", out var sampleEl) && sampleEl.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in sampleEl.EnumerateArray())
+                {
+                    if (item.ValueKind != JsonValueKind.Object)
+                        continue;
+
+                    var name = item.TryGetProperty("name", out var nameEl) && nameEl.ValueKind == JsonValueKind.String
+                        ? nameEl.GetString()?.Trim()
+                        : null;
+                    if (string.IsNullOrWhiteSpace(name))
+                        continue;
+
+                    var id = item.TryGetProperty("id", out var idEl) && idEl.ValueKind == JsonValueKind.String
+                        ? idEl.GetString()?.Trim() ?? string.Empty
+                        : string.Empty;
+
+                    samplePlayers.Add(new OnlinePlayerInfo
+                    {
+                        Name = name,
+                        PlayerId = string.IsNullOrWhiteSpace(id) ? name : id,
+                        Details = "Minecraft Server-Ping"
+                    });
+                }
+            }
+
+            return new MinecraftStatusResult(onlinePlayers, maxPlayers, versionName, samplePlayers);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
-        catch (Exception ex)
+        catch
         {
-            return new WatchdogPingResult(IsSupported: true, IsResponsive: false, $"Minecraft Status-Ping ({port}): {ex.Message}");
+            return null;
         }
+    }
+
+    /// <summary>
+    /// Performs a lightweight Minecraft Server List Ping (Status handshake + request) over TCP.
+    /// </summary>
+    public static async Task<WatchdogPingResult> ProbeMinecraftStatusPingAsync(
+        string host,
+        int port,
+        int timeoutSeconds = 5,
+        CancellationToken cancellationToken = default)
+    {
+        var status = await QueryMinecraftStatusAsync(host, port, timeoutSeconds, cancellationToken).ConfigureAwait(false);
+        return status is not null
+            ? new WatchdogPingResult(IsSupported: true, IsResponsive: true, "Minecraft Status OK")
+            : new WatchdogPingResult(IsSupported: true, IsResponsive: false, $"Minecraft Status-Ping ({port}): Keine gültige Antwort.");
     }
 
     private static void WriteVarInt(Stream stream, int value)

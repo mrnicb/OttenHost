@@ -111,6 +111,9 @@ public sealed partial class MinecraftGameDefinition : IGameDefinition
         => [Path.Combine(profile.InstallDirectory, "logs", "latest.log")];
 
     public string BuildLaunchArguments(ServerProfile profile)
+        => BuildLaunchArguments(profile, effectiveJavaMajorOverride: null);
+
+    public string BuildLaunchArguments(ServerProfile profile, int? effectiveJavaMajorOverride)
     {
         var minRam = Math.Clamp(profile.MinRamMb > 0 ? profile.MinRamMb : 2048, 512, 131072);
         var maxRam = Math.Max(minRam, Math.Clamp(profile.MaxRamMb > 0 ? profile.MaxRamMb : 6144, 512, 131072));
@@ -122,7 +125,25 @@ public sealed partial class MinecraftGameDefinition : IGameDefinition
         };
 
         var userJvmArgsPath = Path.Combine(profile.InstallDirectory, "user_jvm_args.txt");
-        args.AddRange(MinecraftLoaderInspector.ReadExtraJvmArgs(userJvmArgsPath));
+        var userJvmArgs = MinecraftLoaderInspector.ReadExtraJvmArgs(userJvmArgsPath);
+
+        var effectiveJavaMajor = effectiveJavaMajorOverride is > 0
+            ? effectiveJavaMajorOverride.Value
+            : profile.JavaMajorVersion > 0
+                ? profile.JavaMajorVersion
+                : MinecraftJvmPresets.RequiresJava25(profile.JvmPreset)
+                    ? 25
+                    : MinecraftLoaderInspector.RecommendJavaMajorVersion(
+                        profile.MinecraftVersion,
+                        profile.MinecraftLoader,
+                        string.Join(' ', userJvmArgs),
+                        profile.Name);
+
+        var presetFlags = MinecraftJvmPresets.GetFlags(profile.JvmPreset, maxRam, effectiveJavaMajor);
+        if (presetFlags.Count > 0)
+            args.AddRange(MinecraftJvmPresets.FilterNonConflictingFlags(presetFlags, userJvmArgs));
+
+        args.AddRange(userJvmArgs);
 
         var inspection = MinecraftLoaderInspector.InspectDirectory(profile.InstallDirectory);
         if (string.Equals(inspection.LaunchMode, "ArgsFile", StringComparison.OrdinalIgnoreCase))
@@ -179,16 +200,49 @@ public sealed partial class MinecraftGameDefinition : IGameDefinition
     public string? GetSaveWorldCommand() => "save-all";
     public string? GetPlayerListCommand() => "list";
 
-    [GeneratedRegex(@"There are\s+(\d+)\s+of a max", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?:\x1B\[[0-9;]*[A-Za-z]|§.)")]
+    private static partial Regex FormattingCodesRegex();
+
+    [GeneratedRegex(@"There are\s+(\d+)\s+of a max(?:\s+of)?\s+\d+(?:\s+players?\s+online)?", RegexOptions.IgnoreCase)]
     private static partial Regex MinecraftPlayerCountRegex();
+
+    [GeneratedRegex(@"Online\s+players?\s*\(\s*(\d+)\s*/\s*\d+\s*\)", RegexOptions.IgnoreCase)]
+    private static partial Regex OnlinePlayersParenRegex();
+
+    [GeneratedRegex(@"Players?\s+online\s*:\s*(\d+)", RegexOptions.IgnoreCase)]
+    private static partial Regex PlayersOnlineColonRegex();
+
+    [GeneratedRegex(@"\b(\d+)\s*/\s*\d+\s+players?(?:\s+online)?\b", RegexOptions.IgnoreCase)]
+    private static partial Regex RatioPlayersOnlineRegex();
+
+    [GeneratedRegex(@"\bOnline\s*:\s*(\d+)(?:\s*/\s*\d+)?", RegexOptions.IgnoreCase)]
+    private static partial Regex OnlineColonRegex();
 
     public int? TryParsePlayerCount(string response)
     {
         if (string.IsNullOrWhiteSpace(response))
             return null;
 
-        var m = MinecraftPlayerCountRegex().Match(response);
+        var cleaned = FormattingCodesRegex().Replace(response, string.Empty);
+
+        var m = MinecraftPlayerCountRegex().Match(cleaned);
         if (m.Success && int.TryParse(m.Groups[1].Value, out var count))
+            return count;
+
+        m = OnlinePlayersParenRegex().Match(cleaned);
+        if (m.Success && int.TryParse(m.Groups[1].Value, out count))
+            return count;
+
+        m = PlayersOnlineColonRegex().Match(cleaned);
+        if (m.Success && int.TryParse(m.Groups[1].Value, out count))
+            return count;
+
+        m = RatioPlayersOnlineRegex().Match(cleaned);
+        if (m.Success && int.TryParse(m.Groups[1].Value, out count))
+            return count;
+
+        m = OnlineColonRegex().Match(cleaned);
+        if (m.Success && int.TryParse(m.Groups[1].Value, out count))
             return count;
 
         return null;
