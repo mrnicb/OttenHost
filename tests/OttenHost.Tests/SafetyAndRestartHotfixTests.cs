@@ -177,8 +177,8 @@ public sealed class SafetyAndRestartHotfixTests : IDisposable
         // Start a detached process WITHOUT redirected StandardInput/Output (simulating a re-attached server)
         using var child = Process.Start(new ProcessStartInfo
         {
-            FileName = OperatingSystem.IsWindows() ? "cmd.exe" : "sh",
-            Arguments = OperatingSystem.IsWindows() ? "/c ping -n 30 127.0.0.1 >nul" : "-c \"sleep 30\"",
+            FileName = OperatingSystem.IsWindows() ? "ping.exe" : "sh",
+            Arguments = OperatingSystem.IsWindows() ? "-n 30 127.0.0.1" : "-c \"sleep 30\"",
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardInput = false,
@@ -187,6 +187,8 @@ public sealed class SafetyAndRestartHotfixTests : IDisposable
 
         try
         {
+            Assert.False(child.HasExited, "Dummy child process exited unexpectedly before re-attach.");
+
             store.SaveRuntimeState(
             [
                 new TrackedProcessEntry
@@ -194,7 +196,7 @@ public sealed class SafetyAndRestartHotfixTests : IDisposable
                     ServerId = profile.Id,
                     Pid = child.Id,
                     ProcessName = child.ProcessName,
-                    ExecutablePath = child.MainModule?.FileName ?? string.Empty,
+                    ExecutablePath = TryGetMainModulePath(child),
                     InstallDirectory = installDir,
                     StartTimeUtcTicks = child.StartTime.ToUniversalTime().Ticks
                 }
@@ -250,8 +252,8 @@ public sealed class SafetyAndRestartHotfixTests : IDisposable
 
         using var child = Process.Start(new ProcessStartInfo
         {
-            FileName = OperatingSystem.IsWindows() ? "cmd.exe" : "sh",
-            Arguments = OperatingSystem.IsWindows() ? "/c ping -n 30 127.0.0.1 >nul" : "-c \"sleep 30\"",
+            FileName = OperatingSystem.IsWindows() ? "ping.exe" : "sh",
+            Arguments = OperatingSystem.IsWindows() ? "-n 30 127.0.0.1" : "-c \"sleep 30\"",
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardInput = false,
@@ -260,6 +262,8 @@ public sealed class SafetyAndRestartHotfixTests : IDisposable
 
         try
         {
+            Assert.False(child.HasExited, "Dummy child process exited unexpectedly before re-attach.");
+
             store.SaveRuntimeState(
             [
                 new TrackedProcessEntry
@@ -267,7 +271,7 @@ public sealed class SafetyAndRestartHotfixTests : IDisposable
                     ServerId = profile.Id,
                     Pid = child.Id,
                     ProcessName = child.ProcessName,
-                    ExecutablePath = child.MainModule?.FileName ?? string.Empty,
+                    ExecutablePath = TryGetMainModulePath(child),
                     InstallDirectory = installDir,
                     StartTimeUtcTicks = child.StartTime.ToUniversalTime().Ticks
                 }
@@ -285,5 +289,11 @@ public sealed class SafetyAndRestartHotfixTests : IDisposable
         {
             try { if (!child.HasExited) child.Kill(entireProcessTree: true); } catch { }
         }
+    }
+
+    private static string TryGetMainModulePath(Process proc)
+    {
+        try { return proc.MainModule?.FileName ?? string.Empty; }
+        catch { return string.Empty; }
     }
 }

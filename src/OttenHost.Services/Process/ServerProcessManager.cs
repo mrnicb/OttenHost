@@ -1143,8 +1143,9 @@ public sealed partial class ServerProcessManager : IDisposable
         if (IsPathMatchingServer(candidateExecutablePath, saved.ExecutablePath, expectedInstallDir))
             return true;
 
-        // When executable path is unavailable (e.g. access denied on MainModule), fall back to ProcessName match
-        if (string.IsNullOrWhiteSpace(candidateExecutablePath) &&
+        // When either executable path is unavailable (e.g. access denied or not yet readable on MainModule),
+        // fall back to matching ProcessName (alongside Pid and StartTimeUtcTicks ±2s).
+        if ((string.IsNullOrWhiteSpace(candidateExecutablePath) || string.IsNullOrWhiteSpace(saved.ExecutablePath)) &&
             !string.IsNullOrWhiteSpace(candidateProcessName) &&
             !string.IsNullOrWhiteSpace(saved.ProcessName) &&
             string.Equals(candidateProcessName, saved.ProcessName, StringComparison.OrdinalIgnoreCase))
