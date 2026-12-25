@@ -238,6 +238,21 @@ public sealed partial class ServerProcessManager : IDisposable
         NotifyState(managed);
     }
 
+    public void ClearUpdateAvailable(string serverId, string? installedBuildId = null)
+    {
+        if (!_servers.TryGetValue(serverId, out var managed))
+            return;
+
+        managed.State.UpdateAvailable = false;
+        if (!string.IsNullOrWhiteSpace(installedBuildId))
+        {
+            managed.State.LatestBuildId = installedBuildId;
+            managed.Profile.InstalledBuildId = installedBuildId;
+        }
+
+        NotifyState(managed);
+    }
+
     public string ResolveExecutablePath(ServerProfile profile, IGameDefinition game)
     {
         if (!string.IsNullOrWhiteSpace(profile.ExecutableOverride) && File.Exists(profile.ExecutableOverride))

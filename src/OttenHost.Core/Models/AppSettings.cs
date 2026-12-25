@@ -11,6 +11,7 @@ public sealed class AppSettings
     public string? DefaultArchivesDirectory { get; set; }
     public bool DefaultValidateOnUpdate { get; set; } = false;
     public double SteamCmdMaxDownloadSpeedMbPerSec { get; set; } = 0;
+    public SteamStagingSyncMode SteamStagingSyncMode { get; set; } = SteamStagingSyncMode.DeltaCopy;
     public int GracefulShutdownTimeoutSeconds { get; set; } = 30;
     public bool MinimizeToTray { get; set; } = true;
     public bool StartWithWindows { get; set; } = false;

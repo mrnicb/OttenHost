@@ -722,4 +722,12 @@
     <sys:String x:Key="Config_ValidationHintTitle">Validierungshinweis</sys:String>
     <sys:String x:Key="Config_InvalidFieldConfirmMsg">Mindestens ein Feld enthält einen ungültigen Wert:&#10;• {0}: {1}&#10;&#10;Trotzdem speichern?</sys:String>
     <sys:String x:Key="Config_SaveErrorMsg">Konfiguration konnte nicht gespeichert werden:&#10;{0}</sys:String>
+
+    <!-- SteamCMD Central Staging Cache & Delta-Sync -->
+    <sys:String x:Key="Dash_Bulk_UpdateAllSteamStaging">Alle Steam-Server aktualisieren (Staging)</sys:String>
+    <sys:String x:Key="Dash_Bulk_UpdateGameStaging">Alle {0}-Server aktualisieren (Staging)</sys:String>
+    <sys:String x:Key="Settings_StagingSyncMode">Staging-Sync-Modus</sys:String>
+    <sys:String x:Key="Settings_StagingMode_DeltaCopy">Delta-Kopie (Empfohlen)</sys:String>
+    <sys:String x:Key="Settings_StagingMode_Hardlink">Hardlink (NTFS, gleiches Laufwerk)</sys:String>
+    <sys:String x:Key="Settings_StagingSyncModeTip">Verteilt einmalige SteamCMD-Downloads lokal auf mehrere Server desselben Spiels, ohne Saved/, Config/ oder eigene INI-Dateien zu überschreiben.</sys:String>
 </ResourceDictionary>

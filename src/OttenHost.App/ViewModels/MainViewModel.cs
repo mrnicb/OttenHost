@@ -197,6 +197,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     public GameDefinitionRegistry Registry { get; }
     public JsonDataStore DataStore { get; }
     public SteamCmdService SteamCmd { get; }
+    public SteamCmdStagingService SteamStaging { get; }
     public ConfigFileService ConfigService { get; }
     public ProfileConfigSyncService ProfileConfigSync { get; }
     public BlueprintService BlueprintService { get; }
@@ -354,17 +355,38 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         get
         {
             if (string.Equals(SelectedDashboardGameTab, "ALL", StringComparison.OrdinalIgnoreCase))
-                return Loc.Get("Dash_Bulk_UpdateAllSteam");
+                return Loc.Get("Dash_Bulk_UpdateAllSteamStaging");
 
             var activeTab = DashboardGameTabs.FirstOrDefault(t => string.Equals(t.GameId, SelectedDashboardGameTab, StringComparison.OrdinalIgnoreCase));
             var shortName = string.IsNullOrWhiteSpace(activeTab?.ShortName) ? "Steam" : activeTab.ShortName;
-            return Loc.Format("Dash_Bulk_UpdateGame", shortName);
+            return Loc.Format("Dash_Bulk_UpdateGameStaging", shortName);
         }
     }
     public string DataModeBadge => Paths.IsPortable ? Loc.Get("Nav_DataModePortable") : Loc.Get("Nav_DataModeLocal");
     public string SteamCmdStatusText => IsSteamCmdInstalled ? Loc.Get("Nav_SteamCmdReady") : Loc.Get("Nav_SteamCmdMissing");
     public sealed record UiLanguageOption(string Code, string Label);
     public sealed record ThemePresetOption(AppThemePreset Preset, string Label);
+    public sealed record StagingSyncModeOption(SteamStagingSyncMode Mode, string Label);
+
+    public IReadOnlyList<StagingSyncModeOption> StagingSyncModeOptions =>
+    [
+        new(SteamStagingSyncMode.DeltaCopy, Loc.Get("Settings_StagingMode_DeltaCopy")),
+        new(SteamStagingSyncMode.Hardlink, Loc.Get("Settings_StagingMode_Hardlink"))
+    ];
+
+    public SteamStagingSyncMode SelectedStagingSyncMode
+    {
+        get => Settings.SteamStagingSyncMode;
+        set
+        {
+            if (Settings.SteamStagingSyncMode == value)
+                return;
+
+            Settings.SteamStagingSyncMode = value;
+            DataStore.SaveSettings(Settings);
+            OnPropertyChanged();
+        }
+    }
 
     public IReadOnlyList<ThemePresetOption> ThemePresetOptions =>
     [
@@ -523,6 +545,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
             OnPropertyChanged(nameof(SidebarExpandToolTip));
             OnPropertyChanged(nameof(DashboardSortOptions));
             OnPropertyChanged(nameof(ThemePresetOptions));
+            OnPropertyChanged(nameof(StagingSyncModeOptions));
             if (!IsAppUpdateAvailable && AvailableUpdateInfo is null)
                 AppUpdateStatusText = Loc.Get("Main_UpdateSource");
             if (!Settings.DiscordBot.Enabled)
@@ -599,6 +622,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         _sidebarWidth = Math.Clamp(_settings.SidebarWidth, 210, 420);
 
         SteamCmd = new SteamCmdService(Paths, getMaxDownloadSpeedMbPerSec: () => Settings.SteamCmdMaxDownloadSpeedMbPerSec);
+        SteamStaging = new SteamCmdStagingService(Paths, SteamCmd);
         BlueprintService = new BlueprintService(Paths, ConfigService, ProfileConfigSync);
         ModManager = new ModManagerService(Paths);
         TelemetryHistory = new TelemetryHistoryService(Paths);
@@ -2615,89 +2639,249 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
 
             try
             {
-                for (int i = 0; i < enabledTargets.Count; i++)
+                var groups = enabledTargets
+                    .GroupBy(c => (
+                        GameId: c.Game.Id,
+                        c.Game.SteamAppId,
+                        Beta: c.Game.SupportsBetaBranch ? (c.Profile.SteamBetaBranch?.Trim() ?? string.Empty) : string.Empty))
+                    .ToList();
+
+                var processedCount = 0;
+                foreach (var group in groups)
                 {
                     ct.ThrowIfCancellationRequested();
-                    var card = enabledTargets[i];
-                    var basePct = i * 100.0 / enabledTargets.Count;
-                    var slice = 100.0 / enabledTargets.Count;
-                    var prefix = $"Update {tabLabel}: {i + 1}/{enabledTargets.Count} – {card.Name}";
+                    var groupCards = group.ToList();
 
-                    if (card.IsRunningOrStarting)
+                    if (groupCards.Count >= 2)
                     {
-                        reporter.Report(basePct, $"{prefix} (stoppe Server...)");
-                        await ProcessManager.StopServerAsync(card.Profile, force: false, cancellationToken: ct).ConfigureAwait(false);
-                        if (restartRunningAfterUpdate)
-                            toRestart.Add(card);
+                        // Multi-instance optimization: download once into central staging cache, then delta-sync locally.
+                        var first = groupCards[0];
+                        var basePct = processedCount * 100.0 / enabledTargets.Count;
+                        var groupSlice = groupCards.Count * 100.0 / enabledTargets.Count;
+
+                        foreach (var card in groupCards)
+                        {
+                            if (card.IsRunningOrStarting)
+                            {
+                                reporter.Report(basePct, $"Stoppe {card.Name} vor Staging-Update...");
+                                await ProcessManager.StopServerAsync(card.Profile, force: false, cancellationToken: ct).ConfigureAwait(false);
+                                if (restartRunningAfterUpdate)
+                                    toRestart.Add(card);
+                            }
+
+                            if (card.Profile.BackupSchedule.BackupBeforeUpdate)
+                            {
+                                try
+                                {
+                                    reporter.Report(basePct + groupSlice * 0.05, $"Backup vor Update: {card.Name}...");
+                                    await BackupService.CreateBackupAsync(
+                                        card.Profile,
+                                        card.Game,
+                                        trigger: "Vor Update",
+                                        note: "Automatisches Backup vor Staging-Update",
+                                        isServerRunning: false,
+                                        cancellationToken: ct).ConfigureAwait(false);
+                                    await _dispatcher.InvokeAsync(card.RefreshBackups);
+                                }
+                                catch (Exception backupEx)
+                                {
+                                    ProcessManager.AppendSystemLog(card.Profile.Id, $"Backup vor Staging-Update übersprungen: {backupEx.Message}", LogSource.System, LogLevel.Warning);
+                                }
+                            }
+
+                            await _dispatcher.InvokeAsync(() => ProcessManager.SetStatus(card.Profile.Id, ServerStatus.Updating));
+                            card.BeginSteamCmdProgress(isInitialInstall: false, $"Staging-Download für {first.Game.ShortName} ({groupCards.Count} Server)...");
+                        }
+
+                        var stageProg = new DirectProgress<SteamCmdProgress>(p =>
+                        {
+                            var mapped = basePct + groupSlice * (0.08 + (p.Percent / 100.0) * 0.62);
+                            reporter.Report(mapped, $"Staging {first.Game.ShortName} ({groupCards.Count}×): {p.Stage} – {p.Message}", isIndeterminate: p.IsIndeterminate);
+                            foreach (var card in groupCards)
+                                card.ReportSteamCmdProgress(p);
+                        });
+
+                        (bool Success, SteamStagingState? State) stageResult = (false, null);
+                        try
+                        {
+                            stageResult = await SteamStaging.StageAppAsync(
+                                first.Game,
+                                group.Key.Beta,
+                                validate,
+                                stageProg,
+                                line =>
+                                {
+                                    foreach (var card in groupCards)
+                                        ProcessManager.AppendSystemLog(card.Profile.Id, line, LogSource.SteamCmd);
+                                },
+                                ct).ConfigureAwait(false);
+                        }
+                        catch (Exception ex) when (ex is not OperationCanceledException)
+                        {
+                            AppLog.Error("StagingUpdate", $"Staging-Download für '{first.Game.DisplayName}' fehlgeschlagen.", ex);
+                            foreach (var card in groupCards)
+                                ProcessManager.AppendSystemLog(card.Profile.Id, $"Staging-Download Fehler: {ex.Message}", LogSource.System, LogLevel.Error);
+                        }
+
+                        if (!stageResult.Success)
+                        {
+                            foreach (var card in groupCards)
+                            {
+                                card.EndSteamCmdProgress();
+                                await _dispatcher.InvokeAsync(() =>
+                                {
+                                    ProcessManager.SetStatus(card.Profile.Id, ServerStatus.Error, "SteamCMD-Staging-Update fehlgeschlagen");
+                                    failed++;
+                                });
+                            }
+                            processedCount += groupCards.Count;
+                            continue;
+                        }
+
+                        var syncSlice = groupSlice * 0.28 / groupCards.Count;
+                        var stagedDir = stageResult.State?.SourcePath ?? SteamStaging.GetStagingDirectory(group.Key.SteamAppId, group.Key.Beta);
+                        var syncMode = Settings.SteamStagingSyncMode;
+
+                        for (var sIdx = 0; sIdx < groupCards.Count; sIdx++)
+                        {
+                            ct.ThrowIfCancellationRequested();
+                            var card = groupCards[sIdx];
+                            var syncBase = basePct + groupSlice * 0.70 + syncSlice * sIdx;
+                            var syncProg = new Progress<StagingSyncProgress>(sp =>
+                            {
+                                var mapped = syncBase + syncSlice * (sp.Percent / 100.0);
+                                reporter.Report(mapped, $"Delta-Sync {sIdx + 1}/{groupCards.Count}: {card.Name} ({sp.ProcessedFiles}/{sp.TotalFiles})");
+                                card.ReportSteamCmdProgress(new SteamCmdProgress(sp.Percent, "Delta-Sync", $"{sp.ProcessedFiles}/{sp.TotalFiles}: {sp.CurrentFile}"));
+                            });
+
+                            try
+                            {
+                                var summary = await SteamStaging.SyncToServerAsync(
+                                    stagedDir,
+                                    card.Profile,
+                                    card.Game,
+                                    syncMode,
+                                    stageResult.State?.BuildId,
+                                    syncProg,
+                                    line => ProcessManager.AppendSystemLog(card.Profile.Id, line, LogSource.System),
+                                    ct).ConfigureAwait(false);
+
+                                card.EndSteamCmdProgress();
+                                await _dispatcher.InvokeAsync(() =>
+                                {
+                                    SteamCmdStagingService.InvalidateUpdateFlags(
+                                        [card.Profile],
+                                        summary.BuildId,
+                                        (id, build) => ProcessManager.ClearUpdateAvailable(id, build));
+                                    card.UpdateAvailable = false;
+                                    if (!string.IsNullOrWhiteSpace(summary.BuildId))
+                                        card.LatestBuildId = summary.BuildId;
+                                    ProcessManager.SetStatus(card.Profile.Id, ServerStatus.Offline);
+                                    updated++;
+                                    SaveProfiles();
+                                });
+                            }
+                            catch (Exception ex) when (ex is not OperationCanceledException)
+                            {
+                                card.EndSteamCmdProgress();
+                                AppLog.Error("StagingSync", $"Delta-Sync für '{card.Name}' fehlgeschlagen.", ex);
+                                ProcessManager.AppendSystemLog(card.Profile.Id, $"Delta-Sync Fehler: {ex.Message}", LogSource.System, LogLevel.Error);
+                                await _dispatcher.InvokeAsync(() =>
+                                {
+                                    ProcessManager.SetStatus(card.Profile.Id, ServerStatus.Error, "Delta-Sync fehlgeschlagen");
+                                    failed++;
+                                });
+                            }
+                        }
+
+                        processedCount += groupCards.Count;
+                        continue;
                     }
 
-                    if (card.Profile.BackupSchedule.BackupBeforeUpdate)
+                    // Single-server fallback: direct SteamCMD update
+                    var singleCard = groupCards[0];
+                    var singleBasePct = processedCount * 100.0 / enabledTargets.Count;
+                    var singleSlice = 100.0 / enabledTargets.Count;
+                    var prefix = $"Update {tabLabel}: {processedCount + 1}/{enabledTargets.Count} – {singleCard.Name}";
+
+                    if (singleCard.IsRunningOrStarting)
+                    {
+                        reporter.Report(singleBasePct, $"{prefix} (stoppe Server...)");
+                        await ProcessManager.StopServerAsync(singleCard.Profile, force: false, cancellationToken: ct).ConfigureAwait(false);
+                        if (restartRunningAfterUpdate)
+                            toRestart.Add(singleCard);
+                    }
+
+                    if (singleCard.Profile.BackupSchedule.BackupBeforeUpdate)
                     {
                         try
                         {
-                            reporter.Report(basePct + slice * 0.08, $"{prefix} (Backup vor Update...)");
+                            reporter.Report(singleBasePct + singleSlice * 0.08, $"{prefix} (Backup vor Update...)");
                             await BackupService.CreateBackupAsync(
-                                card.Profile,
-                                card.Game,
+                                singleCard.Profile,
+                                singleCard.Game,
                                 trigger: "Vor Update",
                                 note: "Automatisches Backup vor Bulk-Update",
                                 isServerRunning: false,
                                 cancellationToken: ct).ConfigureAwait(false);
 
-                            await _dispatcher.InvokeAsync(card.RefreshBackups);
+                            await _dispatcher.InvokeAsync(singleCard.RefreshBackups);
                         }
                         catch (Exception backupEx)
                         {
-                            ProcessManager.AppendSystemLog(card.Profile.Id, $"Backup vor Bulk-Update übersprungen: {backupEx.Message}", LogSource.System, LogLevel.Warning);
+                            ProcessManager.AppendSystemLog(singleCard.Profile.Id, $"Backup vor Bulk-Update übersprungen: {backupEx.Message}", LogSource.System, LogLevel.Warning);
                         }
                     }
 
-                    await _dispatcher.InvokeAsync(() => ProcessManager.SetStatus(card.Profile.Id, ServerStatus.Updating));
-                    card.BeginSteamCmdProgress(isInitialInstall: false, $"{prefix} – Starte SteamCMD...");
+                    await _dispatcher.InvokeAsync(() => ProcessManager.SetStatus(singleCard.Profile.Id, ServerStatus.Updating));
+                    singleCard.BeginSteamCmdProgress(isInitialInstall: false, $"{prefix} – Starte SteamCMD...");
 
                     var prog = new DirectProgress<SteamCmdProgress>(p =>
                     {
-                        var mapped = basePct + slice * (0.15 + (p.Percent / 100.0) * 0.80);
+                        var mapped = singleBasePct + singleSlice * (0.15 + (p.Percent / 100.0) * 0.80);
                         reporter.Report(mapped, $"{prefix} – {p.Stage}: {p.Message}", isIndeterminate: enabledTargets.Count == 1 && p.IsIndeterminate);
-                        card.ReportSteamCmdProgress(p);
+                        singleCard.ReportSteamCmdProgress(p);
                     });
 
                     var ok = false;
                     try
                     {
                         ok = await SteamCmd.InstallOrUpdateServerAsync(
-                            card.Profile,
-                            card.Game,
+                            singleCard.Profile,
+                            singleCard.Game,
                             validate,
                             prog,
-                            line => ProcessManager.AppendSystemLog(card.Profile.Id, line, LogSource.SteamCmd),
+                            line => ProcessManager.AppendSystemLog(singleCard.Profile.Id, line, LogSource.SteamCmd),
                             ct).ConfigureAwait(false);
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
                     {
-                        AppLog.Error("BulkUpdate", $"Update für '{card.Name}' fehlgeschlagen.", ex);
-                        ProcessManager.AppendSystemLog(card.Profile.Id, $"Bulk-Update Fehler: {ex.Message}", LogSource.System, LogLevel.Error);
+                        AppLog.Error("BulkUpdate", $"Update für '{singleCard.Name}' fehlgeschlagen.", ex);
+                        ProcessManager.AppendSystemLog(singleCard.Profile.Id, $"Bulk-Update Fehler: {ex.Message}", LogSource.System, LogLevel.Error);
                     }
                     finally
                     {
-                        card.EndSteamCmdProgress();
+                        singleCard.EndSteamCmdProgress();
                     }
 
                     await _dispatcher.InvokeAsync(() =>
                     {
                         if (ok)
                         {
-                            card.UpdateAvailable = false;
-                            ProcessManager.SetStatus(card.Profile.Id, ServerStatus.Offline);
+                            ProcessManager.ClearUpdateAvailable(singleCard.Profile.Id, singleCard.Profile.InstalledBuildId);
+                            singleCard.UpdateAvailable = false;
+                            ProcessManager.SetStatus(singleCard.Profile.Id, ServerStatus.Offline);
                             updated++;
                         }
                         else
                         {
-                            ProcessManager.SetStatus(card.Profile.Id, ServerStatus.Error, "SteamCMD-Update mit Fehlern beendet");
+                            ProcessManager.SetStatus(singleCard.Profile.Id, ServerStatus.Error, "SteamCMD-Update mit Fehlern beendet");
                             failed++;
                         }
                         SaveProfiles();
                     });
+
+                    processedCount++;
                 }
 
                 if (restartRunningAfterUpdate && toRestart.Count > 0 && !ct.IsCancellationRequested)

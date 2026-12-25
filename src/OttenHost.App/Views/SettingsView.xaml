@@ -271,7 +271,7 @@
                         <TextBox Width="84" Text="{Binding Settings.AutoUpdateCheckIntervalMinutes, UpdateSourceTrigger=PropertyChanged}" />
                     </StackPanel>
 
-                    <StackPanel Orientation="Horizontal">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                         <TextBlock Text="{DynamicResource Settings_MaxDownloadRate}"
                                    VerticalAlignment="Center" Margin="0,0,10,0"
                                    Foreground="{DynamicResource TextMutedBrush}" />
@@ -279,6 +279,18 @@
                         <TextBlock Text="{DynamicResource Settings_MaxDownloadRateHint}"
                                    VerticalAlignment="Center" FontSize="11.5"
                                    Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{DynamicResource Settings_StagingSyncMode}"
+                                   VerticalAlignment="Center" Margin="0,0,10,0"
+                                   Foreground="{DynamicResource TextMutedBrush}" />
+                        <ComboBox Width="280"
+                                  ItemsSource="{Binding StagingSyncModeOptions}"
+                                  DisplayMemberPath="Label"
+                                  SelectedValuePath="Mode"
+                                  SelectedValue="{Binding SelectedStagingSyncMode}"
+                                  ToolTip="{DynamicResource Settings_StagingSyncModeTip}" />
                     </StackPanel>
                 </StackPanel>
             </Border>

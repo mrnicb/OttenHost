@@ -722,4 +722,12 @@
     <sys:String x:Key="Config_ValidationHintTitle">Validation Warning</sys:String>
     <sys:String x:Key="Config_InvalidFieldConfirmMsg">At least one field has an invalid value:&#10;• {0}: {1}&#10;&#10;Save anyway?</sys:String>
     <sys:String x:Key="Config_SaveErrorMsg">Could not save configuration:&#10;{0}</sys:String>
+
+    <!-- SteamCMD Central Staging Cache & Delta-Sync -->
+    <sys:String x:Key="Dash_Bulk_UpdateAllSteamStaging">Update All Steam Servers (Staging)</sys:String>
+    <sys:String x:Key="Dash_Bulk_UpdateGameStaging">Update All {0} Servers (Staging)</sys:String>
+    <sys:String x:Key="Settings_StagingSyncMode">Staging Sync Mode</sys:String>
+    <sys:String x:Key="Settings_StagingMode_DeltaCopy">Delta Copy (Recommended)</sys:String>
+    <sys:String x:Key="Settings_StagingMode_Hardlink">Hardlink (NTFS, same drive)</sys:String>
+    <sys:String x:Key="Settings_StagingSyncModeTip">Distributes one SteamCMD download locally to multiple servers of the same game without overwriting Saved/, Config/, or custom INI files.</sys:String>
 </ResourceDictionary>

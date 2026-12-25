@@ -22,6 +22,7 @@ public sealed class AppPaths
     public string TelemetryDir => Path.Combine(DataRoot, "telemetry");
     public string IconCacheDir => Path.Combine(DataRoot, "cache", "icons");
     public string BannerCacheDir => Path.Combine(DataRoot, "cache", "banners");
+    public string SteamStagingDir => Path.Combine(DataRoot, "cache", "steam-staging");
     public string SettingsFile => Path.Combine(DataRoot, "settings.json");
     public string ProfilesFile => Path.Combine(DataRoot, "profiles.json");
     public string ClustersFile => Path.Combine(DataRoot, "clusters.json");
@@ -85,5 +86,6 @@ public sealed class AppPaths
         Directory.CreateDirectory(TelemetryDir);
         Directory.CreateDirectory(IconCacheDir);
         Directory.CreateDirectory(BannerCacheDir);
+        Directory.CreateDirectory(SteamStagingDir);
     }
 }
