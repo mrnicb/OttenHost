@@ -29,6 +29,8 @@ public sealed partial class ServerProcessManager : IDisposable
         public required IGameDefinition Game { get; set; }
         public required ServerRuntimeState State { get; set; }
         public SystemProcess? Process { get; set; }
+        public bool HasRedirectedStdIn { get; set; }
+        public bool HasRedirectedStdOut { get; set; }
         public List<LogFileTailer> Tailers { get; } = [];
         public Queue<LogLine> Logs { get; } = new();
         public object LogLock { get; } = new();
@@ -130,6 +132,14 @@ public sealed partial class ServerProcessManager : IDisposable
         }
     }
 
+    public bool HasActiveLogTailers(string serverId)
+    {
+        if (!_servers.TryGetValue(serverId, out var managed))
+            return false;
+
+        return managed.Tailers.Count > 0;
+    }
+
     public async Task<bool> TrySendConsoleCommandAsync(
         string serverId,
         string command,
@@ -142,7 +152,7 @@ public sealed partial class ServerProcessManager : IDisposable
             return false;
 
         var proc = managed.Process;
-        if (!managed.Game.SupportsJavaRuntime || proc is null || proc.HasExited || !proc.StartInfo.RedirectStandardInput)
+        if (!managed.Game.SupportsJavaRuntime || proc is null || SafeHasExited(proc) || !managed.HasRedirectedStdIn)
             return false;
 
         try
@@ -469,7 +479,13 @@ public sealed partial class ServerProcessManager : IDisposable
                 process.BeginOutputReadLine();
                 process.BeginErrorReadLine();
 
+                // Always stop any lingering LogFile tailers from a previous re-attached session
+                // before binding the freshly launched process with redirected Stdout.
+                StopLogTailers(managed);
+
                 managed.Process = process;
+                managed.HasRedirectedStdIn = psi.RedirectStandardInput;
+                managed.HasRedirectedStdOut = psi.RedirectStandardOutput;
                 managed.State.ProcessId = process.Id;
                 managed.State.StartedAt = DateTimeOffset.UtcNow;
                 managed.LastTotalProcessorTime = TimeSpan.Zero;
@@ -477,7 +493,7 @@ public sealed partial class ServerProcessManager : IDisposable
 
                 // Java/Minecraft already streams its full console output over stdout/stderr pipes;
                 // only tail latest.log on re-attach after an app restart to avoid duplicate bursts.
-                if (!game.SupportsJavaRuntime)
+                if (!(game.SupportsJavaRuntime && managed.HasRedirectedStdOut))
                     StartLogTailers(managed);
 
                 PersistRuntimeState();
@@ -760,8 +776,10 @@ public sealed partial class ServerProcessManager : IDisposable
 
     public async Task StopServerAsync(ServerProfile profile, bool force = false, CancellationToken cancellationToken = default)
     {
-        if (!_servers.TryGetValue(profile.Id, out var managed) || managed.Process is null || managed.Process.HasExited)
+        if (!_servers.TryGetValue(profile.Id, out var managed) || managed.Process is null || SafeHasExited(managed.Process))
         {
+            if (_servers.TryGetValue(profile.Id, out var staleManaged))
+                CleanupProcessResources(staleManaged);
             SetStatus(profile.Id, ServerStatus.Offline);
             return;
         }
@@ -788,11 +806,18 @@ public sealed partial class ServerProcessManager : IDisposable
 
                 if (!gracefulInitiated && managed.Game.SupportsJavaRuntime)
                 {
-                    AppendSystemLog(profile.Id, "RCON nicht erreichbar – weiche auf direkte Java-Konsoleneingabe (StandardInput) aus.", LogSource.System, LogLevel.Warning);
+                    if (managed.HasRedirectedStdIn)
+                    {
+                        AppendSystemLog(profile.Id, "RCON nicht erreichbar – weiche auf direkte Java-Konsoleneingabe (StandardInput) aus.", LogSource.System, LogLevel.Warning);
+                    }
+                    else
+                    {
+                        AppendSystemLog(profile.Id, "RCON nicht erreichbar und StandardInput ist bei diesem re-attachten Prozess nicht verfügbar.", LogSource.System, LogLevel.Warning);
+                    }
                 }
             }
 
-            if (!gracefulInitiated && managed.Game.SupportsJavaRuntime && !process.HasExited && process.StartInfo.RedirectStandardInput)
+            if (!gracefulInitiated && managed.Game.SupportsJavaRuntime && !SafeHasExited(process) && managed.HasRedirectedStdIn)
             {
                 try
                 {
@@ -801,10 +826,10 @@ public sealed partial class ServerProcessManager : IDisposable
                     await process.StandardInput.FlushAsync(cancellationToken).ConfigureAwait(false);
 
                     // Wait briefly for save-all to flush before issuing stop
-                    for (var i = 0; i < 6 && !process.HasExited; i++)
+                    for (var i = 0; i < 6 && !SafeHasExited(process); i++)
                         await Task.Delay(200, cancellationToken).ConfigureAwait(false);
 
-                    if (!process.HasExited)
+                    if (!SafeHasExited(process))
                     {
                         await process.StandardInput.WriteLineAsync("stop").ConfigureAwait(false);
                         await process.StandardInput.FlushAsync(cancellationToken).ConfigureAwait(false);
@@ -818,7 +843,42 @@ public sealed partial class ServerProcessManager : IDisposable
                 }
             }
 
-            if (gracefulInitiated && !process.HasExited)
+            if (!gracefulInitiated && !managed.HasRedirectedStdIn && !SafeHasExited(process))
+            {
+                // Re-attached process has no redirected StandardInput and RCON failed/is disabled.
+                var closeAttempted = false;
+                try
+                {
+                    if (process.MainWindowHandle != IntPtr.Zero)
+                        closeAttempted = process.CloseMainWindow();
+                }
+                catch
+                {
+                    closeAttempted = false;
+                }
+
+                if (closeAttempted)
+                {
+                    AppendSystemLog(profile.Id, "Kein RCON/StandardInput verfügbar (re-attachter Prozess) – sende CloseMainWindow und warte auf Beenden...", LogSource.System, LogLevel.Warning);
+                    var waitSec = Math.Clamp(_getSettings().GracefulShutdownTimeoutSeconds, 3, 15);
+                    using var closeCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    closeCts.CancelAfter(TimeSpan.FromSeconds(waitSec));
+                    try
+                    {
+                        await process.WaitForExitAsync(closeCts.Token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        AppendSystemLog(profile.Id, "Prozess hat auf CloseMainWindow nicht reagiert – beende Prozessbaum.", LogSource.System, LogLevel.Warning);
+                    }
+                }
+                else
+                {
+                    AppendSystemLog(profile.Id, "Kein RCON/StandardInput oder Hauptfenster verfügbar (re-attachter Prozess) – beende Prozessbaum.", LogSource.System, LogLevel.Warning);
+                }
+            }
+
+            if (gracefulInitiated && !SafeHasExited(process))
             {
                 var timeoutSeconds = Math.Max(managed.Game.SupportsJavaRuntime ? 15 : 5, _getSettings().GracefulShutdownTimeoutSeconds);
                 using var waitCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -834,17 +894,36 @@ public sealed partial class ServerProcessManager : IDisposable
             }
         }
 
-        if (!process.HasExited)
+        if (!SafeHasExited(process))
         {
             try
             {
                 process.Kill(entireProcessTree: true);
-                await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
+                using var killCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                await process.WaitForExitAsync(killCts.Token).ConfigureAwait(false);
             }
-            catch
+            catch (Exception ex)
             {
-                // Process already exited
+                if (!SafeHasExited(process))
+                {
+                    var errMsg = $"Server-Prozess (PID {process.Id}) konnte nicht beendet werden: {ex.Message}";
+                    managed.State.Status = ServerStatus.Error;
+                    managed.State.LastError = errMsg;
+                    AppendSystemLog(profile.Id, errMsg, LogSource.System, LogLevel.Error);
+                    NotifyState(managed);
+                    throw new InvalidOperationException(errMsg, ex);
+                }
             }
+        }
+
+        if (!SafeHasExited(process))
+        {
+            var errMsg = $"Server-Prozess (PID {process.Id}) läuft weiterhin – Stopp nicht abgeschlossen.";
+            managed.State.Status = ServerStatus.Error;
+            managed.State.LastError = errMsg;
+            AppendSystemLog(profile.Id, errMsg, LogSource.System, LogLevel.Error);
+            NotifyState(managed);
+            throw new InvalidOperationException(errMsg);
         }
 
         CleanupProcessResources(managed);
@@ -895,9 +974,32 @@ public sealed partial class ServerProcessManager : IDisposable
 
     public async Task RestartServerAsync(ServerProfile profile, CancellationToken cancellationToken = default)
     {
-        await StopServerAsync(profile, force: false, cancellationToken);
-        await Task.Delay(1500, cancellationToken);
-        await StartServerAsync(profile, cancellationToken);
+        SystemProcess? oldProc = null;
+        int? oldPid = null;
+        if (_servers.TryGetValue(profile.Id, out var managed) && managed.Process is { } current && !SafeHasExited(current))
+        {
+            oldProc = current;
+            try { oldPid = current.Id; } catch { }
+        }
+
+        await StopServerAsync(profile, force: false, cancellationToken).ConfigureAwait(false);
+
+        if (oldProc is not null && !SafeHasExited(oldProc))
+        {
+            var errMsg = $"Neustart abgebrochen: Alter Prozess (PID {oldPid?.ToString() ?? "?"}) läuft noch.";
+            AppendSystemLog(profile.Id, errMsg, LogSource.System, LogLevel.Error);
+            throw new InvalidOperationException(errMsg);
+        }
+
+        if (_servers.TryGetValue(profile.Id, out var afterStop) && afterStop.Process is { } lingering && !SafeHasExited(lingering))
+        {
+            var errMsg = $"Neustart abgebrochen: Alter Prozess (PID {lingering.Id}) wurde nicht vollständig beendet.";
+            AppendSystemLog(profile.Id, errMsg, LogSource.System, LogLevel.Error);
+            throw new InvalidOperationException(errMsg);
+        }
+
+        await Task.Delay(1500, cancellationToken).ConfigureAwait(false);
+        await StartServerAsync(profile, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<bool> HandleHangDetectedAsync(
@@ -1145,6 +1247,8 @@ public sealed partial class ServerProcessManager : IDisposable
 
         managed.IntentionalStop = false;
         managed.Process = proc;
+        managed.HasRedirectedStdIn = false;
+        managed.HasRedirectedStdOut = false;
         managed.State.Status = ServerStatus.Online;
         managed.State.ProcessId = proc.Id;
         managed.State.LastError = null;
@@ -1624,6 +1728,8 @@ public sealed partial class ServerProcessManager : IDisposable
     {
         StopLogTailers(managed);
         ClearTrackedConsolePlayers(managed);
+        managed.HasRedirectedStdIn = false;
+        managed.HasRedirectedStdOut = false;
         try { managed.Process?.Dispose(); } catch { }
         managed.Process = null;
     }

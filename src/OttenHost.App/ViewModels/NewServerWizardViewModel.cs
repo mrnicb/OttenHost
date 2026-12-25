@@ -10,6 +10,7 @@ using OttenHost.Core.Models;
 using OttenHost.Localization;
 using OttenHost.Services.Java;
 using OttenHost.Services.SteamCmd;
+using OttenHost.Services.Validation;
 using OttenHost.Views;
 
 namespace OttenHost.ViewModels;
@@ -354,10 +355,72 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
     [RelayCommand]
     public async Task CreateServerAsync()
     {
-        if (string.IsNullOrWhiteSpace(ServerName) || string.IsNullOrWhiteSpace(InstallDirectory))
+        var validation = ServerPathGuard.ValidateNewServer(
+            ServerName,
+            InstallDirectory,
+            _main.Servers.Select(s => s.Profile),
+            _main.TrashService.GetAll());
+
+        switch (validation.Status)
         {
-            DarkMessageDialog.Show("Bitte Server-Name und Installationsordner angeben.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
+            case NewServerValidationStatus.EmptyName:
+            case NewServerValidationStatus.EmptyInstallDirectory:
+                DarkMessageDialog.Show(
+                    Loc.Get("Wizard_Err_MissingFields"),
+                    "OttenHost",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+
+            case NewServerValidationStatus.DuplicateName:
+                DarkMessageDialog.Show(
+                    Loc.Format("Wizard_Err_DuplicateName", validation.ConflictingServerName ?? ServerName.Trim()),
+                    Loc.Get("Wizard_Header"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+
+            case NewServerValidationStatus.InstallPathUsedByActiveProfile:
+                DarkMessageDialog.Show(
+                    Loc.Format("Wizard_Err_PathUsedActive", InstallDirectory.Trim(), validation.ConflictingServerName ?? string.Empty, validation.SuggestedUniqueDirectory ?? string.Empty),
+                    Loc.Get("Wizard_Header"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+
+            case NewServerValidationStatus.InstallPathUsedByTrash:
+                DarkMessageDialog.Show(
+                    Loc.Format("Wizard_Err_PathUsedTrash", InstallDirectory.Trim(), validation.ConflictingServerName ?? string.Empty, validation.SuggestedUniqueDirectory ?? string.Empty),
+                    Loc.Get("Wizard_Header"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+
+            case NewServerValidationStatus.ExistingNonEmptyDirectory:
+                {
+                    var suggested = validation.SuggestedUniqueDirectory ?? InstallDirectory.Trim() + "_2";
+                    var choice = DarkMessageDialog.Show(
+                        Loc.Format("Wizard_Warn_NonEmptyDir", InstallDirectory.Trim(), suggested),
+                        Loc.Get("Wizard_Header"),
+                        MessageBoxButton.YesNoCancel,
+                        MessageBoxImage.Warning);
+
+                    if (choice == MessageBoxResult.Yes)
+                    {
+                        InstallDirectory = suggested;
+                    }
+                    else if (choice == MessageBoxResult.No)
+                    {
+                        SwitchToAsamImportRequested?.Invoke();
+                        return;
+                    }
+                    else
+                    {
+                        return;
+                    }
+
+                    break;
+                }
         }
 
         var profile = new ServerProfile

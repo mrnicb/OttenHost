@@ -534,4 +534,16 @@
     <sys:String x:Key="Trash_BadgeLinked">Verknüpft (In-Place)</sys:String>
     <sys:String x:Key="Trash_BadgeManaged">Kopie / OttenHost-verwaltet</sys:String>
     <sys:String x:Key="Blueprints_SearchTip">Nach Blueprint-Name, Beschreibung oder Tags suchen (Strg+F)</sys:String>
+
+    <!-- v0.5.2 Path & Duplicate Guards -->
+    <sys:String x:Key="Wizard_Err_MissingFields">Bitte Server-Name und Installationsordner angeben.</sys:String>
+    <sys:String x:Key="Wizard_Err_DuplicateName">Ein Server mit dem Namen „{0}“ existiert bereits. Bitte wähle einen eindeutigen Namen.</sys:String>
+    <sys:String x:Key="Wizard_Err_PathUsedActive">Der Ordner „{0}“ wird bereits vom aktiven Server „{1}“ verwendet. Bitte wähle einen anderen Ordner (Vorschlag: „{2}“).</sys:String>
+    <sys:String x:Key="Wizard_Err_PathUsedTrash">Der Ordner „{0}“ wird noch von „{1}“ im Papierkorb referenziert. Bitte stelle den Eintrag wieder her/lösche ihn zuerst oder wähle einen anderen Ordner (Vorschlag: „{2}“).</sys:String>
+    <sys:String x:Key="Wizard_Warn_NonEmptyDir">Der Ordner „{0}“ existiert bereits und ist nicht leer. OttenHost überschreibt bestehende Dateien nicht stillschweigend.&#10;&#10;• Ja: Eindeutigen Ordner „{1}“ verwenden&#10;• Nein: Stattdessen „Bestehenden Server importieren“ öffnen&#10;• Abbrechen: Im Assistenten bleiben</sys:String>
+    <sys:String x:Key="Trash_MoveTitle">Server in den Papierkorb verschieben</sys:String>
+    <sys:String x:Key="Trash_MoveHeader">„{0}“ entfernen?</sys:String>
+    <sys:String x:Key="Trash_MoveMessage">Server in den Papierkorb verschieben?&#10;&#10;Du kannst ihn dort später wiederherstellen oder endgültig inkl. Dateien löschen.</sys:String>
+    <sys:String x:Key="Trash_MoveSharedPathMessage">Dieses Profil in den Papierkorb verschieben?&#10;&#10;Hinweis: Dieser Installationsordner wird außerdem von „{0}“ referenziert. Dateien auf der Festplatte werden beim Löschen dieses Duplikat-Profils NICHT angefasst.</sys:String>
+    <sys:String x:Key="Trash_MoveConfirm">In den Papierkorb</sys:String>
 </ResourceDictionary>

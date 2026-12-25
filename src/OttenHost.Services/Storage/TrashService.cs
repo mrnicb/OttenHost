@@ -1,6 +1,7 @@
 using System.Globalization;
 using OttenHost.Core;
 using OttenHost.Core.Models;
+using OttenHost.Services.Validation;
 
 namespace OttenHost.Services.Storage;
 
@@ -280,12 +281,16 @@ public sealed class TrashService
         bool deleteInstallFolder,
         bool deleteBackups,
         IProgress<(double Percent, string Status)>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IEnumerable<ServerProfile>? activeProfiles = null)
     {
         TrashedServerEntry? entry;
+        List<TrashedServerEntry> otherTrashed;
         lock (_trashLock)
         {
-            entry = _dataStore.LoadTrash().FirstOrDefault(e => string.Equals(e.Id, entryId, StringComparison.OrdinalIgnoreCase));
+            var allTrash = _dataStore.LoadTrash();
+            entry = allTrash.FirstOrDefault(e => string.Equals(e.Id, entryId, StringComparison.OrdinalIgnoreCase));
+            otherTrashed = allTrash.Where(e => !string.Equals(e.Id, entryId, StringComparison.OrdinalIgnoreCase)).ToList();
         }
 
         if (entry is null)
@@ -300,11 +305,21 @@ public sealed class TrashService
 
         if (deleteInstallFolder && !string.IsNullOrWhiteSpace(installDir))
         {
-            if (!IsPathSafeToDelete(installDir, out var unsafeReason))
+            var effectiveActiveProfiles = activeProfiles ?? _dataStore.LoadProfiles();
+            if (!ServerPathGuard.CanDeleteInstallDirectory(installDir, entry.Profile.Id, effectiveActiveProfiles, otherTrashed, out var conflictName))
+            {
+                warnings.Add($"Installationsordner '{installDir}' wurde nicht gelöscht, da er noch von '{conflictName}' referenziert wird. Nur das Profil wurde entfernt.");
+                deleteInstallFolder = false;
+            }
+            else if (!IsPathSafeToDelete(installDir, out var unsafeReason))
+            {
                 throw new InvalidOperationException(unsafeReason ?? "Unsicherer Installationspfad blockiert.");
-
-            if (HasRunningProcessFromPath(installDir, out var procDesc))
-                throw new InvalidOperationException($"Aus dem Ordner '{installDir}' läuft noch ein Prozess: {procDesc}. Bitte beende ihn zuerst.");
+            }
+            else if (HasRunningProcessFromPath(installDir, out var procDesc))
+            {
+                warnings.Add($"Installationsordner '{installDir}' wurde nicht gelöscht, da noch ein Prozess läuft: {procDesc}. Nur das Profil wurde entfernt.");
+                deleteInstallFolder = false;
+            }
         }
 
         var targets = new List<(string Path, bool IsBackup)>();

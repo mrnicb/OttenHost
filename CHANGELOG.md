@@ -3,6 +3,13 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.5.2] - 2026-12-25
+
+### Behoben & Gehärtet / Fixed & Hardened
+- **Schutz gegen doppelte Servernamen & gemeinsame Install-Ordner (`ServerPathGuard`, `NewServerWizardViewModel`, `TrashService`):** Verhindert das Anlegen von Servern mit doppeltem Namen (case-insensitive) oder überlappenden Installationspfaden (inkl. Papierkorb), warnt vor nicht-leeren Bestandsordnern (mit eindeutigem `<Ordner>_2`-Vorschlag oder Wechsel zum Import) und schützt beim endgültigen Löschen Dateien, die noch von einem anderen Profil oder laufendem Prozess genutzt werden.
+- **Sicherer Stopp & Neustart re-attachter Prozesse (`ServerProcessManager`):** Explizites Tracking von umgeleitetem `StandardInput`/`StandardOutput`. Re-attachte Prozesse ohne RCON/StdIn versuchen `CloseMainWindow` und werden danach sauber per `Kill(entireProcessTree: true)` beendet. `RestartServerAsync` startet niemals eine zweite Instanz, solange der alte Prozess noch läuft (`HasExited == true`), und der Port-Konflikt-Check greift vor jedem Start.
+- **Keine doppelten `[Stdout]` + `[LogFile]` Minecraft-Logs:** Beim Start einer neuen Java-/Minecraft-Instanz mit umgeleitetem `Stdout` werden verbleibende `LogFile`-Tailer (`latest.log`) einer vorherigen re-attachten Sitzung zuverlässig beendet.
+
 ## [0.5.1] - 2026-12-25
 
 ### Hinzugefügt & Verbessert / Added & Improved

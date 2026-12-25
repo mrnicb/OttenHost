@@ -534,4 +534,16 @@
     <sys:String x:Key="Trash_BadgeLinked">Linked (In-Place)</sys:String>
     <sys:String x:Key="Trash_BadgeManaged">Copy / OttenHost-managed</sys:String>
     <sys:String x:Key="Blueprints_SearchTip">Search by blueprint name, description, or tags (Ctrl+F)</sys:String>
+
+    <!-- v0.5.2 Path & Duplicate Guards -->
+    <sys:String x:Key="Wizard_Err_MissingFields">Please enter both a server name and an installation directory.</sys:String>
+    <sys:String x:Key="Wizard_Err_DuplicateName">A server named "{0}" already exists. Please choose a unique name.</sys:String>
+    <sys:String x:Key="Wizard_Err_PathUsedActive">The directory "{0}" is already used by the active server "{1}". Please choose a different directory (suggestion: "{2}").</sys:String>
+    <sys:String x:Key="Wizard_Err_PathUsedTrash">The directory "{0}" is still referenced by "{1}" in the Trash. Please restore/delete that entry first or pick a different directory (suggestion: "{2}").</sys:String>
+    <sys:String x:Key="Wizard_Warn_NonEmptyDir">The directory "{0}" already exists and is not empty. OttenHost will not overwrite existing files silently.&#10;&#10;• Yes: Use unique folder "{1}"&#10;• No: Open "Import Existing Server" instead&#10;• Cancel: Stay in this wizard</sys:String>
+    <sys:String x:Key="Trash_MoveTitle">Move Server to Trash</sys:String>
+    <sys:String x:Key="Trash_MoveHeader">Remove "{0}"?</sys:String>
+    <sys:String x:Key="Trash_MoveMessage">Move this server to the Trash?&#10;&#10;You can restore it later or permanently delete it including files.</sys:String>
+    <sys:String x:Key="Trash_MoveSharedPathMessage">Move this profile to the Trash?&#10;&#10;Note: This installation folder is also referenced by "{0}". Files on disk will NOT be touched when deleting this duplicate profile.</sys:String>
+    <sys:String x:Key="Trash_MoveConfirm">Move to Trash</sys:String>
 </ResourceDictionary>

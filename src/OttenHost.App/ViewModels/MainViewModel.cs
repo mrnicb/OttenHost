@@ -983,14 +983,26 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         }
         else
         {
+            var otherActive = Servers.Select(s => s.Profile).ToList();
+            var sharedDir = !ServerPathGuard.CanDeleteInstallDirectory(
+                server.Profile.InstallDirectory,
+                server.Profile.Id,
+                otherActive,
+                trashedEntries: null,
+                out var conflictName);
+
+            var msg = sharedDir
+                ? Loc.Format("Trash_MoveSharedPathMessage", conflictName ?? string.Empty)
+                : Loc.Get("Trash_MoveMessage");
+
             var (confirmed, _) = ConfirmActionDialog.Show(
                 owner,
-                title: "Server in den Papierkorb verschieben",
-                header: $"\"{server.Name}\" entfernen?",
-                message: "Server in den Papierkorb verschieben?\n\nDu kannst ihn dort später wiederherstellen oder endgültig inkl. Dateien löschen.",
-                confirmButtonText: "In den Papierkorb",
+                title: Loc.Get("Trash_MoveTitle"),
+                header: Loc.Format("Trash_MoveHeader", server.Name),
+                message: msg,
+                confirmButtonText: Loc.Get("Trash_MoveConfirm"),
                 isDanger: false,
-                cancelButtonText: "Abbrechen");
+                cancelButtonText: Loc.Get("Common_Cancel"));
 
             if (!confirmed)
                 return;
@@ -1176,7 +1188,8 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
                         deleteInstallFolders,
                         deleteBackupFolders,
                         subProgress,
-                        ct).ConfigureAwait(false);
+                        ct,
+                        activeProfiles: Servers.Select(s => s.Profile).ToList()).ConfigureAwait(false);
 
                     if (result.ProfileRemoved)
                         deletedCount++;
