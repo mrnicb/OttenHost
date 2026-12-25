@@ -460,11 +460,27 @@
                                                 <TextBox Text="{Binding Profile.MaxRamMb, UpdateSourceTrigger=PropertyChanged}" />
                                             </StackPanel>
                                         </Grid>
+                                        <StackPanel Margin="0,0,0,10">
+                                            <TextBlock Text="{DynamicResource Mc_JvmPresetLabel}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4" />
+                                            <ComboBox ItemsSource="{Binding JvmPresetOptions}"
+                                                      DisplayMemberPath="Label"
+                                                      SelectedValuePath="Key"
+                                                      SelectedValue="{Binding SelectedJvmPreset}"
+                                                      ToolTip="{Binding SelectedJvmPresetDescription}" />
+                                            <TextBlock Text="{Binding SelectedJvmPresetDescription}"
+                                                       FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"
+                                                       Margin="0,4,0,0" TextWrapping="Wrap" />
+                                        </StackPanel>
                                         <CheckBox Content="Minecraft EULA akzeptieren (schreibt eula=true beim Speichern/Start)"
                                                   IsChecked="{Binding Profile.EulaAccepted}"
                                                   Foreground="{StaticResource TextBodyBrush}"
                                                   Margin="0,0,0,10" />
                                         <WrapPanel Orientation="Horizontal">
+                                            <Button Content="{DynamicResource Mc_InstallUpdateLoader}"
+                                                    Style="{StaticResource PrimaryButtonStyle}"
+                                                    Command="{Binding OpenMinecraftLoaderInstallCommand}"
+                                                    Margin="0,0,8,4"
+                                                    ToolTip="{DynamicResource Mc_InstallUpdateLoader_Tip}" />
                                             <Button Content="Erstinstallation / startserver.bat ausführen"
                                                     Style="{StaticResource SecondaryOutlineButtonStyle}"
                                                     Command="{Binding RunMinecraftBootstrapCommand}"
@@ -1135,125 +1151,349 @@
 
             <!-- Tab 6: Live-Monitoring, Verlauf & Spieler-Verwaltung -->
             <TabItem Header="Monitoring &amp; Spieler">
-                <Grid Margin="0,14,0,0" Background="{StaticResource BgWindowBrush}">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-
-                    <!-- 3 Compact Telemetry History Charts (60 min @ 15s) -->
-                    <Grid Grid.Row="0" Margin="0,0,0,14">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="14" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="14" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <controls:TelemetryChartControl Grid.Column="0"
-                                                        ChartTitle="CPU-VERLAUF (60 MIN.)"
-                                                        ValueDisplay="{Binding CpuDisplay}"
-                                                        StrokeColorHex="#3B82F6"
-                                                        FixedMaxValue="100"
-                                                        Values="{Binding CpuHistoryValues}" />
-                        <controls:TelemetryChartControl Grid.Column="2"
-                                                        ChartTitle="RAM-VERLAUF (60 MIN.)"
-                                                        ValueDisplay="{Binding MemoryDisplay}"
-                                                        StrokeColorHex="#22C55E"
-                                                        Values="{Binding MemoryHistoryValues}" />
-                        <controls:TelemetryChartControl Grid.Column="4"
-                                                        ChartTitle="SPIELER-VERLAUF (60 MIN.)"
-                                                        ValueDisplay="{Binding PlayerCountDisplay}"
-                                                        StrokeColorHex="#F59E0B"
-                                                        Values="{Binding PlayerHistoryValues}" />
-                    </Grid>
-
-                    <!-- Live Player Management -->
-                    <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" />
-                            </Grid.RowDefinitions>
-
-                            <DockPanel Margin="0,0,0,12">
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Live-Spielerliste (RCON / Telnet / REST / API)" FontSize="15" FontWeight="Bold"
-                                               Foreground="{StaticResource TextPrimaryBrush}" />
-                                    <TextBlock Text="{Binding LastPlayerRefreshDisplay}" FontSize="12"
-                                               Foreground="{StaticResource TextSecondaryBrush}" />
-                                </StackPanel>
-                                <Button DockPanel.Dock="Right" Content="Spielerliste aktualisieren"
-                                        Style="{StaticResource PrimaryButtonStyle}"
-                                        Command="{Binding RefreshOnlinePlayersCommand}"
-                                        HorizontalAlignment="Right" />
-                            </DockPanel>
-
-                            <Grid Grid.Row="1" Margin="0,0,0,12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBox Text="{Binding PlayerBroadcastMessage, UpdateSourceTrigger=PropertyChanged}"
-                                         Margin="0,0,10,0"
-                                         ToolTip="Nachricht für Broadcast oder Direktnachricht an Spieler" />
-                                <Button Grid.Column="1" Content="Nachricht an alle senden"
-                                        Style="{StaticResource SecondaryOutlineButtonStyle}"
-                                        Command="{Binding SendGlobalBroadcastCommand}" />
-                            </Grid>
-
-                            <TextBlock Grid.Row="2"
-                                       Text="Keine Spieler online oder Liste noch nicht abgefragt."
-                                       Foreground="{StaticResource TextMutedBrush}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       Visibility="{Binding HasOnlinePlayers, Converter={StaticResource InvBoolToVis}}" />
-
-                            <ListView Grid.Row="2" ItemsSource="{Binding OnlinePlayers}"
-                                      Visibility="{Binding HasOnlinePlayers, Converter={StaticResource BoolToVis}}"
-                                      Background="Transparent" BorderThickness="0"
-                                      HorizontalContentAlignment="Stretch"
-                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                                <ListView.ItemContainerStyle>
-                                    <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}">
-                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                        <Setter Property="Padding" Value="10,7" />
-                                    </Style>
-                                </ListView.ItemContainerStyle>
-                                <ListView.ItemTemplate>
-                                    <DataTemplate>
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding Name}" FontWeight="Bold"
-                                                           Foreground="{StaticResource TextPrimaryBrush}" />
-                                                <TextBlock Text="{Binding Details}" FontSize="11.5"
-                                                           Foreground="{StaticResource TextSecondaryBrush}" />
-                                            </StackPanel>
-                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Button Content="Nachricht" Style="{StaticResource SecondaryOutlineButtonStyle}"
-                                                        Padding="10,4" Margin="0,0,6,0"
-                                                        Command="{Binding DataContext.SendPlayerMessageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        CommandParameter="{Binding}" />
-                                                <Button Content="Kick" Style="{StaticResource WarningButtonStyle}"
-                                                        Padding="10,4" Margin="0,0,6,0"
-                                                        Command="{Binding DataContext.KickPlayerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        CommandParameter="{Binding}" />
-                                                <Button Content="Ban" Style="{StaticResource DangerButtonStyle}"
-                                                        Padding="10,4"
-                                                        Command="{Binding DataContext.BanPlayerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        CommandParameter="{Binding}" />
-                                            </StackPanel>
-                                        </Grid>
-                                    </DataTemplate>
-                                </ListView.ItemTemplate>
-                            </ListView>
+                <ScrollViewer Margin="0,14,0,0" VerticalScrollBarVisibility="Auto" Background="{StaticResource BgWindowBrush}" Padding="0,0,4,0">
+                    <StackPanel>
+                        <!-- 3 Compact Telemetry History Charts (60 min @ 15s) -->
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <controls:TelemetryChartControl Grid.Column="0"
+                                                            ChartTitle="CPU-VERLAUF (60 MIN.)"
+                                                            ValueDisplay="{Binding CpuDisplay}"
+                                                            StrokeColorHex="#3B82F6"
+                                                            FixedMaxValue="100"
+                                                            Values="{Binding CpuHistoryValues}" />
+                            <controls:TelemetryChartControl Grid.Column="2"
+                                                            ChartTitle="RAM-VERLAUF (60 MIN.)"
+                                                            ValueDisplay="{Binding MemoryDisplay}"
+                                                            StrokeColorHex="#22C55E"
+                                                            Values="{Binding MemoryHistoryValues}" />
+                            <controls:TelemetryChartControl Grid.Column="4"
+                                                            ChartTitle="SPIELER-VERLAUF (60 MIN.)"
+                                                            ValueDisplay="{Binding PlayerCountDisplay}"
+                                                            StrokeColorHex="#F59E0B"
+                                                            Values="{Binding PlayerHistoryValues}" />
                         </Grid>
-                    </Border>
-                </Grid>
+
+                        <!-- Live Player Management -->
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14" MinHeight="220">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
+                                <DockPanel Margin="0,0,0,12">
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Live-Spielerliste (RCON / Telnet / REST / API)" FontSize="15" FontWeight="Bold"
+                                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                                        <TextBlock Text="{Binding LastPlayerRefreshDisplay}" FontSize="12"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                    </StackPanel>
+                                    <Button DockPanel.Dock="Right" Content="Spielerliste aktualisieren"
+                                            Style="{StaticResource PrimaryButtonStyle}"
+                                            Command="{Binding RefreshOnlinePlayersCommand}"
+                                            HorizontalAlignment="Right" />
+                                </DockPanel>
+
+                                <Grid Grid.Row="1" Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Text="{Binding PlayerBroadcastMessage, UpdateSourceTrigger=PropertyChanged}"
+                                             Margin="0,0,10,0"
+                                             ToolTip="Nachricht für Broadcast oder Direktnachricht an Spieler" />
+                                    <Button Grid.Column="1" Content="Nachricht an alle senden"
+                                            Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                            Command="{Binding SendGlobalBroadcastCommand}" />
+                                </Grid>
+
+                                <TextBlock Grid.Row="2"
+                                           Text="Keine Spieler online oder Liste noch nicht abgefragt."
+                                           Foreground="{StaticResource TextMutedBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Margin="0,18"
+                                           Visibility="{Binding HasOnlinePlayers, Converter={StaticResource InvBoolToVis}}" />
+
+                                <ListView Grid.Row="2" ItemsSource="{Binding OnlinePlayers}"
+                                          MaxHeight="240"
+                                          Visibility="{Binding HasOnlinePlayers, Converter={StaticResource BoolToVis}}"
+                                          Background="Transparent" BorderThickness="0"
+                                          HorizontalContentAlignment="Stretch"
+                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListView.ItemContainerStyle>
+                                        <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}">
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                            <Setter Property="Padding" Value="10,7" />
+                                        </Style>
+                                    </ListView.ItemContainerStyle>
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="Bold"
+                                                               Foreground="{StaticResource TextPrimaryBrush}" />
+                                                    <TextBlock Text="{Binding Details}" FontSize="11.5"
+                                                               Foreground="{StaticResource TextSecondaryBrush}" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button Content="Nachricht" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                                            Padding="10,4" Margin="0,0,6,0"
+                                                            Command="{Binding DataContext.SendPlayerMessageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}" />
+                                                    <Button Content="Kick" Style="{StaticResource WarningButtonStyle}"
+                                                            Padding="10,4" Margin="0,0,6,0"
+                                                            Command="{Binding DataContext.KickPlayerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}" />
+                                                    <Button Content="Ban" Style="{StaticResource DangerButtonStyle}"
+                                                            Padding="10,4"
+                                                            Command="{Binding DataContext.BanPlayerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                            </Grid>
+                        </Border>
+
+                        <!-- Minecraft Access Lists (Whitelist / OP / Bans) -->
+                        <Border Style="{StaticResource CardBorderStyle}"
+                                Visibility="{Binding SupportsJavaRuntime, Converter={StaticResource BoolToVis}}"
+                                Margin="0,0,0,8">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,10">
+                                    <Button DockPanel.Dock="Right" Content="{DynamicResource Common_Refresh}"
+                                            Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                            Command="{Binding RefreshAccessListsCommand}"
+                                            Padding="12,5" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{DynamicResource Mc_AccessLists_Title}" FontSize="15" FontWeight="Bold"
+                                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                                        <TextBlock Text="{DynamicResource Mc_AccessLists_Subtitle}" FontSize="12"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <TabControl Background="Transparent" BorderThickness="0">
+                                    <!-- Whitelist -->
+                                    <TabItem Header="{Binding WhitelistTabHeader}">
+                                        <StackPanel Margin="0,10,0,0">
+                                            <Grid Margin="0,0,0,10">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox Text="{Binding NewWhitelistPlayer, UpdateSourceTrigger=PropertyChanged}"
+                                                         Margin="0,0,10,0"
+                                                         ToolTip="{DynamicResource Mc_AccessLists_PlayerPlaceholder}" />
+                                                <Button Grid.Column="1" Content="{DynamicResource Mc_AccessLists_AddBtn}"
+                                                        Style="{StaticResource PrimaryButtonStyle}"
+                                                        Command="{Binding AddWhitelistPlayerCommand}"
+                                                        IsEnabled="{Binding IsAccessListBusy, Converter={StaticResource InvBool}}" />
+                                            </Grid>
+
+                                            <TextBlock Text="{DynamicResource Mc_AccessLists_EmptyWhitelist}"
+                                                       Foreground="{StaticResource TextMutedBrush}"
+                                                       Margin="4,8"
+                                                       Visibility="{Binding HasWhitelistEntries, Converter={StaticResource InvBoolToVis}}" />
+
+                                            <ListView ItemsSource="{Binding WhitelistEntries}"
+                                                      MaxHeight="220"
+                                                      Visibility="{Binding HasWhitelistEntries, Converter={StaticResource BoolToVis}}"
+                                                      Background="Transparent" BorderThickness="0"
+                                                      HorizontalContentAlignment="Stretch"
+                                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                                <ListView.ItemContainerStyle>
+                                                    <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}">
+                                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                                        <Setter Property="Padding" Value="10,6" />
+                                                    </Style>
+                                                </ListView.ItemContainerStyle>
+                                                <ListView.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                                                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                                                <TextBlock Text="{Binding Uuid}" FontFamily="Consolas" FontSize="11"
+                                                                           Foreground="{StaticResource TextMutedBrush}" />
+                                                            </StackPanel>
+                                                            <Button Grid.Column="1" Content="{DynamicResource Common_Remove}"
+                                                                    Style="{StaticResource DangerOutlineButtonStyle}"
+                                                                    Padding="10,4" VerticalAlignment="Center"
+                                                                    Command="{Binding DataContext.RemoveWhitelistPlayerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    CommandParameter="{Binding}" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ListView.ItemTemplate>
+                                            </ListView>
+                                        </StackPanel>
+                                    </TabItem>
+
+                                    <!-- Operators -->
+                                    <TabItem Header="{Binding OpsTabHeader}">
+                                        <StackPanel Margin="0,10,0,0">
+                                            <Grid Margin="0,0,0,10">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="72" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox Text="{Binding NewOpPlayer, UpdateSourceTrigger=PropertyChanged}"
+                                                         Margin="0,0,10,0"
+                                                         ToolTip="{DynamicResource Mc_AccessLists_PlayerPlaceholder}" />
+                                                <TextBlock Grid.Column="1" Text="{DynamicResource Mc_AccessLists_OpLevel}"
+                                                           Foreground="{StaticResource TextMutedBrush}" FontSize="12"
+                                                           VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                <ComboBox Grid.Column="2" ItemsSource="{Binding OpLevelOptions}"
+                                                          SelectedItem="{Binding NewOpLevel}"
+                                                          Margin="0,0,10,0" />
+                                                <Button Grid.Column="3" Content="{DynamicResource Mc_AccessLists_AddBtn}"
+                                                        Style="{StaticResource PrimaryButtonStyle}"
+                                                        Command="{Binding AddOpPlayerCommand}"
+                                                        IsEnabled="{Binding IsAccessListBusy, Converter={StaticResource InvBool}}" />
+                                            </Grid>
+
+                                            <TextBlock Text="{DynamicResource Mc_AccessLists_EmptyOps}"
+                                                       Foreground="{StaticResource TextMutedBrush}"
+                                                       Margin="4,8"
+                                                       Visibility="{Binding HasOpEntries, Converter={StaticResource InvBoolToVis}}" />
+
+                                            <ListView ItemsSource="{Binding OpEntries}"
+                                                      MaxHeight="220"
+                                                      Visibility="{Binding HasOpEntries, Converter={StaticResource BoolToVis}}"
+                                                      Background="Transparent" BorderThickness="0"
+                                                      HorizontalContentAlignment="Stretch"
+                                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                                <ListView.ItemContainerStyle>
+                                                    <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}">
+                                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                                        <Setter Property="Padding" Value="10,6" />
+                                                    </Style>
+                                                </ListView.ItemContainerStyle>
+                                                <ListView.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                                                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                                                <TextBlock Text="{Binding Uuid}" FontFamily="Consolas" FontSize="11"
+                                                                           Foreground="{StaticResource TextMutedBrush}" />
+                                                            </StackPanel>
+                                                            <Border Grid.Column="1" Background="#1E3A8A" CornerRadius="6"
+                                                                    Padding="8,2" Margin="0,0,10,0" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Level, StringFormat='Level {0}'}"
+                                                                           FontSize="11" FontWeight="SemiBold" Foreground="#BFDBFE" />
+                                                            </Border>
+                                                            <Button Grid.Column="2" Content="{DynamicResource Common_Remove}"
+                                                                    Style="{StaticResource DangerOutlineButtonStyle}"
+                                                                    Padding="10,4" VerticalAlignment="Center"
+                                                                    Command="{Binding DataContext.RemoveOpPlayerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    CommandParameter="{Binding}" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ListView.ItemTemplate>
+                                            </ListView>
+                                        </StackPanel>
+                                    </TabItem>
+
+                                    <!-- Bans -->
+                                    <TabItem Header="{Binding BansTabHeader}">
+                                        <StackPanel Margin="0,10,0,0">
+                                            <Grid Margin="0,0,0,10">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="1*" />
+                                                    <ColumnDefinition Width="10" />
+                                                    <ColumnDefinition Width="1.4*" />
+                                                    <ColumnDefinition Width="10" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox Grid.Column="0" Text="{Binding NewBanPlayer, UpdateSourceTrigger=PropertyChanged}"
+                                                         ToolTip="{DynamicResource Mc_AccessLists_PlayerPlaceholder}" />
+                                                <TextBox Grid.Column="2" Text="{Binding NewBanReason, UpdateSourceTrigger=PropertyChanged}"
+                                                         ToolTip="{DynamicResource Mc_AccessLists_BanReasonPlaceholder}" />
+                                                <Button Grid.Column="4" Content="{DynamicResource Mc_AccessLists_BanBtn}"
+                                                        Style="{StaticResource DangerButtonStyle}"
+                                                        Command="{Binding AddBannedPlayerCommand}"
+                                                        IsEnabled="{Binding IsAccessListBusy, Converter={StaticResource InvBool}}" />
+                                            </Grid>
+
+                                            <TextBlock Text="{DynamicResource Mc_AccessLists_EmptyBans}"
+                                                       Foreground="{StaticResource TextMutedBrush}"
+                                                       Margin="4,8"
+                                                       Visibility="{Binding HasBannedEntries, Converter={StaticResource InvBoolToVis}}" />
+
+                                            <ListView ItemsSource="{Binding BannedEntries}"
+                                                      MaxHeight="220"
+                                                      Visibility="{Binding HasBannedEntries, Converter={StaticResource BoolToVis}}"
+                                                      Background="Transparent" BorderThickness="0"
+                                                      HorizontalContentAlignment="Stretch"
+                                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                                <ListView.ItemContainerStyle>
+                                                    <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}">
+                                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                                        <Setter Property="Padding" Value="10,6" />
+                                                    </Style>
+                                                </ListView.ItemContainerStyle>
+                                                <ListView.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel Margin="0,0,10,0">
+                                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                                                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                                                <TextBlock Text="{Binding Reason}" FontSize="11.5"
+                                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                                           TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock Text="{Binding Uuid}" FontFamily="Consolas" FontSize="11"
+                                                                           Foreground="{StaticResource TextMutedBrush}" />
+                                                            </StackPanel>
+                                                            <Button Grid.Column="1" Content="{DynamicResource Mc_AccessLists_PardonBtn}"
+                                                                    Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                                                    Padding="10,4" VerticalAlignment="Center"
+                                                                    Command="{Binding DataContext.RemoveBannedPlayerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    CommandParameter="{Binding}" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ListView.ItemTemplate>
+                                            </ListView>
+                                        </StackPanel>
+                                    </TabItem>
+                                </TabControl>
+
+                                <TextBlock Text="{Binding AccessListStatusMessage}"
+                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}"
+                                           Margin="2,10,0,0"
+                                           Visibility="{Binding AccessListStatusMessage, Converter={StaticResource NullToVis}}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
             </TabItem>
         </TabControl>
     </Grid>

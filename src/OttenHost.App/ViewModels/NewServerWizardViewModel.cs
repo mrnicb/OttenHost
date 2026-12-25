@@ -7,6 +7,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OttenHost.Core.Games;
 using OttenHost.Core.Models;
+using OttenHost.Localization;
+using OttenHost.Services.Java;
 using OttenHost.Services.SteamCmd;
 using OttenHost.Views;
 
@@ -20,9 +22,15 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
     private SteamCmdProgress? _pendingInstallProgress;
     private int _installProgressFlushScheduled;
     private string? _activeInstallJobId;
+    private CancellationTokenSource? _mcVersionsCts;
+    private CancellationTokenSource? _mcBuildsCts;
 
     public IReadOnlyList<IGameDefinition> AvailableGames { get; }
+    public IReadOnlyList<MinecraftJvmPresetOption> JvmPresetOptions => MinecraftJvmPresets.All;
+    public IReadOnlyList<MinecraftLoaderType> AvailableMinecraftLoaders { get; } = Enum.GetValues<MinecraftLoaderType>();
     public ObservableCollection<string> AvailableMaps { get; } = [];
+    public ObservableCollection<string> AvailableMinecraftVersions { get; } = [];
+    public ObservableCollection<string> AvailableLoaderVersions { get; } = [];
     public ObservableCollection<ServerBlueprint> AvailableBlueprints { get; } = [];
     public ObservableCollection<string> InstallLogs { get; } = [];
 
@@ -42,6 +50,14 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
     [ObservableProperty] private int _reliablePort = 8888;
     [ObservableProperty] private string _steamBetaBranch = string.Empty;
     [ObservableProperty] private int _javaMajorVersion = 0;
+    [ObservableProperty] private string _jvmPreset = MinecraftJvmPresets.Default;
+    [ObservableProperty] private bool _installMinecraftLoaderNow;
+    [ObservableProperty] private MinecraftLoaderType _selectedMinecraftLoader = MinecraftLoaderType.Paper;
+    [ObservableProperty] private bool _includeMinecraftSnapshots;
+    [ObservableProperty] private string _selectedMinecraftVersion = string.Empty;
+    [ObservableProperty] private string _selectedLoaderVersion = string.Empty;
+    [ObservableProperty] private bool _isLoadingMinecraftVersions;
+    [ObservableProperty] private string _minecraftLoaderError = string.Empty;
     [ObservableProperty] private int _minRamMb = 2048;
     [ObservableProperty] private int _maxRamMb = 6144;
     [ObservableProperty] private bool _eulaAccepted = false;
@@ -144,6 +160,138 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
     public bool SupportsBetaBranch => SelectedGame.SupportsBetaBranch;
     public bool SupportsSatisfactoryApi => SelectedGame.SupportsSatisfactoryApi;
 
+    public string SelectedJvmPresetDescription =>
+        JvmPresetOptions.FirstOrDefault(p => string.Equals(p.Key, JvmPreset, StringComparison.OrdinalIgnoreCase))?.Description
+        ?? JvmPresetOptions[0].Description;
+
+    public bool IsLoaderBuildSelectionEnabled => SelectedMinecraftLoader != MinecraftLoaderType.Vanilla;
+    public bool HasMinecraftLoaderError => !string.IsNullOrWhiteSpace(MinecraftLoaderError);
+    public string MinecraftLoaderJavaHint =>
+        string.IsNullOrWhiteSpace(SelectedMinecraftVersion)
+            ? string.Empty
+            : Loc.Format("Mc_LoaderJavaHint", SelectedMinecraftLoader, SelectedMinecraftVersion,
+                MinecraftLoaderInspector.RecommendJavaMajorVersion(SelectedMinecraftVersion, SelectedMinecraftLoader.ToString()));
+
+    partial void OnJvmPresetChanged(string value) => OnPropertyChanged(nameof(SelectedJvmPresetDescription));
+    partial void OnMinecraftLoaderErrorChanged(string value) => OnPropertyChanged(nameof(HasMinecraftLoaderError));
+
+    partial void OnInstallMinecraftLoaderNowChanged(bool value)
+    {
+        if (value && SupportsJavaRuntime && AvailableMinecraftVersions.Count == 0)
+            _ = LoadMinecraftVersionsAsync();
+    }
+
+    partial void OnSelectedMinecraftLoaderChanged(MinecraftLoaderType value)
+    {
+        OnPropertyChanged(nameof(IsLoaderBuildSelectionEnabled));
+        OnPropertyChanged(nameof(MinecraftLoaderJavaHint));
+        if (InstallMinecraftLoaderNow && SupportsJavaRuntime)
+            _ = LoadMinecraftVersionsAsync();
+    }
+
+    partial void OnIncludeMinecraftSnapshotsChanged(bool value)
+    {
+        if (InstallMinecraftLoaderNow && SupportsJavaRuntime)
+            _ = LoadMinecraftVersionsAsync();
+    }
+
+    partial void OnSelectedMinecraftVersionChanged(string value)
+    {
+        OnPropertyChanged(nameof(MinecraftLoaderJavaHint));
+        if (InstallMinecraftLoaderNow && SupportsJavaRuntime)
+            _ = LoadMinecraftLoaderBuildsAsync();
+    }
+
+    [RelayCommand]
+    public async Task LoadMinecraftVersionsAsync()
+    {
+        if (!SupportsJavaRuntime)
+            return;
+
+        _mcVersionsCts?.Cancel();
+        _mcVersionsCts?.Dispose();
+        _mcVersionsCts = new CancellationTokenSource();
+        var ct = _mcVersionsCts.Token;
+
+        IsLoadingMinecraftVersions = true;
+        MinecraftLoaderError = string.Empty;
+        AvailableMinecraftVersions.Clear();
+        AvailableLoaderVersions.Clear();
+        SelectedLoaderVersion = string.Empty;
+
+        try
+        {
+            var versions = await _main.MinecraftLoaderInstaller.GetMinecraftVersionsAsync(
+                SelectedMinecraftLoader, IncludeMinecraftSnapshots, ct);
+            if (ct.IsCancellationRequested)
+                return;
+
+            foreach (var v in versions)
+                AvailableMinecraftVersions.Add(v);
+
+            if (AvailableMinecraftVersions.Count > 0)
+                SelectedMinecraftVersion = AvailableMinecraftVersions[0];
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded
+        }
+        catch (Exception ex)
+        {
+            MinecraftLoaderError = Loc.Format("Mc_LoaderOfflineError", ex.Message);
+        }
+        finally
+        {
+            if (!ct.IsCancellationRequested)
+                IsLoadingMinecraftVersions = false;
+        }
+    }
+
+    private async Task LoadMinecraftLoaderBuildsAsync()
+    {
+        if (string.IsNullOrWhiteSpace(SelectedMinecraftVersion))
+        {
+            AvailableLoaderVersions.Clear();
+            SelectedLoaderVersion = string.Empty;
+            return;
+        }
+
+        _mcBuildsCts?.Cancel();
+        _mcBuildsCts?.Dispose();
+        _mcBuildsCts = new CancellationTokenSource();
+        var ct = _mcBuildsCts.Token;
+
+        IsLoadingMinecraftVersions = true;
+        MinecraftLoaderError = string.Empty;
+        AvailableLoaderVersions.Clear();
+
+        try
+        {
+            var builds = await _main.MinecraftLoaderInstaller.GetLoaderVersionsAsync(
+                SelectedMinecraftLoader, SelectedMinecraftVersion, ct);
+            if (ct.IsCancellationRequested)
+                return;
+
+            foreach (var b in builds)
+                AvailableLoaderVersions.Add(b);
+
+            SelectedLoaderVersion = AvailableLoaderVersions.Count > 0 ? AvailableLoaderVersions[0] : string.Empty;
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded
+        }
+        catch (Exception ex)
+        {
+            MinecraftLoaderError = Loc.Format("Mc_LoaderOfflineError", ex.Message);
+        }
+        finally
+        {
+            if (!ct.IsCancellationRequested)
+                IsLoadingMinecraftVersions = false;
+        }
+    }
+
     public IReadOnlyList<ServerCardViewModel.JavaOptionItem> JavaVersionOptions { get; } =
     [
         new(0, "Auto (17 / 21 / 25 je nach MC-Version)"),
@@ -221,6 +369,7 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
             ReliablePort = ReliablePort,
             SteamBetaBranch = SteamBetaBranch.Trim(),
             JavaMajorVersion = JavaMajorVersion,
+            JvmPreset = MinecraftJvmPresets.Normalize(JvmPreset),
             MinRamMb = Math.Clamp(MinRamMb, 512, 131072),
             MaxRamMb = Math.Max(MinRamMb, Math.Clamp(MaxRamMb, 512, 131072)),
             EulaAccepted = EulaAccepted,
@@ -244,6 +393,24 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
 
         if (selectedBlueprint is not null && selectedGame.SupportsMods && !string.IsNullOrWhiteSpace(selectedBlueprint.ModIds))
             profile.Mods = selectedBlueprint.ModIds;
+
+        if (selectedGame.SupportsJavaRuntime && InstallMinecraftLoaderNow)
+        {
+            if (string.IsNullOrWhiteSpace(SelectedMinecraftVersion))
+            {
+                DarkMessageDialog.Show(
+                    string.IsNullOrWhiteSpace(MinecraftLoaderError)
+                        ? Loc.Get("Mc_LoaderLoadingVersions")
+                        : MinecraftLoaderError,
+                    Loc.Get("Mc_LoaderDialog_Header"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            await StartMinecraftLoaderBackgroundInstallAsync(profile, selectedGame, selectedBlueprint);
+            return;
+        }
 
         if (!InstallViaSteamCmdNow || !selectedGame.UsesSteamCmd)
         {
@@ -363,6 +530,127 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
             card.ActiveSteamCmdJobId = job.Id;
 
         await Task.CompletedTask;
+    }
+
+    private Task StartMinecraftLoaderBackgroundInstallAsync(
+        ServerProfile profile,
+        IGameDefinition selectedGame,
+        ServerBlueprint? selectedBlueprint)
+    {
+        var loader = SelectedMinecraftLoader;
+        var mcVersion = SelectedMinecraftVersion.Trim();
+        var loaderVersion = loader == MinecraftLoaderType.Vanilla ? "release" : SelectedLoaderVersion.Trim();
+
+        profile.MinecraftLoader = loader.ToString();
+        profile.MinecraftVersion = mcVersion;
+
+        var card = _main.AddProfile(profile);
+        _main.SelectServer(card);
+
+        IsInstalling = true;
+        IsInstallIndeterminate = true;
+        InstallProgress = 0;
+        InstallPercentDisplay = "…";
+        InstallStatusText = $"{loader} {mcVersion}...";
+        InstallLogs.Clear();
+
+        var uiDispatcher = Application.Current.Dispatcher;
+        string? jobId = null;
+        var job = _main.BackgroundTasks.StartJob($"Installiere {loader} {mcVersion} ({profile.Name})", "Minecraft", isCancellable: true, async (reporter, ct) =>
+        {
+            try
+            {
+                await uiDispatcher.InvokeAsync(() =>
+                {
+                    _main.ProcessManager.SetStatus(profile.Id, ServerStatus.Installing);
+                    card.BeginSteamCmdProgress(isInitialInstall: true, $"Installiere {loader} {mcVersion}...", jobId);
+                });
+
+                var progress = new DirectProgress<MinecraftInstallProgress>(p =>
+                {
+                    reporter.Report(p.Percent, $"{p.Stage}: {p.Message}", p.IsIndeterminate);
+                    var steamProgress = new SteamCmdProgress(p.Percent, p.Stage, p.Message, p.IsIndeterminate);
+                    card.ReportSteamCmdProgress(steamProgress);
+                    QueueWizardProgressUpdate(uiDispatcher, steamProgress);
+                });
+
+                var result = await _main.MinecraftLoaderInstaller.InstallLoaderAsync(
+                    profile.InstallDirectory,
+                    loader,
+                    mcVersion,
+                    loaderVersion,
+                    progress,
+                    line =>
+                    {
+                        _main.ProcessManager.AppendSystemLog(profile.Id, line, LogSource.System);
+                        QueueWizardInstallLog(uiDispatcher, line);
+                    },
+                    ct);
+
+                if (result.Success)
+                {
+                    profile.MinecraftLoader = result.Loader.ToString();
+                    profile.MinecraftVersion = result.MinecraftVersion;
+                    if (selectedBlueprint is not null)
+                        _main.BlueprintService.ApplyBlueprintToServer(selectedBlueprint, profile, selectedGame, createConfigFilesIfMissing: true);
+                    else
+                        _main.ProfileConfigSync.SyncProfileToConfigs(profile, selectedGame, createIfMissing: false);
+
+                    await uiDispatcher.InvokeAsync(() =>
+                    {
+                        card.NotifyMinecraftInfoChanged();
+                        card.ConfigEditor.LoadSelectedFile();
+                        _main.SaveProfiles();
+                        _main.ProcessManager.SetStatus(profile.Id, ServerStatus.Offline);
+                        card.EndSteamCmdProgress();
+                        IsInstalling = false;
+                        _main.ShowToast(Loc.Format("Mc_LoaderCompleteToast", result.Loader, result.MinecraftVersion, result.RecommendedJavaMajor));
+                        Completed?.Invoke(card);
+                    });
+                }
+                else
+                {
+                    await uiDispatcher.InvokeAsync(() =>
+                    {
+                        _main.ProcessManager.SetStatus(profile.Id, ServerStatus.Error, result.Message);
+                        card.EndSteamCmdProgress();
+                        IsInstalling = false;
+                        _main.ShowToast(result.Message);
+                    });
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                await uiDispatcher.InvokeAsync(() =>
+                {
+                    _main.ProcessManager.SetStatus(profile.Id, ServerStatus.Offline);
+                    card.EndSteamCmdProgress();
+                    IsInstalling = false;
+                    _main.ShowToast($"Installation von \"{profile.Name}\" abgebrochen (Profil bleibt erhalten).");
+                });
+            }
+            catch (Exception ex)
+            {
+                await uiDispatcher.InvokeAsync(() =>
+                {
+                    _main.ProcessManager.SetStatus(profile.Id, ServerStatus.Error, ex.Message);
+                    card.EndSteamCmdProgress();
+                    IsInstalling = false;
+                    _main.ShowToast($"Installation fehlgeschlagen: {ex.Message}");
+                });
+            }
+            finally
+            {
+                _activeInstallJobId = null;
+            }
+        });
+
+        jobId = job.Id;
+        _activeInstallJobId = job.Id;
+        if (card.IsSteamCmdBusy && string.IsNullOrWhiteSpace(card.ActiveSteamCmdJobId))
+            card.ActiveSteamCmdJobId = job.Id;
+
+        return Task.CompletedTask;
     }
 
     private void QueueWizardProgressUpdate(Dispatcher uiDispatcher, SteamCmdProgress progress)

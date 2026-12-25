@@ -3,6 +3,14 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-25
+
+### Hinzugefügt & Verbessert / Added & Improved
+- **Minecraft Spieler-Erkennung (0-Spieler-Fix):** `RemoteAdminRouter` nutzt nun primär den vollständigen TCP Server List Ping (SLP) mit RCON-Fallback für Spielerzahlen; `PlayerAdminService` unterstützt RCON mit SLP-Sample-Fallback sowie bereinigtem Parser für `§`-Farbcodes, ANSI-Sequenzen und Gruppen-Präfixe. `ServerProcessManager` verfolgt zusätzlich Join-/Leave-Ereignisse aus der Konsole (`GetTrackedConsolePlayers`, geschützt vor Chat-Spoofing) als Fallback im Monitoring-Tab.
+- **Minecraft Loader-Installer (NeoForge, Forge, Fabric, Paper, Purpur, Vanilla):** Neuer Dienst `MinecraftLoaderInstallerService` und dunkler Dialog `MinecraftLoaderInstallDialog` mit dynamischer Versions- und Build-Auswahl (inkl. optionalen Snapshots), Fortschrittsanzeige, Log-Ausgabe, Abbrechen-Funktion sowie automatischem `PreLoaderInstall`-Backup bei bestehenden Serverdateien. Ebenfalls direkt im `NewServerWizard` als Hintergrund-Installation verfügbar.
+- **Minecraft Zugriffslisten-Manager (Whitelist / OP / Bans):** Neuer Dienst `MinecraftAccessListService` mit atomarem JSON-Schreiben, Deduplizierung, Mojang-UUID-Lookup (mit Offline-UUID-v3-Fallback) und kompakter UI im Tab *Monitoring & Spieler* für `whitelist.json`, `ops.json` (Level 1–4) und `banned-players.json` inkl. Best-Effort-Live-Sync über RCON oder StdIn.
+- **JVM Performance-Presets (`MinecraftJvmPresets`):** Auswahl von `Standard`, `Aikar's Flags (G1GC)` (automatisch skaliert für `<12 GB` / `≥12 GB` RAM), `Generational ZGC` (Java 24+ ohne veraltetes Flag) und `Java 25 Compact Headers` (erzwingt Java 25) sowohl im `NewServerWizard` als auch in den Minecraft-Server-Einstellungen – inklusive Schutz vor doppelten oder widersprüchlichen GC-Flags in `user_jvm_args.txt`.
+
 ## [0.4.4] - 2026-12-19
 
 ### Hinzugefügt & Verbessert / Added & Improved

@@ -5,6 +5,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
 using OttenHost.Core.Models;
+using OttenHost.Localization;
+using OttenHost.Services.Java;
 using OttenHost.Services.Mods;
 using OttenHost.Services.RemoteAdmin;
 using OttenHost.Views;
@@ -82,6 +84,7 @@ public sealed partial class ServerCardViewModel
     private ModManagerService? _modManager;
     private Services.Telemetry.TelemetryHistoryService? _telemetryHistory;
     private PlayerAdminService? _playerAdmin;
+    private MinecraftAccessListService? _accessListService;
     private Func<AppSettings>? _getSettings;
 
     // Hybrid Mod-Manager state
@@ -110,6 +113,27 @@ public sealed partial class ServerCardViewModel
     [ObservableProperty] private string _lastPlayerRefreshDisplay = "Noch nicht abgefragt";
     [ObservableProperty] private bool _hasOnlinePlayers;
 
+    // Minecraft Access Lists (whitelist.json, ops.json, banned-players.json)
+    public ObservableCollection<MinecraftWhitelistEntry> WhitelistEntries { get; } = [];
+    public ObservableCollection<MinecraftOpEntry> OpEntries { get; } = [];
+    public ObservableCollection<MinecraftBannedPlayerEntry> BannedEntries { get; } = [];
+    public IReadOnlyList<int> OpLevelOptions { get; } = [1, 2, 3, 4];
+
+    [ObservableProperty] private string _newWhitelistPlayer = string.Empty;
+    [ObservableProperty] private string _newOpPlayer = string.Empty;
+    [ObservableProperty] private int _newOpLevel = 4;
+    [ObservableProperty] private string _newBanPlayer = string.Empty;
+    [ObservableProperty] private string _newBanReason = string.Empty;
+    [ObservableProperty] private string _accessListStatusMessage = string.Empty;
+    [ObservableProperty] private bool _isAccessListBusy;
+
+    public bool HasWhitelistEntries => WhitelistEntries.Count > 0;
+    public bool HasOpEntries => OpEntries.Count > 0;
+    public bool HasBannedEntries => BannedEntries.Count > 0;
+    public string WhitelistTabHeader => Loc.Format("Mc_AccessLists_TabWhitelist", WhitelistEntries.Count);
+    public string OpsTabHeader => Loc.Format("Mc_AccessLists_TabOps", OpEntries.Count);
+    public string BansTabHeader => Loc.Format("Mc_AccessLists_TabBans", BannedEntries.Count);
+
     public bool ShowModsTab => SupportsMods || SupportsJavaRuntime;
 
     // Weekday toggles for Restart Schedule (empty AllowedDays = all days enabled in UI)
@@ -134,17 +158,22 @@ public sealed partial class ServerCardViewModel
         ModManagerService? modManager,
         Services.Telemetry.TelemetryHistoryService? telemetryHistory,
         PlayerAdminService? playerAdmin,
-        Func<AppSettings>? getSettings)
+        Func<AppSettings>? getSettings,
+        MinecraftAccessListService? accessListService = null)
     {
         _modManager = modManager;
         _telemetryHistory = telemetryHistory;
         _playerAdmin = playerAdmin;
         _getSettings = getSettings;
+        _accessListService = accessListService;
 
         if (SupportsMods)
             ReloadAsaModItemsFromProfile();
         if (SupportsJavaRuntime)
+        {
             RefreshMinecraftMods();
+            RefreshAccessLists();
+        }
 
         RefreshTelemetryHistoryDisplay();
     }
@@ -569,6 +598,18 @@ public sealed partial class ServerCardViewModel
         try
         {
             var players = await _playerAdmin.GetOnlinePlayersAsync(Profile, Game).ConfigureAwait(false);
+            var usedConsoleFallback = false;
+
+            if (players.Count == 0 && SupportsJavaRuntime && IsRunningOrStarting)
+            {
+                var consolePlayers = _processManager.GetTrackedConsolePlayers(Profile.Id);
+                if (consolePlayers.Count > 0)
+                {
+                    players = consolePlayers.ToList();
+                    usedConsoleFallback = true;
+                }
+            }
+
             await _dispatcher.InvokeAsync(() =>
             {
                 OnlinePlayers.Clear();
@@ -577,11 +618,32 @@ public sealed partial class ServerCardViewModel
 
                 HasOnlinePlayers = OnlinePlayers.Count > 0;
                 PlayerCount = OnlinePlayers.Count;
-                LastPlayerRefreshDisplay = $"Aktualisiert: {DateTime.Now:HH:mm:ss} ({OnlinePlayers.Count} Spieler)";
+                LastPlayerRefreshDisplay = usedConsoleFallback
+                    ? Loc.Format("Mc_Players_ConsoleFallback", DateTime.Now.ToString("HH:mm:ss"), OnlinePlayers.Count)
+                    : $"Aktualisiert: {DateTime.Now:HH:mm:ss} ({OnlinePlayers.Count} Spieler)";
             });
         }
         catch (Exception ex)
         {
+            if (SupportsJavaRuntime && IsRunningOrStarting)
+            {
+                var consolePlayers = _processManager.GetTrackedConsolePlayers(Profile.Id);
+                if (consolePlayers.Count > 0)
+                {
+                    await _dispatcher.InvokeAsync(() =>
+                    {
+                        OnlinePlayers.Clear();
+                        foreach (var p in consolePlayers)
+                            OnlinePlayers.Add(p);
+
+                        HasOnlinePlayers = true;
+                        PlayerCount = OnlinePlayers.Count;
+                        LastPlayerRefreshDisplay = Loc.Format("Mc_Players_ConsoleFallback", DateTime.Now.ToString("HH:mm:ss"), OnlinePlayers.Count);
+                    });
+                    return;
+                }
+            }
+
             await _dispatcher.InvokeAsync(() =>
             {
                 LastPlayerRefreshDisplay = $"Abfrage fehlgeschlagen: {ex.Message}";
@@ -674,4 +736,230 @@ public sealed partial class ServerCardViewModel
 
     [RelayCommand]
     public Task SendGlobalBroadcastAsync() => SendPlayerMessageAsync(null);
+
+    // --- Minecraft Access Lists (whitelist.json / ops.json / banned-players.json) ---
+
+    [RelayCommand]
+    public void RefreshAccessLists()
+    {
+        if (!SupportsJavaRuntime || _accessListService is null || string.IsNullOrWhiteSpace(Profile.InstallDirectory))
+            return;
+
+        WhitelistEntries.Clear();
+        foreach (var entry in _accessListService.ReadWhitelist(Profile.InstallDirectory))
+            WhitelistEntries.Add(entry);
+
+        OpEntries.Clear();
+        foreach (var entry in _accessListService.ReadOps(Profile.InstallDirectory))
+            OpEntries.Add(entry);
+
+        BannedEntries.Clear();
+        foreach (var entry in _accessListService.ReadBannedPlayers(Profile.InstallDirectory))
+            BannedEntries.Add(entry);
+
+        NotifyAccessListMetadata();
+    }
+
+    private void NotifyAccessListMetadata()
+    {
+        OnPropertyChanged(nameof(HasWhitelistEntries));
+        OnPropertyChanged(nameof(HasOpEntries));
+        OnPropertyChanged(nameof(HasBannedEntries));
+        OnPropertyChanged(nameof(WhitelistTabHeader));
+        OnPropertyChanged(nameof(OpsTabHeader));
+        OnPropertyChanged(nameof(BansTabHeader));
+    }
+
+    [RelayCommand]
+    public async Task AddWhitelistPlayerAsync()
+    {
+        if (_accessListService is null || string.IsNullOrWhiteSpace(NewWhitelistPlayer) || string.IsNullOrWhiteSpace(Profile.InstallDirectory))
+            return;
+
+        var name = NewWhitelistPlayer.Trim();
+        IsAccessListBusy = true;
+        try
+        {
+            await _accessListService.AddWhitelistAsync(Profile.InstallDirectory, name).ConfigureAwait(false);
+            var syncMsg = await TrySyncAccessListLiveAsync("whitelist-add", name).ConfigureAwait(false);
+            await _dispatcher.InvokeAsync(() =>
+            {
+                NewWhitelistPlayer = string.Empty;
+                RefreshAccessLists();
+                AccessListStatusMessage = syncMsg;
+            });
+        }
+        catch (Exception ex)
+        {
+            await _dispatcher.InvokeAsync(() =>
+                DarkMessageDialog.Show($"Whitelist-Fehler:\n{ex.Message}", Loc.Get("Mc_AccessLists_Title"), MessageBoxButton.OK, MessageBoxImage.Error));
+        }
+        finally
+        {
+            await _dispatcher.InvokeAsync(() => IsAccessListBusy = false);
+        }
+    }
+
+    [RelayCommand]
+    public async Task RemoveWhitelistPlayerAsync(MinecraftWhitelistEntry? entry)
+    {
+        if (entry is null || _accessListService is null || string.IsNullOrWhiteSpace(Profile.InstallDirectory))
+            return;
+
+        try
+        {
+            _accessListService.RemoveWhitelist(Profile.InstallDirectory, entry.Name);
+            var syncMsg = await TrySyncAccessListLiveAsync("whitelist-remove", entry.Name).ConfigureAwait(false);
+            await _dispatcher.InvokeAsync(() =>
+            {
+                RefreshAccessLists();
+                AccessListStatusMessage = syncMsg;
+            });
+        }
+        catch (Exception ex)
+        {
+            await _dispatcher.InvokeAsync(() =>
+                DarkMessageDialog.Show($"Whitelist-Fehler:\n{ex.Message}", Loc.Get("Mc_AccessLists_Title"), MessageBoxButton.OK, MessageBoxImage.Error));
+        }
+    }
+
+    [RelayCommand]
+    public async Task AddOpPlayerAsync()
+    {
+        if (_accessListService is null || string.IsNullOrWhiteSpace(NewOpPlayer) || string.IsNullOrWhiteSpace(Profile.InstallDirectory))
+            return;
+
+        var name = NewOpPlayer.Trim();
+        var level = Math.Clamp(NewOpLevel, 1, 4);
+        IsAccessListBusy = true;
+        try
+        {
+            await _accessListService.AddOpAsync(Profile.InstallDirectory, name, level).ConfigureAwait(false);
+            var syncMsg = await TrySyncAccessListLiveAsync("op", name).ConfigureAwait(false);
+            await _dispatcher.InvokeAsync(() =>
+            {
+                NewOpPlayer = string.Empty;
+                RefreshAccessLists();
+                AccessListStatusMessage = syncMsg;
+            });
+        }
+        catch (Exception ex)
+        {
+            await _dispatcher.InvokeAsync(() =>
+                DarkMessageDialog.Show($"OP-Fehler:\n{ex.Message}", Loc.Get("Mc_AccessLists_Title"), MessageBoxButton.OK, MessageBoxImage.Error));
+        }
+        finally
+        {
+            await _dispatcher.InvokeAsync(() => IsAccessListBusy = false);
+        }
+    }
+
+    [RelayCommand]
+    public async Task RemoveOpPlayerAsync(MinecraftOpEntry? entry)
+    {
+        if (entry is null || _accessListService is null || string.IsNullOrWhiteSpace(Profile.InstallDirectory))
+            return;
+
+        try
+        {
+            _accessListService.RemoveOp(Profile.InstallDirectory, entry.Name);
+            var syncMsg = await TrySyncAccessListLiveAsync("deop", entry.Name).ConfigureAwait(false);
+            await _dispatcher.InvokeAsync(() =>
+            {
+                RefreshAccessLists();
+                AccessListStatusMessage = syncMsg;
+            });
+        }
+        catch (Exception ex)
+        {
+            await _dispatcher.InvokeAsync(() =>
+                DarkMessageDialog.Show($"OP-Fehler:\n{ex.Message}", Loc.Get("Mc_AccessLists_Title"), MessageBoxButton.OK, MessageBoxImage.Error));
+        }
+    }
+
+    [RelayCommand]
+    public async Task AddBannedPlayerAsync()
+    {
+        if (_accessListService is null || string.IsNullOrWhiteSpace(NewBanPlayer) || string.IsNullOrWhiteSpace(Profile.InstallDirectory))
+            return;
+
+        var name = NewBanPlayer.Trim();
+        var reason = string.IsNullOrWhiteSpace(NewBanReason) ? "Banned by an operator." : NewBanReason.Trim();
+        IsAccessListBusy = true;
+        try
+        {
+            await _accessListService.AddBanAsync(Profile.InstallDirectory, name, reason).ConfigureAwait(false);
+            var syncMsg = await TrySyncAccessListLiveAsync("ban", name, reason).ConfigureAwait(false);
+            await _dispatcher.InvokeAsync(() =>
+            {
+                NewBanPlayer = string.Empty;
+                NewBanReason = string.Empty;
+                RefreshAccessLists();
+                AccessListStatusMessage = syncMsg;
+            });
+        }
+        catch (Exception ex)
+        {
+            await _dispatcher.InvokeAsync(() =>
+                DarkMessageDialog.Show($"Ban-Fehler:\n{ex.Message}", Loc.Get("Mc_AccessLists_Title"), MessageBoxButton.OK, MessageBoxImage.Error));
+        }
+        finally
+        {
+            await _dispatcher.InvokeAsync(() => IsAccessListBusy = false);
+        }
+    }
+
+    [RelayCommand]
+    public async Task RemoveBannedPlayerAsync(MinecraftBannedPlayerEntry? entry)
+    {
+        if (entry is null || _accessListService is null || string.IsNullOrWhiteSpace(Profile.InstallDirectory))
+            return;
+
+        try
+        {
+            _accessListService.RemoveBan(Profile.InstallDirectory, entry.Name);
+            var syncMsg = await TrySyncAccessListLiveAsync("pardon", entry.Name).ConfigureAwait(false);
+            await _dispatcher.InvokeAsync(() =>
+            {
+                RefreshAccessLists();
+                AccessListStatusMessage = syncMsg;
+            });
+        }
+        catch (Exception ex)
+        {
+            await _dispatcher.InvokeAsync(() =>
+                DarkMessageDialog.Show($"Entbannen fehlgeschlagen:\n{ex.Message}", Loc.Get("Mc_AccessLists_Title"), MessageBoxButton.OK, MessageBoxImage.Error));
+        }
+    }
+
+    private async Task<string> TrySyncAccessListLiveAsync(string action, string? playerName = null, string? reason = null)
+    {
+        if (!IsRunningOrStarting)
+            return Loc.Get("Mc_AccessLists_SyncSaved");
+
+        var cmd = MinecraftAccessListService.GetReloadCommand(action, playerName, reason);
+
+        if (_remoteAdmin.IsConfigured(Profile, Game))
+        {
+            try
+            {
+                await _remoteAdmin.ExecuteCommandAsync(Profile, Game, cmd).ConfigureAwait(false);
+                _processManager.AppendSystemLog(Profile.Id, $"Live-Sync: {cmd}", LogSource.Rcon);
+                return Loc.Format("Mc_AccessLists_SyncRcon", cmd);
+            }
+            catch
+            {
+                // Fall back to StandardInput
+            }
+        }
+
+        var sentViaStdIn = await _processManager.TrySendConsoleCommandAsync(Profile.Id, cmd).ConfigureAwait(false);
+        if (sentViaStdIn)
+        {
+            _processManager.AppendSystemLog(Profile.Id, $"Live-Sync (StdIn): {cmd}", LogSource.System);
+            return Loc.Format("Mc_AccessLists_SyncStdIn", cmd);
+        }
+
+        return Loc.Get("Mc_AccessLists_SyncPending");
+    }
 }

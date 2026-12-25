@@ -178,6 +178,8 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     public WindowsAutostartService AutostartService { get; } = new();
     public JavaRuntimeService JavaRuntime { get; }
     public MinecraftMigrationService MinecraftMigration { get; }
+    public MinecraftLoaderInstallerService MinecraftLoaderInstaller { get; }
+    public MinecraftAccessListService MinecraftAccessList { get; }
 
     private readonly Dispatcher _dispatcher;
     private readonly bool _recoveredSettingsFromBackup;
@@ -357,6 +359,8 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         ConfigService = new ConfigFileService();
         ProfileConfigSync = new ProfileConfigSyncService(ConfigService);
         MinecraftMigration = new MinecraftMigrationService(ConfigService, ProfileConfigSync);
+        MinecraftLoaderInstaller = new MinecraftLoaderInstallerService(JavaRuntime);
+        MinecraftAccessList = new MinecraftAccessListService();
 
         Registry = new GameDefinitionRegistry(
             Paths.CustomGamesDir,
@@ -1254,7 +1258,9 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
             {
                 ApplyDashboardTabFilter();
                 RebuildServerGroups();
-            });
+            },
+            openMinecraftLoaderInstall: OpenMinecraftLoaderInstallForServer,
+            minecraftAccessList: MinecraftAccessList);
 
         return cardRef;
     }
@@ -1272,6 +1278,42 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         BlueprintService.SaveBlueprint(bp);
         Blueprints.Refresh();
         ShowToast($"Blueprint \"{bp.Name}\" gespeichert.");
+    }
+
+    public void OpenMinecraftLoaderInstallForServer(ServerCardViewModel targetServer)
+    {
+        if (targetServer.IsRunningOrStarting)
+        {
+            DarkMessageDialog.Show(
+                Loc.Get("Mc_LoaderRunningWarning"),
+                Loc.Get("Mc_LoaderDialog_Header"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        var dlg = new MinecraftLoaderInstallDialog(
+            targetServer.Profile,
+            targetServer.Game,
+            MinecraftLoaderInstaller,
+            BackupService,
+            isServerRunning: () => targetServer.IsRunningOrStarting,
+            onInstalled: result =>
+            {
+                targetServer.Profile.MinecraftLoader = result.Loader.ToString();
+                targetServer.Profile.MinecraftVersion = result.MinecraftVersion;
+                targetServer.PersistProfileOnly();
+                targetServer.NotifyMinecraftInfoChanged();
+                targetServer.ConfigEditor.LoadSelectedFile();
+                targetServer.RefreshBackups();
+                RefreshAllBackups();
+                ShowToast(Loc.Format("Mc_LoaderCompleteToast", result.Loader, result.MinecraftVersion, result.RecommendedJavaMajor));
+            })
+        {
+            Owner = Application.Current.MainWindow
+        };
+
+        dlg.ShowDialog();
     }
 
     public void OpenMinecraftMigrationForServer(ServerCardViewModel targetServer)
@@ -2665,5 +2707,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         HangWatchdog.Dispose();
         DiscordBot.Dispose();
         ProcessManager.Dispose();
+        MinecraftLoaderInstaller.Dispose();
+        MinecraftAccessList.Dispose();
     }
 }

@@ -39,6 +39,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
     private readonly WindowsFirewallService? _firewallService;
     private readonly JavaRuntimeService? _javaRuntime;
     private readonly Action<ServerCardViewModel>? _openMinecraftMigration;
+    private readonly Action<ServerCardViewModel>? _openMinecraftLoaderInstall;
     private readonly Action? _onPinChanged;
     private readonly ConcurrentQueue<LogLine> _pendingLogs = new();
     private int _logFlushScheduled;
@@ -55,7 +56,28 @@ public sealed partial class ServerCardViewModel : ObservableObject
         new(21, "Java 21 LTS (MC 1.20.5 – 1.21.11)"),
         new(25, "Java 25 LTS (MC 26.1+ / ATM11)")
     ];
+    public IReadOnlyList<MinecraftJvmPresetOption> JvmPresetOptions => MinecraftJvmPresets.All;
     public IReadOnlyList<string> SteamBranchOptions { get; } = ["", "experimental"];
+
+    public string SelectedJvmPreset
+    {
+        get => MinecraftJvmPresets.Normalize(Profile.JvmPreset);
+        set
+        {
+            var normalized = MinecraftJvmPresets.Normalize(value);
+            if (!string.Equals(Profile.JvmPreset, normalized, StringComparison.Ordinal))
+            {
+                Profile.JvmPreset = normalized;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(SelectedJvmPresetDescription));
+                MarkProfileDirty();
+            }
+        }
+    }
+
+    public string SelectedJvmPresetDescription =>
+        JvmPresetOptions.FirstOrDefault(p => string.Equals(p.Key, SelectedJvmPreset, StringComparison.OrdinalIgnoreCase))?.Description
+        ?? JvmPresetOptions[0].Description;
 
     public ServerProfile Profile { get; }
     public IGameDefinition Game { get; }
@@ -85,7 +107,13 @@ public sealed partial class ServerCardViewModel : ObservableObject
     public bool CanCancelSteamCmdJob => IsSteamCmdBusy && !string.IsNullOrWhiteSpace(ActiveSteamCmdJobId);
     public bool SecretNeedsReentry => Profile.SecretNeedsReentry;
 
-    public void NotifyStatusLocalized() => OnPropertyChanged(nameof(Status));
+    public void NotifyStatusLocalized()
+    {
+        OnPropertyChanged(nameof(Status));
+        OnPropertyChanged(nameof(WhitelistTabHeader));
+        OnPropertyChanged(nameof(OpsTabHeader));
+        OnPropertyChanged(nameof(BansTabHeader));
+    }
 
     [ObservableProperty] private string _logFilter = string.Empty;
     [ObservableProperty] private bool _autoScrollLogs = true;
@@ -259,7 +287,9 @@ public sealed partial class ServerCardViewModel : ObservableObject
         PlayerAdminService? playerAdmin = null,
         Func<AppSettings>? getSettings = null,
         bool skipInitialBackupLoad = false,
-        Action? onPinChanged = null)
+        Action? onPinChanged = null,
+        Action<ServerCardViewModel>? openMinecraftLoaderInstall = null,
+        MinecraftAccessListService? minecraftAccessList = null)
     {
         Profile = profile;
         Game = game;
@@ -281,6 +311,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
         _firewallService = firewallService;
         _javaRuntime = javaRuntime;
         _openMinecraftMigration = openMinecraftMigration;
+        _openMinecraftLoaderInstall = openMinecraftLoaderInstall;
         _onPinChanged = onPinChanged;
 
         _validateNextUpdate = profile.ValidateOnUpdate;
@@ -291,7 +322,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
         foreach (var existing in _processManager.GetLogs(profile.Id))
             AddLogInternal(existing);
 
-        InitializeModsAndTelemetryServices(modManager, telemetryHistory, playerAdmin, getSettings);
+        InitializeModsAndTelemetryServices(modManager, telemetryHistory, playerAdmin, getSettings, minecraftAccessList);
     }
 
     partial void OnLogFilterChanged(string value) => RebuildFilteredLogs();
@@ -994,6 +1025,23 @@ public sealed partial class ServerCardViewModel : ObservableObject
     public void OpenMinecraftMigration()
     {
         _openMinecraftMigration?.Invoke(this);
+    }
+
+    [RelayCommand]
+    public void OpenMinecraftLoaderInstall()
+    {
+        _openMinecraftLoaderInstall?.Invoke(this);
+    }
+
+    public void NotifyMinecraftInfoChanged()
+    {
+        OnPropertyChanged(nameof(Profile));
+        OnPropertyChanged(nameof(MinecraftLoaderInfoDisplay));
+        OnPropertyChanged(nameof(RecommendedJavaDisplay));
+        OnPropertyChanged(nameof(SelectedJvmPreset));
+        OnPropertyChanged(nameof(SelectedJvmPresetDescription));
+        RefreshMinecraftMods();
+        RefreshAccessLists();
     }
 
     [RelayCommand]

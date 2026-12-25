@@ -278,4 +278,55 @@
     <sys:String x:Key="Clusters_SyncBpLabel">ASA-Blueprint auf alle aktiven Server im Cluster anwenden</sys:String>
     <sys:String x:Key="Clusters_SyncBpBtn">Blueprint auf Cluster anwenden (.bak)</sys:String>
     <sys:String x:Key="Clusters_SelectHint">Wähle links einen Cluster aus oder erstelle einen neuen ASA-Cluster.</sys:String>
+
+    <!-- Minecraft JVM Presets & Loader Installer -->
+    <sys:String x:Key="Mc_JvmPresetLabel">JVM Performance-Preset</sys:String>
+    <sys:String x:Key="Mc_JvmPresetTooltip">Wählt optimierte GC-Flags für den Start (doppelte oder widersprüchliche GC-Flags in user_jvm_args.txt werden automatisch übersprungen).</sys:String>
+    <sys:String x:Key="Mc_InstallUpdateLoader">Loader installieren / updaten…</sys:String>
+    <sys:String x:Key="Mc_InstallUpdateLoader_Tip">Lädt und installiert NeoForge, Forge, Fabric, Paper, Purpur oder Vanilla direkt in diesen Serverordner (automatisches PreLoaderInstall-Backup bei vorhandenen Dateien).</sys:String>
+    <sys:String x:Key="Mc_LoaderDialog_Title">Minecraft-Loader installieren / updaten – OttenHost</sys:String>
+    <sys:String x:Key="Mc_LoaderDialog_Header">Minecraft-Loader-Installer</sys:String>
+    <sys:String x:Key="Mc_LoaderDialog_Subtitle">Wähle Loader, Minecraft-Version und Build aus, um den Server direkt im Verzeichnis einzurichten.</sys:String>
+    <sys:String x:Key="Mc_LoaderLabel">Loader</sys:String>
+    <sys:String x:Key="Mc_VersionLabel">Minecraft-Version</sys:String>
+    <sys:String x:Key="Mc_BuildLabel">Loader- / Build-Version</sys:String>
+    <sys:String x:Key="Mc_IncludeSnapshots">Snapshots / Pre-Releases anzeigen</sys:String>
+    <sys:String x:Key="Mc_ReloadVersions">Neu laden</sys:String>
+    <sys:String x:Key="Mc_PreBackupOption">Automatisches PreLoaderInstall-Backup erstellen (vorhandene Dateien erkannt)</sys:String>
+    <sys:String x:Key="Mc_PreBackupNote">Automatisches Backup vor Installation von {0} {1}</sys:String>
+    <sys:String x:Key="Mc_LoaderInstallBtn">Loader installieren</sys:String>
+    <sys:String x:Key="Mc_LoaderCloseBtn">Schließen</sys:String>
+    <sys:String x:Key="Mc_LoaderCancelBtn">Installation abbrechen</sys:String>
+    <sys:String x:Key="Mc_LoaderCancelledLog">Installation abgebrochen.</sys:String>
+    <sys:String x:Key="Mc_LoaderLoadingVersions">Lade Versionen…</sys:String>
+    <sys:String x:Key="Mc_LoaderOfflineError">Versionen konnten nicht geladen werden (offline oder API nicht erreichbar): {0}</sys:String>
+    <sys:String x:Key="Mc_LoaderRunningWarning">Bitte stoppe den Minecraft-Server zuerst, bevor ein Loader installiert oder aktualisiert wird.</sys:String>
+    <sys:String x:Key="Mc_LoaderCancelConfirm">Es läuft gerade eine Loader-Installation. Wirklich abbrechen und Fenster schließen?</sys:String>
+    <sys:String x:Key="Mc_LoaderBackupStage">Erstelle PreLoaderInstall-Backup…</sys:String>
+    <sys:String x:Key="Mc_LoaderCompleteToast">Loader installiert: {0} {1} (Empfohlen: Java {2}).</sys:String>
+    <sys:String x:Key="Mc_LoaderJavaHint">Empfohlene Laufzeit für {0} {1}: Java {2}</sys:String>
+    <sys:String x:Key="Mc_Wizard_InstallLoaderNow">Minecraft-Loader jetzt installieren (läuft im Hintergrund)</sys:String>
+    <sys:String x:Key="Mc_Wizard_LoaderBgHint">Das Profil wurde bereits angelegt. Du kannst dieses Fenster schließen – die Loader-Installation läuft im Hintergrund weiter.</sys:String>
+
+    <!-- Minecraft Access Lists -->
+    <sys:String x:Key="Mc_AccessLists_Title">Zugriffslisten (Whitelist / OP / Bans)</sys:String>
+    <sys:String x:Key="Mc_AccessLists_Subtitle">Bearbeitet whitelist.json, ops.json und banned-players.json atomar inkl. automatischer Mojang-/Offline-UUID-Auflösung.</sys:String>
+    <sys:String x:Key="Mc_AccessLists_TabWhitelist">Whitelist ({0})</sys:String>
+    <sys:String x:Key="Mc_AccessLists_TabOps">Operatoren ({0})</sys:String>
+    <sys:String x:Key="Mc_AccessLists_TabBans">Bans ({0})</sys:String>
+    <sys:String x:Key="Mc_AccessLists_PlayerPlaceholder">Spielername</sys:String>
+    <sys:String x:Key="Mc_AccessLists_OpLevel">Level</sys:String>
+    <sys:String x:Key="Mc_AccessLists_BanReasonPlaceholder">Grund (optional)</sys:String>
+    <sys:String x:Key="Mc_AccessLists_AddBtn">Hinzufügen</sys:String>
+    <sys:String x:Key="Mc_AccessLists_BanBtn">Bannen</sys:String>
+    <sys:String x:Key="Mc_AccessLists_PardonBtn">Entbannen</sys:String>
+    <sys:String x:Key="Mc_AccessLists_EmptyWhitelist">Keine Einträge in whitelist.json.</sys:String>
+    <sys:String x:Key="Mc_AccessLists_EmptyOps">Keine Einträge in ops.json.</sys:String>
+    <sys:String x:Key="Mc_AccessLists_EmptyBans">Keine Einträge in banned-players.json.</sys:String>
+    <sys:String x:Key="Mc_AccessLists_SyncSaved">Lokal gespeichert (Server ist offline).</sys:String>
+    <sys:String x:Key="Mc_AccessLists_SyncRcon">Gespeichert &amp; live via RCON synchronisiert ({0}).</sys:String>
+    <sys:String x:Key="Mc_AccessLists_SyncStdIn">Gespeichert &amp; live via Konsole synchronisiert ({0}).</sys:String>
+    <sys:String x:Key="Mc_AccessLists_SyncPending">Lokal gespeichert (Live-Sync nicht erreichbar – aktiv nach Reload/Neustart).</sys:String>
+    <sys:String x:Key="Mc_AccessLists_LevelPrefix">Level {0}</sys:String>
+    <sys:String x:Key="Mc_Players_ConsoleFallback">Aktualisiert: {0} ({1} Spieler via Konsolen-Tracking)</sys:String>
 </ResourceDictionary>

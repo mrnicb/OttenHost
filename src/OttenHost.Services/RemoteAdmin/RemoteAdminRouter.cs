@@ -9,7 +9,7 @@ namespace OttenHost.Services.RemoteAdmin;
 public sealed record WatchdogPingResult(bool IsSupported, bool IsResponsive, string Reason);
 
 public sealed record MinecraftStatusResult(
-    int OnlinePlayers,
+    int? OnlinePlayers,
     int MaxPlayers,
     string? VersionName,
     IReadOnlyList<OnlinePlayerInfo> SamplePlayers);
@@ -79,8 +79,8 @@ public sealed class RemoteAdminRouter : IDisposable
         if (string.Equals(game.Id, "minecraft", StringComparison.OrdinalIgnoreCase) && profile.GamePort > 0)
         {
             var status = await QueryMinecraftStatusAsync("127.0.0.1", profile.GamePort, 3, cancellationToken).ConfigureAwait(false);
-            if (status is not null)
-                return status.OnlinePlayers;
+            if (status?.OnlinePlayers is { } onlineCount)
+                return onlineCount;
         }
 
         var listCmd = game.GetPlayerListCommand();
@@ -278,52 +278,56 @@ public sealed class RemoteAdminRouter : IDisposable
             if (root.ValueKind != JsonValueKind.Object)
                 return null;
 
-            if (!root.TryGetProperty("players", out var playersEl) ||
-                playersEl.ValueKind != JsonValueKind.Object ||
-                !playersEl.TryGetProperty("online", out var onlineEl) ||
-                !onlineEl.TryGetInt32(out var onlinePlayers))
-            {
+            var hasVersion = root.TryGetProperty("version", out var versionEl) && versionEl.ValueKind == JsonValueKind.Object;
+            var hasPlayers = root.TryGetProperty("players", out var playersEl) && playersEl.ValueKind == JsonValueKind.Object;
+            if (!hasVersion && !hasPlayers)
                 return null;
+
+            int? onlinePlayers = null;
+            var maxPlayers = 0;
+            var samplePlayers = new List<OnlinePlayerInfo>();
+
+            if (hasPlayers)
+            {
+                if (playersEl.TryGetProperty("online", out var onlineEl) && onlineEl.TryGetInt32(out var onlineVal))
+                    onlinePlayers = onlineVal;
+
+                if (playersEl.TryGetProperty("max", out var maxEl) && maxEl.TryGetInt32(out var maxVal))
+                    maxPlayers = maxVal;
+
+                if (playersEl.TryGetProperty("sample", out var sampleEl) && sampleEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var item in sampleEl.EnumerateArray())
+                    {
+                        if (item.ValueKind != JsonValueKind.Object)
+                            continue;
+
+                        var name = item.TryGetProperty("name", out var nameEl) && nameEl.ValueKind == JsonValueKind.String
+                            ? nameEl.GetString()?.Trim()
+                            : null;
+                        if (string.IsNullOrWhiteSpace(name))
+                            continue;
+
+                        var id = item.TryGetProperty("id", out var idEl) && idEl.ValueKind == JsonValueKind.String
+                            ? idEl.GetString()?.Trim() ?? string.Empty
+                            : string.Empty;
+
+                        samplePlayers.Add(new OnlinePlayerInfo
+                        {
+                            Name = name,
+                            PlayerId = string.IsNullOrWhiteSpace(id) ? name : id,
+                            Details = "Minecraft Server-Ping"
+                        });
+                    }
+                }
             }
 
-            var maxPlayers = playersEl.TryGetProperty("max", out var maxEl) && maxEl.TryGetInt32(out var maxVal)
-                ? maxVal
-                : 0;
-
             string? versionName = null;
-            if (root.TryGetProperty("version", out var versionEl) &&
-                versionEl.ValueKind == JsonValueKind.Object &&
+            if (hasVersion &&
                 versionEl.TryGetProperty("name", out var verNameEl) &&
                 verNameEl.ValueKind == JsonValueKind.String)
             {
                 versionName = verNameEl.GetString();
-            }
-
-            var samplePlayers = new List<OnlinePlayerInfo>();
-            if (playersEl.TryGetProperty("sample", out var sampleEl) && sampleEl.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var item in sampleEl.EnumerateArray())
-                {
-                    if (item.ValueKind != JsonValueKind.Object)
-                        continue;
-
-                    var name = item.TryGetProperty("name", out var nameEl) && nameEl.ValueKind == JsonValueKind.String
-                        ? nameEl.GetString()?.Trim()
-                        : null;
-                    if (string.IsNullOrWhiteSpace(name))
-                        continue;
-
-                    var id = item.TryGetProperty("id", out var idEl) && idEl.ValueKind == JsonValueKind.String
-                        ? idEl.GetString()?.Trim() ?? string.Empty
-                        : string.Empty;
-
-                    samplePlayers.Add(new OnlinePlayerInfo
-                    {
-                        Name = name,
-                        PlayerId = string.IsNullOrWhiteSpace(id) ? name : id,
-                        Details = "Minecraft Server-Ping"
-                    });
-                }
             }
 
             return new MinecraftStatusResult(onlinePlayers, maxPlayers, versionName, samplePlayers);

@@ -126,6 +126,33 @@ public sealed partial class ServerProcessManager : IDisposable
         }
     }
 
+    public async Task<bool> TrySendConsoleCommandAsync(
+        string serverId,
+        string command,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(command) || command.Contains('\r') || command.Contains('\n'))
+            return false;
+
+        if (!_servers.TryGetValue(serverId, out var managed))
+            return false;
+
+        var proc = managed.Process;
+        if (!managed.Game.SupportsJavaRuntime || proc is null || proc.HasExited || !proc.StartInfo.RedirectStandardInput)
+            return false;
+
+        try
+        {
+            await proc.StandardInput.WriteLineAsync(command.AsMemory(), cancellationToken).ConfigureAwait(false);
+            await proc.StandardInput.FlushAsync(cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public static (string? Joined, string? Left) TryParseMinecraftConsolePlayerEvent(string? rawLine)
     {
         if (string.IsNullOrWhiteSpace(rawLine))
