@@ -3,6 +3,18 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.6.3] - 2026-12-25
+
+### English
+- **Central SteamCMD Staging Cache (`SteamCmdStagingService`):** Added a shared staging directory (`cache/steam-staging/<appId>/`) with atomic `staging-state.json` metadata (`AppId`, `BuildId`, `UpdatedAtUtc`, `SourcePath`). When updating 2 or more servers sharing the same Steam AppID and beta branch, SteamCMD downloads the build **once** into staging instead of downloading it separately for every instance.
+- **Local Delta-Sync with User-Data Protection:** Synchronizes only new or changed files (size + timestamp ±2 s) from staging into each server folder using either atomic **`DeltaCopy`** (safe default) or optional **`Hardlink`** mode (`CreateHardLinkW` with automatic copy fallback). User data (`Saved/`, `SavedArks/`, `SaveGames/`, `Config/`, `WindowsServer/`, `Saves/`, `world/`, `worlds/`, `Mods/`, `UserData/`, `Clusters/`, `Backups/`, `Logs/`, INI/XML/JSON configs, `.ark`/`.arkprofile`/`.arktribe`/`.sav`/`.bak`/`.lock`/`.lck`) is never overwritten, while `steamapps/*.acf` manifests stay up to date.
+- **Instant Update-Cache Invalidation & UI Controls:** After a successful sync, `ServerProcessManager.ClearUpdateAvailable` immediately clears the update-available flag and updates `InstalledBuildId` for all affected profiles. Single-server `Update` (with optional `Validate`) stays unchanged as fallback. Added a **Staging Sync Mode** selector in **Settings** (`Delta-Copy` / `Hardlink`), updated dashboard bulk-update labels (`DE` & `EN`), and added comprehensive unit tests (`SteamCmdStagingServiceTests`).
+
+### Deutsch
+- **Zentraler SteamCMD-Staging-Cache (`SteamCmdStagingService`):** Neues gemeinsames Staging-Verzeichnis (`cache/steam-staging/<appId>/`) mit atomarer `staging-state.json` (`AppId`, `BuildId`, `UpdatedAtUtc`, `SourcePath`). Beim Gruppen-Update von mindestens 2 Servern derselben Steam-AppID und desselben Beta-Branches lädt SteamCMD das Update nur noch **einmalig** ins Staging statt mehrfach pro Instanz.
+- **Lokaler Delta-Sync mit Nutzerdatenschutz:** Überträgt nur neue oder geänderte Dateien (Dateigröße + Zeitstempel ±2 s) lokal vom Staging in jeden Serverordner — wahlweise als atomare **`DeltaCopy`** (sicherer Standard) oder optional im **`Hardlink`**-Modus (`CreateHardLinkW` mit automatischem Copy-Fallback). Nutzerdaten (`Saved/`, `SavedArks/`, `SaveGames/`, `Config/`, `WindowsServer/`, `Saves/`, `world/`, `worlds/`, `Mods/`, `UserData/`, `Clusters/`, `Backups/`, `Logs/`, INI/XML/JSON-Configs, `.ark`/`.arkprofile`/`.arktribe`/`.sav`/`.bak`/`.lock`/`.lck`) werden niemals überschrieben, während `steamapps/*.acf`-Manifeste sauber aktualisiert werden.
+- **Sofortige Update-Cache-Invalidierung & UI-Steuerung:** Nach erfolgreichem Sync setzt `ServerProcessManager.ClearUpdateAvailable` das Update-Flag und die `InstalledBuildId` für alle betroffenen Profile sofort zurück. Der Einzelserver-`Update`-Button (inkl. optionalem `Validate`) bleibt als Fallback unverändert. Neue Auswahl für den **Staging-Sync-Modus** in den **Einstellungen** (`Delta-Copy` / `Hardlink`), aktualisierte Gruppen-Update-Beschriftungen (`DE` & `EN`) sowie umfangreiche Unit-Tests (`SteamCmdStagingServiceTests`).
+
 ## [0.6.2] - 2026-12-25
 
 ### English
