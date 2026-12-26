@@ -1273,6 +1273,7 @@ public sealed partial class ServerProcessManager : IDisposable
         managed.State.StartedAt = startTicks.HasValue ? new DateTimeOffset(startTicks.Value, TimeSpan.Zero) : DateTimeOffset.UtcNow;
         managed.LastTotalProcessorTime = TimeSpan.Zero;
         managed.LastCpuSampleUtc = DateTime.UtcNow;
+        managed.State.MemoryMb = ProcessMemoryMetrics.MeasureProcessTreeMemoryMb(proc);
 
         StartLogTailers(managed);
         var tierSuffix = string.IsNullOrWhiteSpace(matchTier) ? string.Empty : $", {matchTier}";
@@ -1608,6 +1609,19 @@ public sealed partial class ServerProcessManager : IDisposable
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
         while (await timer.WaitForNextTickAsync(ct))
         {
+            var activeRootPids = new HashSet<int>();
+            foreach (var m in _servers.Values)
+            {
+                var p = m.Process;
+                if (p is not null && !SafeHasExited(p))
+                    activeRootPids.Add(p.Id);
+            }
+
+            if (activeRootPids.Count == 0)
+                continue;
+
+            var processSnapshot = ProcessMemoryMetrics.CaptureWindowsProcessSnapshot();
+
             foreach (var managed in _servers.Values)
             {
                 var proc = managed.Process;
@@ -1630,7 +1644,15 @@ public sealed partial class ServerProcessManager : IDisposable
 
                     managed.LastTotalProcessorTime = totalCpu;
                     managed.LastCpuSampleUtc = nowUtc;
-                    managed.State.MemoryMb = Math.Round(proc.WorkingSet64 / (1024.0 * 1024.0), 1);
+
+                    HashSet<int>? excludedPids = null;
+                    if (activeRootPids.Count > 1)
+                    {
+                        excludedPids = new HashSet<int>(activeRootPids);
+                        excludedPids.Remove(proc.Id);
+                    }
+
+                    managed.State.MemoryMb = ProcessMemoryMetrics.MeasureProcessTreeMemoryMb(proc, processSnapshot, excludedPids);
 
                     if ((nowUtc - managed.LastPlayerPollUtc).TotalSeconds >= 15 && managed.State.Status == ServerStatus.Online)
                     {

@@ -3,6 +3,18 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.6.4] - 2026-12-26
+
+### English
+- **Task-Manager-Aligned RAM Monitoring (`ProcessMemoryMetrics`):** Fixed inflated RAM readings (e.g. `17259 MB` caused by `Process.WorkingSet64` including shared DLLs, disk-backed memory-mapped files, and multi-mapped virtual views such as Java ZGC). OttenHost now reads Windows **Private Working Set** via `GetProcessMemoryInfo` (`PROCESS_MEMORY_COUNTERS_EX2.PrivateWorkingSetSize`) with an `NtQueryInformationProcess` (`VM_COUNTERS_EX2`) fallback for older Windows 10 builds and a safe `WorkingSet64` fallback elsewhere.
+- **Deduplicated Process-Tree Aggregation & Immediate Re-Attach Sampling:** `ServerProcessManager.MonitorLoopAsync` now captures a single process snapshot per tick and aggregates only unique descendant PIDs (guarding against duplicate rows, cycles, PID reuse via start-time checks, and other active server roots), keeping the header and **RAM History** chart synchronized. Re-attached servers now measure RAM immediately inside `AttachExistingProcess`.
+- **Unit Tests:** Added `ProcessMemoryMetricsTests` covering binary MiB conversion, Private Working Set preference and fallback, PID deduplication, process-tree cycle/PID-reuse/exclusion guards, and live Windows measurement.
+
+### Deutsch
+- **Task-Manager-konforme RAM-Anzeige (`ProcessMemoryMetrics`):** Behebt überhöhte RAM-Werte (z. B. `17259 MB`, weil `Process.WorkingSet64` geteilte DLLs, Memory-Mapped Files und mehrfach abgebildete virtuelle Ansichten wie bei Java ZGC mitzählt). OttenHost liest unter Windows nun das **Private Working Set** über `GetProcessMemoryInfo` (`PROCESS_MEMORY_COUNTERS_EX2.PrivateWorkingSetSize`) inkl. `NtQueryInformationProcess`-Fallback (`VM_COUNTERS_EX2`) für ältere Windows-10-Builds sowie sicherem `WorkingSet64`-Fallback.
+- **Deduplizierter Prozessbaum & sofortiger Messwert nach Re-Attach:** `ServerProcessManager.MonitorLoopAsync` erstellt pro Tick genau einen Prozess-Snapshot und summiert ausschließlich eindeutige Kind-PIDs (mit Schutz vor Duplikaten, Zyklen, PID-Reuse via Startzeitprüfung sowie fremden Server-Prozessen), sodass Header-Anzeige und **RAM-Verlauf** exakt synchron bleiben. Nach einem Re-Attach wird der RAM-Wert in `AttachExistingProcess` nun sofort ermittelt.
+- **Unit-Tests:** Neue Testklasse `ProcessMemoryMetricsTests` für binäre MiB-Umrechnung, Private-Working-Set-Priorisierung & Fallback, PID-Deduplizierung, Zyklus-/PID-Reuse-/Ausschluss-Schutz im Prozessbaum sowie Live-Messung unter Windows.
+
 ## [0.6.3] - 2026-12-25
 
 ### English
