@@ -88,6 +88,8 @@
                                 <controls:GameIconBadge GameId="{Binding GameId}"
                                                         SteamClientAppId="{Binding SteamClientAppId}"
                                                         InstallDirectory="{Binding InstallDirectory}"
+                                                        ExecutableRelativePath="{Binding ExecutableRelativePath}"
+                                                        FallbackExecutableRelativePath="{Binding FallbackExecutableRelativePath}"
                                                         CustomIconPath="{Binding CustomIconPath}"
                                                         BadgeSize="44"
                                                         BadgeCornerRadius="10"

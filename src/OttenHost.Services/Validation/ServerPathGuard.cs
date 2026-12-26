@@ -183,6 +183,51 @@ public static class ServerPathGuard
         return true;
     }
 
+    public static string EnsureUniqueServerName(
+        string? desiredName,
+        IEnumerable<ServerProfile> existingProfiles,
+        string fallbackBaseName = "Server",
+        bool preferImportSuffixOnCollision = false)
+    {
+        var baseName = string.IsNullOrWhiteSpace(desiredName)
+            ? (string.IsNullOrWhiteSpace(fallbackBaseName) ? "Server" : fallbackBaseName.Trim())
+            : desiredName.Trim();
+
+        var existingNames = new HashSet<string>(
+            existingProfiles
+                .Select(p => p.Name?.Trim())
+                .Where(n => !string.IsNullOrWhiteSpace(n))!,
+            StringComparer.OrdinalIgnoreCase);
+
+        if (!existingNames.Contains(baseName))
+            return baseName;
+
+        if (preferImportSuffixOnCollision)
+        {
+            var importCandidate = $"{baseName} (Import)";
+            if (!existingNames.Contains(importCandidate))
+                return importCandidate;
+
+            for (var i = 2; i < 1000; i++)
+            {
+                var candidate = $"{baseName} (Import {i})";
+                if (!existingNames.Contains(candidate))
+                    return candidate;
+            }
+        }
+        else
+        {
+            for (var i = 2; i < 1000; i++)
+            {
+                var candidate = $"{baseName} {i}";
+                if (!existingNames.Contains(candidate))
+                    return candidate;
+            }
+        }
+
+        return $"{baseName} ({Guid.NewGuid().ToString("N")[..4]})";
+    }
+
     public static string SuggestUniqueDirectory(string normalizedDirectory, IEnumerable<string>? usedNormalizedPaths = null)
     {
         var baseDir = normalizedDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);

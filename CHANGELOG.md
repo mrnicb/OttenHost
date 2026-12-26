@@ -3,6 +3,22 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.6.5] - 2026-12-26
+
+### English
+- **Direct World Selection After ZIP Import (`WorldImportService`):** Selecting a CurseForge/modpack ZIP in the import wizard now opens an inline configuration & optional world selection step right inside the wizard — choose between generating a fresh world, copying from an existing Minecraft server (with optional config/whitelist/ops merge), selecting a world folder, extracting a world ZIP, or restoring from an existing backup ZIP (with strict Zip-Slip protection and automatic `level-name` sync).
+- **Preserve Target Server Name on Import & World Migration:** `MinecraftMigrationService` (`PreserveTargetServerName = true`) and `WorldImportService` no longer overwrite the new server's display name or `motd` with a source server's name or backup configs. `ServerPathGuard.EnsureUniqueServerName` prevents name collisions across new and imported servers (appending ` (Import)` when needed).
+- **Automatic RCON Activation & Collision-Free Ports:** `PortConflictService.EnsureRconAndConflictFreePorts` now enables RCON/Telnet automatically for supported games (Minecraft, ARK: Survival Ascended, Palworld, 7 Days to Die), generates a secure password when empty, allocates collision-free RCON/Telnet ports (including after imports/migrations), and writes lowercase booleans (`enable-rcon=true`) to `server.properties`.
+- **Unified Icons Across All Views (`GameArtworkService` & `GameIconBadge`):** Consolidated icon resolution into a single central `ResolveBadgeIcon` pipeline with cached in-memory `.exe` icon extraction and game-level local executable fallbacks (never leaking another server's custom or world icon), wired consistently across `MainWindow` (groups and server rows), `DashboardView` (cards and table), `ServerDetailView`, `BackupsView` (backups and archived servers), `TrashView`, `ClustersView`, `NewServerWizardWindow`, and `ServerImportWizardWindow`.
+- **Localization & Tests:** Added synchronized DE/EN strings (`LocalizationTests` 100% key parity) and new unit tests in `WorldImportRconAndIconsTests`.
+
+### Deutsch
+- **Direkte Weltauswahl nach ZIP-Auswahl (`WorldImportService`):** Nach Auswahl einer CurseForge-/Modpack-ZIP im Import-Assistenten erscheint direkt im nächsten Schritt eine optionale Weltauswahl: neue Welt generieren, Welt aus vorhandenem Minecraft-Server übernehmen (optional inkl. Whitelist/Ops/wichtiger `server.properties`-Keys), Welt-Ordner wählen, Welt-ZIP entpacken oder aus einer bestehenden Backup-ZIP wiederherstellen (inkl. Zip-Slip-Schutz und automatischem `level-name`-Sync).
+- **Servername beim Import & bei Welt-Übernahme schützen:** `MinecraftMigrationService` (`PreserveTargetServerName = true`) und `WorldImportService` überschreiben den Anzeigenamen bzw. das `motd` des neuen Servers nicht mehr mit dem Namen des Quell-Servers oder aus Backup-Configs. `ServerPathGuard.EnsureUniqueServerName` verhindert Namenskollisionen (z. B. ` (Import)`).
+- **Automatische RCON-Aktivierung & kollisionsfreie Ports:** `PortConflictService.EnsureRconAndConflictFreePorts` aktiviert RCON/Telnet bei unterstützten Spielen (Minecraft, ARK: Survival Ascended, Palworld, 7 Days to Die) automatisch, erzeugt bei Bedarf ein sicheres Passwort, vergibt kollisionsfreie RCON-/Telnet-Ports (auch nach Import/Migration) und schreibt kleingeschriebene Booleans (`enable-rcon=true`) in `server.properties`.
+- **Durchgängig einheitliche Icons in allen Ansichten (`GameArtworkService` & `GameIconBadge`):** Zentralisierte Icon-Auflösung (`ResolveBadgeIcon`) mit gecachter In-Memory-`.exe`-Icon-Extraktion und spielbezogenem lokalen `.exe`-Fallback (ohne fremde Custom-/World-Icons weiterzugeben) — einheitlich verdrahtet in `MainWindow` (Gruppen & Server-Zeilen), `DashboardView` (Karten & Tabelle), `ServerDetailView`, `BackupsView` (Backups & Archivierte Server), `TrashView`, `ClustersView`, `NewServerWizardWindow` und `ServerImportWizardWindow`.
+- **Lokalisierung & Tests:** Neue DE/EN-Übersetzungen (100 % Key-Parität) sowie umfassende Unit-Tests in `WorldImportRconAndIconsTests`.
+
 ## [0.6.4] - 2026-12-26
 
 ### English

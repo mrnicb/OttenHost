@@ -292,17 +292,17 @@ public sealed class JavaRuntimeAndMinecraftTests : IDisposable
         Assert.True(File.Exists(Path.Combine(dstDir, "banned-players.json")));
         Assert.True(targetProfile.EulaAccepted);
 
-        // server.properties merged important keys while preserving target-specific keys and skipping unrelated source keys
+        // server.properties merged important keys while preserving target motd/name and target-specific keys
         var mergedProps = new JavaPropertiesConfigAdapter().Parse(File.ReadAllText(Path.Combine(dstDir, "server.properties")));
-        Assert.Equal("OttenCrew Season 3", mergedProps["motd"]);
+        Assert.Equal("Fresh Pack", mergedProps["motd"]);
         Assert.Equal("my_atm_world", mergedProps["level-name"]);
         Assert.Equal("40", mergedProps["max-players"]);
         Assert.Equal("RconSecret!", mergedProps["rcon.password"]);
         Assert.Equal("keep-me", mergedProps["new-pack-setting"]);
         Assert.False(mergedProps.ContainsKey("legacy-old-key"));
 
-        // Target ServerProfile synced from migrated config
-        Assert.Equal("OttenCrew Season 3", targetProfile.Name);
+        // Target ServerProfile keeps its own display name while syncing world/ports/secrets
+        Assert.Equal("New ATM11", targetProfile.Name);
         Assert.Equal("my_atm_world", targetProfile.MapName);
         Assert.Equal(40, targetProfile.MaxPlayers);
         Assert.Equal(25585, targetProfile.RconPort);

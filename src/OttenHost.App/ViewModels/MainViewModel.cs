@@ -80,6 +80,7 @@ public sealed partial class ServerGameGroup : ObservableObject
     [ObservableProperty] private bool _isExpanded = true;
     [ObservableProperty] private string _installDirectory = string.Empty;
     [ObservableProperty] private string _executableRelativePath = string.Empty;
+    [ObservableProperty] private string _fallbackExecutableRelativePath = string.Empty;
     [ObservableProperty] private string _customIconPath = string.Empty;
 
     public string CountDisplay => $"{Servers.Count}";
@@ -107,20 +108,34 @@ public sealed partial class ServerGameGroup : ObservableObject
         if (Servers.Count == 0)
             return;
 
-        // Pick best representative server so the sidebar group badge matches dashboard cards:
-        // 1. Custom icon  2. Minecraft server-icon.png  3. Installed local .exe  4. First server
-        var best = Servers.FirstOrDefault(s => !string.IsNullOrWhiteSpace(s.CustomIconPath) && File.Exists(s.CustomIconPath))
-                   ?? (artwork is not null
-                       ? Servers.FirstOrDefault(s => artwork.ResolveIconPath(s.GameId, s.SteamClientAppId, s.InstallDirectory, s.CustomIconPath) is not null)
-                       : null)
-                   ?? (artwork is not null
-                       ? Servers.FirstOrDefault(s => artwork.ResolveLocalExecutablePath(s.InstallDirectory, s.ExecutableRelativePath) is not null)
-                       : null)
-                   ?? Servers[0];
+        if (artwork is not null)
+        {
+            var descriptors = Servers
+                .Select(s => new GameIconDescriptor(
+                    s.GameId,
+                    s.SteamClientAppId,
+                    s.InstallDirectory,
+                    s.ExecutableRelativePath,
+                    s.FallbackExecutableRelativePath,
+                    s.CustomIconPath))
+                .ToList();
 
-        InstallDirectory = best.InstallDirectory;
-        ExecutableRelativePath = best.ExecutableRelativePath;
-        CustomIconPath = best.CustomIconPath;
+            var bestDesc = artwork.SelectBestRepresentative(descriptors);
+            if (bestDesc is not null)
+            {
+                InstallDirectory = bestDesc.InstallDirectory ?? string.Empty;
+                ExecutableRelativePath = bestDesc.ExecutableRelativePath ?? string.Empty;
+                FallbackExecutableRelativePath = bestDesc.FallbackExecutableRelativePath ?? string.Empty;
+                CustomIconPath = bestDesc.CustomIconPath ?? string.Empty;
+                return;
+            }
+        }
+
+        var first = Servers[0];
+        InstallDirectory = first.InstallDirectory;
+        ExecutableRelativePath = first.ExecutableRelativePath;
+        FallbackExecutableRelativePath = first.FallbackExecutableRelativePath;
+        CustomIconPath = first.CustomIconPath;
     }
 
     partial void OnIsExpandedChanged(bool value) => _onExpandedChanged?.Invoke(GameKey, value);
@@ -129,7 +144,7 @@ public sealed partial class ServerGameGroup : ObservableObject
     public void ToggleExpanded() => IsExpanded = !IsExpanded;
 }
 
-public sealed class GlobalBackupRow
+public sealed class GlobalBackupRow : ObservableObject
 {
     public required ServerCardViewModel Server { get; init; }
     public required BackupEntry Entry { get; init; }
@@ -138,7 +153,17 @@ public sealed class GlobalBackupRow
     public string GameId => Server.GameId;
     public int SteamClientAppId => Server.SteamClientAppId;
     public string InstallDirectory => Server.InstallDirectory;
+    public string ExecutableRelativePath => Server.ExecutableRelativePath;
+    public string FallbackExecutableRelativePath => Server.FallbackExecutableRelativePath;
     public string CustomIconPath => Server.CustomIconPath;
+
+    public void NotifyIconChanged()
+    {
+        OnPropertyChanged(nameof(InstallDirectory));
+        OnPropertyChanged(nameof(ExecutableRelativePath));
+        OnPropertyChanged(nameof(FallbackExecutableRelativePath));
+        OnPropertyChanged(nameof(CustomIconPath));
+    }
 }
 
 public sealed partial class BackgroundJobItemViewModel : ObservableObject
@@ -229,6 +254,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
     public WindowsAutostartService AutostartService { get; } = new();
     public JavaRuntimeService JavaRuntime { get; }
     public MinecraftMigrationService MinecraftMigration { get; }
+    public WorldImportService WorldImport { get; }
     public MinecraftLoaderInstallerService MinecraftLoaderInstaller { get; }
     public MinecraftAccessListService MinecraftAccessList { get; }
 
@@ -581,6 +607,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         ConfigService = new ConfigFileService();
         ProfileConfigSync = new ProfileConfigSyncService(ConfigService);
         MinecraftMigration = new MinecraftMigrationService(ConfigService, ProfileConfigSync);
+        WorldImport = new WorldImportService(MinecraftMigration, ConfigService, ProfileConfigSync);
         MinecraftLoaderInstaller = new MinecraftLoaderInstallerService(JavaRuntime);
         MinecraftAccessList = new MinecraftAccessListService();
 
@@ -1250,6 +1277,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         }
 
         SaveProfiles();
+        RefreshArtworkFallbacks();
         RebuildServerGroups();
         RebuildDashboardTabs();
         Clusters.Refresh();
@@ -1474,6 +1502,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         Servers.Add(card);
         _serverIndex[card.Id] = card;
         SaveProfiles();
+        RefreshArtworkFallbacks();
         RebuildServerGroups();
         RebuildDashboardTabs();
         Clusters.Refresh();
@@ -1634,6 +1663,19 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
 
                 await _dispatcher.InvokeAsync(() =>
                 {
+                    var otherProfiles = Servers
+                        .Where(s => !string.Equals(s.Id, targetServer.Id, StringComparison.OrdinalIgnoreCase))
+                        .Select(s => s.Profile)
+                        .ToList();
+                    PortConflictService.EnsureRconAndConflictFreePorts(
+                        targetServer.Profile,
+                        otherProfiles,
+                        targetServer.Game,
+                        checkSystemLocalPorts: true,
+                        resolveGame: id => Registry.GetById(id));
+                    ProfileConfigSync.SyncProfileToConfigs(targetServer.Profile, targetServer.Game, createIfMissing: true);
+                    SaveProfiles();
+                    RefreshPortConflicts();
                     targetServer.RefreshFromSyncedProfile();
                     targetServer.ConfigEditor.LoadSelectedFile();
                     targetServer.RefreshBackups();
@@ -1843,6 +1885,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
             _serverIndex[card.Id] = card;
         }
 
+        RefreshArtworkFallbacks();
         RebuildServerGroups();
         RebuildDashboardTabs();
         RefreshPortConflicts();
@@ -2062,6 +2105,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         }
 
         SaveProfiles();
+        RefreshArtworkFallbacks();
         RebuildServerGroups();
         RebuildDashboardTabs();
         Clusters.Refresh();
@@ -3232,12 +3276,45 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
                ?? Servers.FirstOrDefault(s => s.Name.Contains(query, StringComparison.OrdinalIgnoreCase));
     }
 
+    private void RefreshArtworkFallbacks()
+    {
+        var descriptors = new List<GameIconDescriptor>(Servers.Count);
+        foreach (var s in Servers)
+        {
+            descriptors.Add(new GameIconDescriptor(
+                s.GameId,
+                s.SteamClientAppId,
+                s.InstallDirectory,
+                s.ExecutableRelativePath,
+                s.FallbackExecutableRelativePath,
+                s.CustomIconPath));
+        }
+
+        foreach (var t in TrashService.GetAll())
+        {
+            var game = Registry.GetById(t.Profile.GameId);
+            descriptors.Add(new GameIconDescriptor(
+                t.Profile.GameId,
+                game?.SteamClientAppId ?? 0,
+                t.Profile.InstallDirectory,
+                !string.IsNullOrWhiteSpace(t.Profile.ExecutableOverride)
+                    ? t.Profile.ExecutableOverride
+                    : game?.ServerExecutableRelativePath,
+                game?.FallbackExecutableRelativePath,
+                t.Profile.CustomIconPath));
+        }
+
+        ArtworkService.RefreshGameIconFallbacks(descriptors);
+    }
+
     private void OnArtworkUpdated(string key)
     {
         _ = _dispatcher.InvokeAsync(() =>
         {
             foreach (var group in ServerGroups)
                 group.RefreshIconSource(ArtworkService);
+            foreach (var row in AllBackups)
+                row.NotifyIconChanged();
         });
     }
 

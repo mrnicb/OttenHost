@@ -291,7 +291,10 @@ public sealed partial class ServerCardViewModel : ObservableObject
     public string GameId => Game.Id;
     public int SteamClientAppId => Game.SteamClientAppId;
     public string InstallDirectory => Profile.InstallDirectory;
-    public string ExecutableRelativePath => Profile.ExecutableOverride ?? Game.ServerExecutableRelativePath;
+    public string ExecutableRelativePath => !string.IsNullOrWhiteSpace(Profile.ExecutableOverride)
+        ? Profile.ExecutableOverride
+        : Game.ServerExecutableRelativePath;
+    public string FallbackExecutableRelativePath => Game.FallbackExecutableRelativePath ?? string.Empty;
     public string CustomIconPath => Profile.CustomIconPath;
     public bool HasCustomIcon => !string.IsNullOrWhiteSpace(Profile.CustomIconPath);
     public bool HasCustomOrWorldIcon =>

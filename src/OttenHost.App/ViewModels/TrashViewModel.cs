@@ -20,6 +20,10 @@ public sealed partial class TrashedServerItemViewModel : ObservableObject
     public string GameId => Profile.GameId;
     public int SteamClientAppId => Game?.SteamClientAppId ?? 0;
     public string CustomIconPath => Profile.CustomIconPath;
+    public string ExecutableRelativePath => !string.IsNullOrWhiteSpace(Profile.ExecutableOverride)
+        ? Profile.ExecutableOverride
+        : (Game?.ServerExecutableRelativePath ?? string.Empty);
+    public string FallbackExecutableRelativePath => Game?.FallbackExecutableRelativePath ?? string.Empty;
     public string GameAccentHex => Game?.AccentHex ?? "#64748B";
     public string GameIconGlyph => Game?.IconGlyph ?? "?";
     public string TrashedAtDisplay => Entry.TrashedAtUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm");

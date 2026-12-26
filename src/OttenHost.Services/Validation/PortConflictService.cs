@@ -1,4 +1,5 @@
 using System.Net.NetworkInformation;
+using System.Security.Cryptography;
 using OttenHost.Core.Games;
 using OttenHost.Core.Models;
 
@@ -129,7 +130,7 @@ public sealed class PortConflictService
         }
 
         int newRcon = target.RconPort;
-        if (target.RconEnabled)
+        if (target.RconEnabled || target.TelnetEnabled)
         {
             var preferredRcon = target.RconPort > 0 ? target.RconPort : game.DefaultRconPort;
             if (preferredRcon > 0)
@@ -195,6 +196,72 @@ public sealed class PortConflictService
         return plan;
     }
 
+    public static bool SupportsRcon(IGameDefinition game)
+        => game.PrimaryRemoteAdmin == RemoteAdminProtocol.SourceRcon ||
+           game.SecondaryRemoteAdmin == RemoteAdminProtocol.SourceRcon;
+
+    public static bool SupportsTelnet(IGameDefinition game)
+        => game.PrimaryRemoteAdmin == RemoteAdminProtocol.Telnet ||
+           game.SecondaryRemoteAdmin == RemoteAdminProtocol.Telnet;
+
+    public static string GenerateSecurePassword(int length = 16)
+    {
+        const string upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+        const string lower = "abcdefghijkmnopqrstuvwxyz";
+        const string digits = "23456789";
+        const string all = upper + lower + digits;
+
+        var targetLen = Math.Max(8, length);
+        var chars = new char[targetLen];
+        chars[0] = upper[RandomNumberGenerator.GetInt32(upper.Length)];
+        chars[1] = lower[RandomNumberGenerator.GetInt32(lower.Length)];
+        chars[2] = digits[RandomNumberGenerator.GetInt32(digits.Length)];
+
+        for (var i = 3; i < targetLen; i++)
+            chars[i] = all[RandomNumberGenerator.GetInt32(all.Length)];
+
+        // Fisher-Yates shuffle with CSPRNG
+        for (var i = chars.Length - 1; i > 0; i--)
+        {
+            var j = RandomNumberGenerator.GetInt32(i + 1);
+            (chars[i], chars[j]) = (chars[j], chars[i]);
+        }
+
+        return new string(chars);
+    }
+
+    public SuggestedPortSet EnsureRconAndConflictFreePorts(
+        ServerProfile profile,
+        IEnumerable<ServerProfile> existingServers,
+        IGameDefinition game,
+        bool checkSystemLocalPorts = false,
+        Func<string, IGameDefinition?>? resolveGame = null)
+    {
+        if (SupportsRcon(game))
+            profile.RconEnabled = true;
+
+        if (SupportsTelnet(game))
+            profile.TelnetEnabled = true;
+
+        if (profile.RconEnabled || profile.TelnetEnabled)
+        {
+            if (profile.RconPort <= 0 && game.DefaultRconPort > 0)
+                profile.RconPort = game.DefaultRconPort;
+
+            if (string.IsNullOrWhiteSpace(profile.AdminPassword))
+                profile.AdminPassword = GenerateSecurePassword();
+        }
+
+        var suggested = SuggestFreePorts(profile, existingServers, game, checkSystemLocalPorts, resolveGame);
+        profile.GamePort = suggested.GamePort;
+        profile.QueryPort = suggested.QueryPort;
+        profile.RconPort = suggested.RconPort;
+        profile.WebAdminPort = suggested.WebAdminPort;
+        profile.RestApiPort = suggested.RestApiPort;
+        profile.ReliablePort = suggested.ReliablePort;
+        return suggested;
+    }
+
     public int FindNextAvailablePort(IEnumerable<ServerProfile> existingProfiles, int preferredStart, int step = 1)
     {
         var used = CollectUsedPorts(existingProfiles, null, null);
@@ -257,8 +324,8 @@ public sealed class PortConflictService
 
         if (p.QueryPort > 0)
             yield return (p.QueryPort, "Query-Port");
-        if (p.RconEnabled && p.RconPort > 0)
-            yield return (p.RconPort, "RCON-Port");
+        if ((p.RconEnabled || p.TelnetEnabled) && p.RconPort > 0)
+            yield return (p.RconPort, !p.RconEnabled && p.TelnetEnabled ? "Telnet-Port" : "RCON-Port");
         if (p.WebAdminPort > 0)
             yield return (p.WebAdminPort, "WebAdmin-Port");
         if (p.RestApiEnabled && p.RestApiPort > 0)

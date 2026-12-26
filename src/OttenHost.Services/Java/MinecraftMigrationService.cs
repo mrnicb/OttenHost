@@ -22,6 +22,7 @@ public sealed class MinecraftMigrationOptions
     public bool CopyBannedLists { get; set; } = true;
     public bool CopyEula { get; set; } = true;
     public bool CreatePreMigrationBackup { get; set; } = true;
+    public bool PreserveTargetServerName { get; set; } = true;
 }
 
 public sealed record MinecraftMigrationPreview(
@@ -189,6 +190,23 @@ public sealed class MinecraftMigrationService
         {
             Directory.CreateDirectory(dstFull);
 
+            var originalTargetName = targetProfile.Name?.Trim();
+            var dstPropsPath = Path.Combine(dstFull, "server.properties");
+            string? existingTargetMotd = null;
+            if (File.Exists(dstPropsPath))
+            {
+                try
+                {
+                    var existingTargetProps = new JavaPropertiesConfigAdapter().Parse(File.ReadAllText(dstPropsPath));
+                    if (existingTargetProps.TryGetValue("motd", out var motdVal) && !string.IsNullOrWhiteSpace(motdVal))
+                        existingTargetMotd = motdVal.Trim();
+                }
+                catch
+                {
+                    // Ignore unreadable existing server.properties
+                }
+            }
+
             var preview = BuildPreview(srcFull, options);
             var migratedItems = new List<string>();
             var copiedCount = 0;
@@ -270,27 +288,51 @@ public sealed class MinecraftMigrationService
 
             // 3) server.properties (Skip / FullCopy / MergeImportantKeys)
             var srcPropsPath = Path.Combine(srcFull, "server.properties");
-            var dstPropsPath = Path.Combine(dstFull, "server.properties");
             if (options.PropertiesMode != ServerPropertiesMigrationMode.Skip && File.Exists(srcPropsPath))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                var adapter = new JavaPropertiesConfigAdapter();
                 var srcRaw = File.ReadAllText(srcPropsPath);
                 if (options.PropertiesMode == ServerPropertiesMigrationMode.FullCopy)
                 {
-                    _configService.SaveWithBackup(dstPropsPath, srcRaw, ConfigFormat.JavaProperties);
+                    var contentToSave = srcRaw;
+                    if (options.PreserveTargetServerName)
+                    {
+                        var desiredMotd = !string.IsNullOrWhiteSpace(existingTargetMotd)
+                            ? existingTargetMotd
+                            : originalTargetName;
+                        if (!string.IsNullOrWhiteSpace(desiredMotd))
+                        {
+                            contentToSave = adapter.ApplyChanges(srcRaw, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                            {
+                                ["motd"] = desiredMotd
+                            });
+                        }
+                    }
+
+                    _configService.SaveWithBackup(dstPropsPath, contentToSave, ConfigFormat.JavaProperties);
                     migratedItems.Add("server.properties (vollständig)");
                 }
                 else
                 {
-                    var adapter = new JavaPropertiesConfigAdapter();
                     var srcParsed = adapter.Parse(srcRaw);
                     var dstExistingRaw = File.Exists(dstPropsPath) ? File.ReadAllText(dstPropsPath) : string.Empty;
 
                     var keysToMerge = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                     foreach (var key in ImportantServerPropertiesKeys)
                     {
+                        if (options.PreserveTargetServerName && string.Equals(key, "motd", StringComparison.OrdinalIgnoreCase))
+                            continue;
+
                         if (srcParsed.TryGetValue(key, out var val))
                             keysToMerge[key] = val;
+                    }
+
+                    if (options.PreserveTargetServerName &&
+                        string.IsNullOrWhiteSpace(existingTargetMotd) &&
+                        !string.IsNullOrWhiteSpace(originalTargetName))
+                    {
+                        keysToMerge["motd"] = originalTargetName;
                     }
 
                     if (options.CopyWorld)
@@ -312,6 +354,12 @@ public sealed class MinecraftMigrationService
             {
                 var targetPropsParsed = new JavaPropertiesConfigAdapter().Parse(File.ReadAllText(dstPropsPath));
                 syncedFields = _syncService.SyncConfigToProfile(targetProfile, minecraftGame, "server.properties", targetPropsParsed);
+            }
+
+            if (options.PreserveTargetServerName && !string.IsNullOrWhiteSpace(originalTargetName))
+            {
+                targetProfile.Name = originalTargetName;
+                syncedFields.RemoveAll(f => string.Equals(f, nameof(ProfileMirroredField.Name), StringComparison.OrdinalIgnoreCase));
             }
 
             return new MinecraftMigrationResult(

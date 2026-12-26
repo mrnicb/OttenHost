@@ -730,4 +730,26 @@
     <sys:String x:Key="Settings_StagingMode_DeltaCopy">Delta-Kopie (Empfohlen)</sys:String>
     <sys:String x:Key="Settings_StagingMode_Hardlink">Hardlink (NTFS, gleiches Laufwerk)</sys:String>
     <sys:String x:Key="Settings_StagingSyncModeTip">Verteilt einmalige SteamCMD-Downloads lokal auf mehrere Server desselben Spiels, ohne Saved/, Config/ oder eigene INI-Dateien zu überschreiben.</sys:String>
+
+    <!-- v0.6.5 Direct ZIP World Selection & Name Preservation -->
+    <sys:String x:Key="Import_ZipCardTitle">2. ZIP-Server konfigurieren &amp; optionale Welt wählen</sys:String>
+    <sys:String x:Key="Import_ZipSelectedFile">Ausgewählte Datei:</sys:String>
+    <sys:String x:Key="Import_ZipChangeBtn">Andere ZIP…</sys:String>
+    <sys:String x:Key="Import_ZipServerName">Neuer Servername</sys:String>
+    <sys:String x:Key="Import_ZipNamePreservedHint">Dieser Name bleibt erhalten und wird weder durch die ZIP noch durch einen übernommenen Quell-Server überschrieben.</sys:String>
+    <sys:String x:Key="Import_WorldSectionTitle">Optionale Welt-Übernahme</sys:String>
+    <sys:String x:Key="Import_WorldOpt_None">Keine — neue Welt beim ersten Start generieren</sys:String>
+    <sys:String x:Key="Import_WorldOpt_ExistingServer">Welt aus vorhandenem Minecraft-Server übernehmen</sys:String>
+    <sys:String x:Key="Import_WorldOpt_WorldFolder">Bestehenden Welt-Ordner auswählen</sys:String>
+    <sys:String x:Key="Import_WorldOpt_WorldZip">Welt-ZIP-Archiv auswählen (.zip)</sys:String>
+    <sys:String x:Key="Import_WorldOpt_BackupZip">Welt aus bestehendem Backup wiederherstellen (.zip)</sys:String>
+    <sys:String x:Key="Import_WorldIncludeConfigs">Whitelist, Ops, Ban-Listen &amp; wichtige server.properties-Werte mitübernehmen (Servername &amp; Ports bleiben geschützt)</sys:String>
+    <sys:String x:Key="Import_WorldBrowseFolder">Ordner wählen…</sys:String>
+    <sys:String x:Key="Import_WorldBrowseZip">ZIP wählen…</sys:String>
+    <sys:String x:Key="Import_WorldNoBackupsHint">Noch keine lokalen Minecraft-Backups gefunden — du kannst unten direkt eine Backup-ZIP wählen.</sys:String>
+    <sys:String x:Key="Import_ZipStartBtn">ZIP entpacken &amp; Server anlegen</sys:String>
+    <sys:String x:Key="Import_ZipClearBtn">Abbrechen / Andere Quelle</sys:String>
+    <sys:String x:Key="Import_ZipReadyStatus">ZIP „{0}“ ausgewählt. Prüfe den Servernamen, wähle optional eine Welt und klicke auf „ZIP entpacken &amp; Server anlegen“.</sys:String>
+    <sys:String x:Key="Import_WorldMissingPathErr">Die ausgewählte Welt-Quelle wurde nicht gefunden:&#10;{0}</sys:String>
+    <sys:String x:Key="Import_WorldRunningSourceErr">Der ausgewählte Quellserver „{0}“ läuft aktuell. Bitte stoppe ihn zuerst, bevor Daten übernommen werden.</sys:String>
 </ResourceDictionary>

@@ -531,16 +531,12 @@
                                                             </Path.Style>
                                                         </Path>
                                                     </Canvas>
-                                                    <Ellipse Grid.Column="1" Width="6" Height="6"
-                                                             Fill="{Binding AccentHex, Converter={StaticResource HexToBrush}}"
-                                                             VerticalAlignment="Center"
-                                                             Margin="0,0,7,0"
-                                                             Visibility="Collapsed" />
                                                     <controls:GameIconBadge Grid.Column="1"
                                                                             GameId="{Binding GameId}"
                                                                             SteamClientAppId="{Binding SteamClientAppId}"
                                                                             InstallDirectory="{Binding InstallDirectory}"
                                                                             ExecutableRelativePath="{Binding ExecutableRelativePath}"
+                                                                            FallbackExecutableRelativePath="{Binding FallbackExecutableRelativePath}"
                                                                             CustomIconPath="{Binding CustomIconPath}"
                                                                             BadgeSize="18"
                                                                             BadgeCornerRadius="4"
@@ -608,12 +604,12 @@
                                                                                         SteamClientAppId="{Binding SteamClientAppId}"
                                                                                         InstallDirectory="{Binding InstallDirectory}"
                                                                                         ExecutableRelativePath="{Binding ExecutableRelativePath}"
+                                                                                        FallbackExecutableRelativePath="{Binding FallbackExecutableRelativePath}"
                                                                                         CustomIconPath="{Binding CustomIconPath}"
                                                                                         BadgeSize="16"
                                                                                         BadgeCornerRadius="4"
                                                                                         Margin="0,0,7,0"
-                                                                                        VerticalAlignment="Center"
-                                                                                        Visibility="{Binding HasCustomOrWorldIcon, Converter={StaticResource BoolToVis}}" />
+                                                                                        VerticalAlignment="Center" />
                                                                 <TextBlock Grid.Column="2"
                                                                            Text="{Binding Name}"
                                                                            FontSize="12.5"

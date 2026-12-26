@@ -28,6 +28,7 @@
                                             SteamClientAppId="{Binding SteamClientAppId}"
                                             InstallDirectory="{Binding InstallDirectory}"
                                             ExecutableRelativePath="{Binding ExecutableRelativePath}"
+                                            FallbackExecutableRelativePath="{Binding FallbackExecutableRelativePath}"
                                             CustomIconPath="{Binding CustomIconPath}"
                                             BadgeSize="48"
                                             BadgeCornerRadius="12"

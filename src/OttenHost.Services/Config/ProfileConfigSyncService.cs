@@ -65,6 +65,12 @@ public sealed class ProfileConfigSyncService
             foreach (var binding in group)
             {
                 var profileVal = ReadValueFromProfile(profile, binding.ProfileField);
+                if (cfgDef.Format == ConfigFormat.JavaProperties &&
+                    binding.ProfileField is ProfileMirroredField.RconEnabled or ProfileMirroredField.TelnetEnabled or ProfileMirroredField.RestApiEnabled)
+                {
+                    profileVal = profileVal.ToLowerInvariant();
+                }
+
                 if (binding.OmitWhenEmpty && string.IsNullOrWhiteSpace(profileVal) && !loaded.ParsedValues.ContainsKey(binding.ConfigKey))
                     continue;
 

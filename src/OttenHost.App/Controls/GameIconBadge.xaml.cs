@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -33,6 +34,7 @@ public partial class GameIconBadge : UserControl
 
     private static GameArtworkService? _artworkService;
     private static event Action<string>? ArtworkUpdatedBroadcast;
+    private static readonly ConcurrentDictionary<string, ImageSource> ExeIconCache = new(StringComparer.OrdinalIgnoreCase);
 
     public static readonly DependencyProperty GameIdProperty =
         DependencyProperty.Register(nameof(GameId), typeof(string), typeof(GameIconBadge),
@@ -48,6 +50,10 @@ public partial class GameIconBadge : UserControl
 
     public static readonly DependencyProperty ExecutableRelativePathProperty =
         DependencyProperty.Register(nameof(ExecutableRelativePath), typeof(string), typeof(GameIconBadge),
+            new PropertyMetadata(string.Empty, OnIconInputChanged));
+
+    public static readonly DependencyProperty FallbackExecutableRelativePathProperty =
+        DependencyProperty.Register(nameof(FallbackExecutableRelativePath), typeof(string), typeof(GameIconBadge),
             new PropertyMetadata(string.Empty, OnIconInputChanged));
 
     public static readonly DependencyProperty CustomIconPathProperty =
@@ -86,6 +92,12 @@ public partial class GameIconBadge : UserControl
         set => SetValue(ExecutableRelativePathProperty, value);
     }
 
+    public string FallbackExecutableRelativePath
+    {
+        get => (string)GetValue(FallbackExecutableRelativePathProperty);
+        set => SetValue(FallbackExecutableRelativePathProperty, value);
+    }
+
     public string CustomIconPath
     {
         get => (string)GetValue(CustomIconPathProperty);
@@ -109,6 +121,7 @@ public partial class GameIconBadge : UserControl
         InitializeComponent();
         Loaded += (_, _) =>
         {
+            ArtworkUpdatedBroadcast -= OnArtworkUpdated;
             ArtworkUpdatedBroadcast += OnArtworkUpdated;
             UpdateIcon();
         };
@@ -140,18 +153,24 @@ public partial class GameIconBadge : UserControl
     private void UpdateIcon()
     {
         var service = ArtworkService;
-        var resolvedPath = service?.ResolveIconPath(GameId, SteamClientAppId, InstallDirectory, CustomIconPath);
+        var resolved = service?.ResolveBadgeIcon(
+            GameId,
+            SteamClientAppId,
+            InstallDirectory,
+            ExecutableRelativePath,
+            CustomIconPath,
+            FallbackExecutableRelativePath);
 
-        if (resolvedPath is not null && TryLoadBitmapUnlocked(resolvedPath, out var bitmap))
+        if (resolved is { Kind: ResolvedBadgeIconKind.ImageFile, Path: not null } &&
+            TryLoadBitmapUnlocked(resolved.Path, out var bitmap))
         {
             IconImage.Source = bitmap;
             IconImage.Stretch = Stretch.UniformToFill;
             return;
         }
 
-        // Optional local server executable icon (extracted purely in-memory on Windows).
-        var localExe = service?.ResolveLocalExecutablePath(InstallDirectory, ExecutableRelativePath);
-        if (localExe is not null && TryExtractExeIcon(localExe, out var exeIcon))
+        if (resolved is { Kind: ResolvedBadgeIconKind.LocalExecutable, Path: not null } &&
+            TryExtractExeIconCached(resolved.Path, out var exeIcon))
         {
             IconImage.Source = exeIcon;
             IconImage.Stretch = Stretch.Uniform;
@@ -192,11 +211,19 @@ public partial class GameIconBadge : UserControl
         }
     }
 
-    private static bool TryExtractExeIcon(string exePath, out ImageSource? iconSource)
+    private static bool TryExtractExeIconCached(string exePath, out ImageSource? iconSource)
     {
         iconSource = null;
         try
         {
+            var stamp = File.GetLastWriteTimeUtc(exePath).Ticks;
+            var cacheKey = $"{exePath}|{stamp}";
+            if (ExeIconCache.TryGetValue(cacheKey, out var cached))
+            {
+                iconSource = cached;
+                return true;
+            }
+
             using var icon = System.Drawing.Icon.ExtractAssociatedIcon(exePath);
             if (icon is null)
                 return false;
@@ -206,6 +233,7 @@ public partial class GameIconBadge : UserControl
                 Int32Rect.Empty,
                 BitmapSizeOptions.FromEmptyOptions());
             source.Freeze();
+            ExeIconCache[cacheKey] = source;
             iconSource = source;
             return true;
         }

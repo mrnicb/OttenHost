@@ -730,4 +730,26 @@
     <sys:String x:Key="Settings_StagingMode_DeltaCopy">Delta Copy (Recommended)</sys:String>
     <sys:String x:Key="Settings_StagingMode_Hardlink">Hardlink (NTFS, same drive)</sys:String>
     <sys:String x:Key="Settings_StagingSyncModeTip">Distributes one SteamCMD download locally to multiple servers of the same game without overwriting Saved/, Config/, or custom INI files.</sys:String>
+
+    <!-- v0.6.5 Direct ZIP World Selection & Name Preservation -->
+    <sys:String x:Key="Import_ZipCardTitle">2. Configure ZIP Server &amp; Optional World</sys:String>
+    <sys:String x:Key="Import_ZipSelectedFile">Selected file:</sys:String>
+    <sys:String x:Key="Import_ZipChangeBtn">Change ZIP…</sys:String>
+    <sys:String x:Key="Import_ZipServerName">New server name</sys:String>
+    <sys:String x:Key="Import_ZipNamePreservedHint">This name is preserved and will never be overwritten by the ZIP or a migrated source server.</sys:String>
+    <sys:String x:Key="Import_WorldSectionTitle">Optional World Selection</sys:String>
+    <sys:String x:Key="Import_WorldOpt_None">None — generate a fresh world on first start</sys:String>
+    <sys:String x:Key="Import_WorldOpt_ExistingServer">Copy world from an existing Minecraft server</sys:String>
+    <sys:String x:Key="Import_WorldOpt_WorldFolder">Choose an existing world folder</sys:String>
+    <sys:String x:Key="Import_WorldOpt_WorldZip">Choose a world ZIP archive (.zip)</sys:String>
+    <sys:String x:Key="Import_WorldOpt_BackupZip">Restore world from an existing backup (.zip)</sys:String>
+    <sys:String x:Key="Import_WorldIncludeConfigs">Also migrate whitelist, ops, ban lists &amp; important server.properties keys (name &amp; ports stay protected)</sys:String>
+    <sys:String x:Key="Import_WorldBrowseFolder">Browse folder…</sys:String>
+    <sys:String x:Key="Import_WorldBrowseZip">Browse ZIP…</sys:String>
+    <sys:String x:Key="Import_WorldNoBackupsHint">No local Minecraft backups found yet — you can pick a backup ZIP directly below.</sys:String>
+    <sys:String x:Key="Import_ZipStartBtn">Extract ZIP &amp; Create Server</sys:String>
+    <sys:String x:Key="Import_ZipClearBtn">Cancel / Other Source</sys:String>
+    <sys:String x:Key="Import_ZipReadyStatus">Selected ZIP "{0}". Review the server name, optionally pick a world, then click "Extract ZIP &amp; Create Server".</sys:String>
+    <sys:String x:Key="Import_WorldMissingPathErr">The selected world source could not be found:&#10;{0}</sys:String>
+    <sys:String x:Key="Import_WorldRunningSourceErr">The selected source server "{0}" is currently running. Please stop it before copying world data.</sys:String>
 </ResourceDictionary>

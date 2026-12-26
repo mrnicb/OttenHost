@@ -4,13 +4,31 @@ using OttenHost.Core;
 
 namespace OttenHost.Services.Artwork;
 
+public enum ResolvedBadgeIconKind
+{
+    None,
+    ImageFile,
+    LocalExecutable
+}
+
+public sealed record ResolvedBadgeIcon(ResolvedBadgeIconKind Kind, string? Path);
+
+public sealed record GameIconDescriptor(
+    string GameId,
+    int SteamClientAppId,
+    string? InstallDirectory,
+    string? ExecutableRelativePath,
+    string? FallbackExecutableRelativePath,
+    string? CustomIconPath);
+
 /// <summary>
 /// Manages square badge icons and wide Steam store banners separately.
 /// Badge icon priority (NEVER returns wide Steam store banners):
 /// 1. Custom server icon (<c>CustomIconPath</c>)
 /// 2. Minecraft <c>server-icon.png</c> inside <c>InstallDirectory</c>
 /// 3. Optional local server executable path (for in-memory icon extraction)
-/// 4. null (caller renders crisp WPF vector fallback from GameIcons.xaml)
+/// 4. Registered game-level local executable fallback (never leaks another server's custom/world icon)
+/// 5. None (caller renders crisp WPF vector fallback from GameIcons.xaml)
 /// </summary>
 public sealed class GameArtworkService : IDisposable
 {
@@ -23,6 +41,7 @@ public sealed class GameArtworkService : IDisposable
     private readonly bool _ownsHttpClient;
     private readonly ConcurrentDictionary<int, DateTimeOffset> _failedSteamAppIds = new();
     private readonly ConcurrentDictionary<int, Task<string?>> _inFlightBannerDownloads = new();
+    private readonly ConcurrentDictionary<string, string> _gameExecutableFallbacks = new(StringComparer.OrdinalIgnoreCase);
 
     public event Action<string>? ArtworkUpdated;
 
@@ -37,7 +56,8 @@ public sealed class GameArtworkService : IDisposable
         else
         {
             _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
-            _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("OttenHost/0.6.1");
+            var version = typeof(GameArtworkService).Assembly.GetName().Version?.ToString(3) ?? "0.6.5";
+            _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd($"OttenHost/{version}");
             _ownsHttpClient = true;
         }
 
@@ -104,14 +124,31 @@ public sealed class GameArtworkService : IDisposable
     /// Resolves a local server executable path when available on disk so the UI can extract
     /// its native Windows icon purely in-memory without copying or committing binaries.
     /// </summary>
-    public string? ResolveLocalExecutablePath(string? installDirectory, string? executableRelativePath)
+    public string? ResolveLocalExecutablePath(
+        string? installDirectory,
+        string? executableRelativePath,
+        string? fallbackExecutableRelativePath = null)
     {
-        if (string.IsNullOrWhiteSpace(installDirectory) || string.IsNullOrWhiteSpace(executableRelativePath))
+        if (string.IsNullOrWhiteSpace(installDirectory))
+            return null;
+
+        var primary = TryResolveSingleExecutablePath(installDirectory, executableRelativePath);
+        if (primary is not null)
+            return primary;
+
+        return TryResolveSingleExecutablePath(installDirectory, fallbackExecutableRelativePath);
+    }
+
+    private static string? TryResolveSingleExecutablePath(string installDirectory, string? relativeOrFullPath)
+    {
+        if (string.IsNullOrWhiteSpace(relativeOrFullPath))
             return null;
 
         try
         {
-            var fullPath = Path.Combine(installDirectory, executableRelativePath);
+            var fullPath = Path.IsPathRooted(relativeOrFullPath)
+                ? relativeOrFullPath
+                : Path.Combine(installDirectory, relativeOrFullPath);
             return File.Exists(fullPath) && fullPath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
                 ? fullPath
                 : null;
@@ -120,6 +157,92 @@ public sealed class GameArtworkService : IDisposable
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Updates game-level installed executable fallbacks (strictly local .exe paths only —
+    /// never leaks another server's custom icon or Minecraft server-icon.png).
+    /// </summary>
+    public void RefreshGameIconFallbacks(IEnumerable<GameIconDescriptor> descriptors)
+    {
+        var next = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var d in descriptors)
+        {
+            if (string.IsNullOrWhiteSpace(d.GameId) || next.ContainsKey(d.GameId.Trim()))
+                continue;
+
+            var exePath = ResolveLocalExecutablePath(d.InstallDirectory, d.ExecutableRelativePath, d.FallbackExecutableRelativePath);
+            if (exePath is not null)
+                next[d.GameId.Trim()] = exePath;
+        }
+
+        var changed = _gameExecutableFallbacks.Count != next.Count;
+        if (!changed)
+        {
+            foreach (var (key, val) in next)
+            {
+                if (!_gameExecutableFallbacks.TryGetValue(key, out var existing) ||
+                    !string.Equals(existing, val, StringComparison.OrdinalIgnoreCase))
+                {
+                    changed = true;
+                    break;
+                }
+            }
+        }
+
+        if (!changed)
+            return;
+
+        _gameExecutableFallbacks.Clear();
+        foreach (var (key, val) in next)
+            _gameExecutableFallbacks[key] = val;
+
+        ArtworkUpdated?.Invoke("icon:refresh");
+    }
+
+    /// <summary>
+    /// Central single-source-of-truth icon resolver used by all <c>GameIconBadge</c> instances.
+    /// </summary>
+    public ResolvedBadgeIcon ResolveBadgeIcon(
+        string? gameId,
+        int steamClientAppId,
+        string? installDirectory,
+        string? executableRelativePath,
+        string? customIconPath,
+        string? fallbackExecutableRelativePath = null)
+    {
+        var imagePath = ResolveIconPath(gameId, steamClientAppId, installDirectory, customIconPath);
+        if (imagePath is not null)
+            return new ResolvedBadgeIcon(ResolvedBadgeIconKind.ImageFile, imagePath);
+
+        var exePath = ResolveLocalExecutablePath(installDirectory, executableRelativePath, fallbackExecutableRelativePath);
+        if (exePath is not null)
+            return new ResolvedBadgeIcon(ResolvedBadgeIconKind.LocalExecutable, exePath);
+
+        if (!string.IsNullOrWhiteSpace(gameId) &&
+            _gameExecutableFallbacks.TryGetValue(gameId.Trim(), out var fallbackExe) &&
+            File.Exists(fallbackExe))
+        {
+            return new ResolvedBadgeIcon(ResolvedBadgeIconKind.LocalExecutable, fallbackExe);
+        }
+
+        return new ResolvedBadgeIcon(ResolvedBadgeIconKind.None, null);
+    }
+
+    /// <summary>
+    /// Picks the best representative server descriptor for a sidebar group header.
+    /// Priority: Custom icon file → Minecraft server-icon.png → Local executable → First descriptor.
+    /// </summary>
+    public GameIconDescriptor? SelectBestRepresentative(IEnumerable<GameIconDescriptor> descriptors)
+    {
+        var list = descriptors as IReadOnlyList<GameIconDescriptor> ?? descriptors.ToList();
+        if (list.Count == 0)
+            return null;
+
+        return list.FirstOrDefault(d => !string.IsNullOrWhiteSpace(d.CustomIconPath) && File.Exists(d.CustomIconPath))
+               ?? list.FirstOrDefault(d => ResolveIconPath(d.GameId, d.SteamClientAppId, d.InstallDirectory, d.CustomIconPath) is not null)
+               ?? list.FirstOrDefault(d => ResolveLocalExecutablePath(d.InstallDirectory, d.ExecutableRelativePath, d.FallbackExecutableRelativePath) is not null)
+               ?? list[0];
     }
 
     /// <summary>

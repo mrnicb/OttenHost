@@ -18,6 +18,10 @@ public sealed partial class ArchivedServerItemViewModel : ObservableObject
     public ServerArchiveManifest Manifest { get; }
     public string FullPath { get; }
     public int SteamClientAppId { get; }
+    public string InstallDirectory { get; }
+    public string ExecutableRelativePath { get; }
+    public string FallbackExecutableRelativePath { get; }
+    public string CustomIconPath { get; }
 
     public string ArchiveId => Manifest.ArchiveId;
     public string ServerName => Manifest.ServerName;
@@ -30,11 +34,21 @@ public sealed partial class ArchivedServerItemViewModel : ObservableObject
     public string Note => Manifest.Note;
     public string SavingsDisplay => ServerArchiveService.FormatSavings(Manifest.OriginalSizeBytes, Manifest.ArchiveSizeBytes);
 
-    public ArchivedServerItemViewModel(ServerArchiveManifest manifest, string fullPath, int steamClientAppId = 0)
+    public ArchivedServerItemViewModel(
+        ServerArchiveManifest manifest,
+        string fullPath,
+        int steamClientAppId = 0,
+        IGameDefinition? game = null)
     {
         Manifest = manifest;
         FullPath = fullPath;
         SteamClientAppId = steamClientAppId;
+        InstallDirectory = manifest.ProfileSnapshot?.InstallDirectory ?? string.Empty;
+        ExecutableRelativePath = !string.IsNullOrWhiteSpace(manifest.ProfileSnapshot?.ExecutableOverride)
+            ? manifest.ProfileSnapshot.ExecutableOverride
+            : (game?.ServerExecutableRelativePath ?? string.Empty);
+        FallbackExecutableRelativePath = game?.FallbackExecutableRelativePath ?? string.Empty;
+        CustomIconPath = manifest.ProfileSnapshot?.CustomIconPath ?? string.Empty;
     }
 
     public void NotifyLocalized()
@@ -110,8 +124,9 @@ public sealed partial class ArchivesViewModel : ObservableObject
         foreach (var manifest in items)
         {
             var fullPath = Path.Combine(dir, manifest.ArchiveFileName);
-            var steamClientAppId = _main.Registry.GetById(manifest.GameId)?.SteamClientAppId ?? 0;
-            Archives.Add(new ArchivedServerItemViewModel(manifest, fullPath, steamClientAppId));
+            var game = _main.Registry.GetById(manifest.GameId);
+            var steamClientAppId = game?.SteamClientAppId ?? 0;
+            Archives.Add(new ArchivedServerItemViewModel(manifest, fullPath, steamClientAppId, game));
         }
 
         OnPropertyChanged(nameof(HasNoArchives));
