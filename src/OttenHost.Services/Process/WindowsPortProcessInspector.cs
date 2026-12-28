@@ -57,6 +57,41 @@ public static class WindowsPortProcessInspector
     }
 
     /// <summary>
+    /// Best-effort read of a running process's executable path via QueryFullProcessImageNameW.
+    /// Avoids the Process.MainModule PEB race immediately after Process.Start.
+    /// Never throws; returns null on non-Windows, access denied, or exited processes.
+    /// </summary>
+    public static string? TryGetProcessExecutablePath(int pid)
+    {
+        if (pid <= 0 || !OperatingSystem.IsWindows())
+            return null;
+
+        IntPtr handle = IntPtr.Zero;
+        try
+        {
+            handle = OpenProcess(ProcessQueryLimitedInformation, false, pid);
+            if (handle == IntPtr.Zero)
+                return null;
+
+            var buffer = new char[1024];
+            var size = (uint)buffer.Length;
+            if (!QueryFullProcessImageName(handle, 0, buffer, ref size) || size == 0)
+                return null;
+
+            return new string(buffer, 0, (int)size);
+        }
+        catch
+        {
+            return null;
+        }
+        finally
+        {
+            if (handle != IntPtr.Zero)
+                CloseHandle(handle);
+        }
+    }
+
+    /// <summary>
     /// Best-effort read of a running process's command line via NtQueryInformationProcess.
     /// Never throws; returns null on non-Windows, access denied, or exited processes.
     /// </summary>
@@ -349,6 +384,14 @@ public static class WindowsPortProcessInspector
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool CloseHandle(IntPtr hObject);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool QueryFullProcessImageName(
+        IntPtr hProcess,
+        uint dwFlags,
+        [Out] char[] lpExeName,
+        ref uint lpdwSize);
 
     [DllImport("ntdll.dll")]
     private static extern int NtQueryInformationProcess(

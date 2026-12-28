@@ -253,42 +253,47 @@ public partial class MinecraftLoaderInstallDialog : Window
 
     private async void Install_Click(object sender, RoutedEventArgs e)
     {
-        if (_isInstalling)
-            return;
-
-        if (_isServerRunning?.Invoke() == true)
-        {
-            DarkMessageDialog.Show(
-                Loc.Get("Mc_LoaderRunningWarning"),
-                Loc.Get("Mc_LoaderDialog_Header"),
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
-            return;
-        }
-
-        var loader = SelectedLoader;
-        var mcVersion = SelectedMcVersion;
-        var buildVersion = loader == MinecraftLoaderType.Vanilla ? "release" : SelectedBuildVersion;
-
-        if (string.IsNullOrWhiteSpace(mcVersion))
-            return;
-
-        _installCts?.Cancel();
-        var installCts = new CancellationTokenSource();
-        _installCts = installCts;
-        var ct = installCts.Token;
-
-        SetInstallingState(true);
-        HideBanner();
-        _logs.Clear();
-        StageBadge.Visibility = Visibility.Visible;
+        CancellationTokenSource? installCts = null;
+        var startedInstall = false;
 
         try
         {
+            if (_isInstalling)
+                return;
+
+            if (_isServerRunning?.Invoke() == true)
+            {
+                DarkMessageDialog.Show(
+                    this,
+                    Loc.Get("Mc_LoaderRunningWarning"),
+                    Loc.Get("Mc_LoaderDialog_Header"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            var loader = SelectedLoader;
+            var mcVersion = SelectedMcVersion;
+            var buildVersion = loader == MinecraftLoaderType.Vanilla ? "release" : SelectedBuildVersion;
+
+            if (string.IsNullOrWhiteSpace(mcVersion))
+                return;
+
+            _installCts?.Cancel();
+            installCts = new CancellationTokenSource();
+            _installCts = installCts;
+            var ct = installCts.Token;
+
+            SetInstallingState(true);
+            startedInstall = true;
+            HideBanner();
+            _logs.Clear();
+            StageBadge.Visibility = Visibility.Visible;
+
             if (_hasExistingFiles && _backupService is not null && PreBackupCheck.IsChecked == true)
             {
                 var backupMsg = Loc.Get("Mc_LoaderBackupStage");
-                StageText.Text = "Backup";
+                StageText.Text = Loc.Get("Mc_LoaderStageBackup");
                 StatusText.Text = backupMsg;
                 InstallProgressBar.IsIndeterminate = true;
                 PercentText.Text = "…";
@@ -302,7 +307,7 @@ public partial class MinecraftLoaderInstallDialog : Window
                     note: note,
                     isServerRunning: false,
                     cancellationToken: ct);
-                AppendLog($"Backup: {entry.FileName}");
+                AppendLog($"{Loc.Get("Mc_LoaderStageBackup")}: {entry.FileName}");
             }
 
             var progress = new DirectProgress<MinecraftInstallProgress>(p =>
@@ -339,10 +344,11 @@ public partial class MinecraftLoaderInstallDialog : Window
                 InstallProgressBar.IsIndeterminate = false;
                 InstallProgressBar.Value = 100;
                 PercentText.Text = "100 %";
-                StageText.Text = "OK";
+                StageText.Text = Loc.Get("Dialog_OK");
                 StatusText.Text = result.Message;
 
                 DarkMessageDialog.Show(
+                    this,
                     Loc.Format("Mc_LoaderCompleteToast", result.Loader, result.MinecraftVersion, result.RecommendedJavaMajor),
                     Loc.Get("Mc_LoaderDialog_Header"),
                     MessageBoxButton.OK,
@@ -365,18 +371,29 @@ public partial class MinecraftLoaderInstallDialog : Window
         }
         catch (Exception ex)
         {
-            AppendLog($"ERROR: {ex.Message}");
+            AppendLog(Loc.Format("Mc_LoaderErrorLog", ex.Message));
             ShowBanner(ex.Message, isError: true);
             StageText.Text = Loc.Get("Status_Error");
             StatusText.Text = ex.Message;
             InstallProgressBar.IsIndeterminate = false;
+            DarkMessageDialog.Show(
+                this,
+                Loc.Format("Mc_LoaderInstallError", ex.Message),
+                Loc.Get("Mc_LoaderDialog_Header"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
         }
         finally
         {
-            if (ReferenceEquals(_installCts, installCts))
-                _installCts = null;
-            installCts.Dispose();
-            SetInstallingState(false);
+            if (installCts is not null)
+            {
+                if (ReferenceEquals(_installCts, installCts))
+                    _installCts = null;
+                installCts.Dispose();
+            }
+
+            if (startedInstall)
+                SetInstallingState(false);
         }
     }
 

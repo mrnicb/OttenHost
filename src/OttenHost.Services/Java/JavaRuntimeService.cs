@@ -269,9 +269,10 @@ public sealed partial class JavaRuntimeService
 
     private static int? ProbeJavaMajorVersion(string javaExePath)
     {
+        SystemProcess? proc = null;
         try
         {
-            using var proc = new SystemProcess
+            proc = new SystemProcess
             {
                 StartInfo = new ProcessStartInfo
                 {
@@ -289,13 +290,28 @@ public sealed partial class JavaRuntimeService
             using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(2500));
             var errTask = proc.StandardError.ReadToEndAsync(cts.Token);
             var outTask = proc.StandardOutput.ReadToEndAsync(cts.Token);
-            Task.WaitAll([errTask, outTask], cts.Token);
+
+            var outputs = Task.WhenAll(errTask, outTask).GetAwaiter().GetResult();
             proc.WaitForExit(500);
-            return ParseJavaMajorVersion(errTask.Result + "\n" + outTask.Result);
+            return ParseJavaMajorVersion(string.Concat(outputs[0], "\n", outputs[1]));
         }
         catch
         {
+            try
+            {
+                if (proc is not null && !proc.HasExited)
+                    proc.Kill(entireProcessTree: true);
+            }
+            catch
+            {
+                // Best-effort cleanup of timed-out probe process
+            }
+
             return null;
+        }
+        finally
+        {
+            proc?.Dispose();
         }
     }
 

@@ -1,4 +1,5 @@
 using System.Windows;
+using OttenHost.Localization;
 
 namespace OttenHost.Views;
 
@@ -18,7 +19,7 @@ public partial class OnlineSaveConfirmDialog : Window
         InitializeComponent();
         OttenHost.Controls.DarkTitleBarHelper.Enable(this);
 
-        SubtitleText.Text = $"\"{serverName}\" läuft aktuell. Änderungen in den Config-Dateien können beim Beenden vom Spiel überschrieben werden und greifen erst nach einem Neustart.";
+        SubtitleText.Text = Loc.Format("OnlineSave_SubtitleForServer", serverName);
         if (!string.IsNullOrWhiteSpace(extraDetails))
             DetailText.Text = extraDetails;
     }

@@ -61,24 +61,24 @@ public sealed partial class ServerImportItemViewModel : ObservableObject
     public bool IsAsa => Candidate.GameId == "asa";
 
     public string ExecutableStatus => Candidate.HasExecutable
-        ? $"Executable erkannt: {Path.GetFileName(Candidate.DetectedExecutablePath)}"
-        : "Server-Executable fehlt (optional per SteamCMD nachladen)";
+        ? Loc.Format("Import_ExecDetected", Path.GetFileName(Candidate.DetectedExecutablePath) ?? string.Empty)
+        : Loc.Get("Import_ExecMissing");
 
     public string ConfigStatus => Candidate.ConfigPaths.Count > 0
         ? (Candidate.UsedDefaultConfigTemplate
-            ? $"Vorlage erkannt: {string.Join(", ", Candidate.ConfigPaths.Select(Path.GetFileName))}"
-            : $"Configs erkannt: {string.Join(", ", Candidate.ConfigPaths.Select(Path.GetFileName))}")
-        : "Keine Konfigurationsdatei gefunden";
+            ? Loc.Format("Import_ConfigTemplateDetected", string.Join(", ", Candidate.ConfigPaths.Select(Path.GetFileName)))
+            : Loc.Format("Import_ConfigsDetected", string.Join(", ", Candidate.ConfigPaths.Select(Path.GetFileName))))
+        : Loc.Get("Import_ConfigsMissing");
 
     public string SaveStatus => Candidate.DetectedSaveMaps.Count > 0
-        ? $"Savegames: {string.Join(", ", Candidate.DetectedSaveMaps)}"
+        ? Loc.Format("Import_SavesDetected", string.Join(", ", Candidate.DetectedSaveMaps))
         : (Candidate.DetectedSaveDirectory is not null
-            ? $"Savegame-Ordner: {Candidate.DetectedSaveDirectory}"
-            : "Keine Savegames gefunden");
+            ? Loc.Format("Import_SaveDirDetected", Candidate.DetectedSaveDirectory)
+            : Loc.Get("Import_SavesMissing"));
 
     public string BackupStatus => Candidate.DetectedBackupDirectory is not null
-        ? $"Backup-Ordner: {Candidate.DetectedBackupDirectory}"
-        : "Kein bestehender Backup-Ordner";
+        ? Loc.Format("Import_BackupDirDetected", Candidate.DetectedBackupDirectory)
+        : Loc.Get("Import_BackupDirMissing");
 
     public ServerImportItemViewModel(
         ServerImportCandidate candidate,
@@ -164,7 +164,7 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanExecuteZipImport))]
     private bool _isBusy;
     [ObservableProperty] private bool _isImportingCopy;
-    [ObservableProperty] private string _statusText = "Wähle einen ASAM-, Steam- oder beliebigen Server-Ordner oder durchsuche automatisch deine Steam-Bibliotheken.";
+    [ObservableProperty] private string _statusText = Loc.Get("Import_InitialStatus");
     [ObservableProperty] private double _copyProgress;
 
     // ZIP import + optional world selection step
@@ -291,13 +291,13 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(SelectedFolder) || !Directory.Exists(SelectedFolder))
         {
-            DarkMessageDialog.Show("Bitte wähle einen gültigen Ordner aus.", "Server importieren", MessageBoxButton.OK, MessageBoxImage.Warning);
+            DarkMessageDialog.Show(Loc.Get("Import_ErrInvalidFolder"), Loc.Get("Import_DialogTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         ClearSelectedZip();
         IsBusy = true;
-        StatusText = "Analysiere Ordner (streng nur lesend, keine Dateien werden verändert)...";
+        StatusText = Loc.Get("Import_ScanningFolder");
         Candidates.Clear();
         OnPropertyChanged(nameof(HasCandidates));
         OnPropertyChanged(nameof(CanExecuteImport));
@@ -305,11 +305,11 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
         try
         {
             var found = await _main.ServerImportService.InspectFolderAsync(SelectedFolder);
-            PopulateCandidates(found, "Im gewählten Ordner");
+            PopulateCandidates(found, Loc.Get("Import_SourceSelectedFolder"));
         }
         catch (Exception ex)
         {
-            StatusText = $"Analyse fehlgeschlagen: {ex.Message}";
+            StatusText = Loc.Format("Import_ScanFailed", ex.Message);
         }
         finally
         {
@@ -322,8 +322,8 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
     {
         var dlg = new OpenFileDialog
         {
-            Title = "CurseForge Server-Pack ZIP auswählen",
-            Filter = "ZIP-Archiv (*.zip)|*.zip"
+            Title = Loc.Get("Import_ZipDialogTitle"),
+            Filter = Loc.Get("Import_ZipDialogFilter")
         };
 
         if (dlg.ShowDialog() != true)
@@ -378,7 +378,7 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
         var dlg = new OpenFileDialog
         {
             Title = Loc.Get("Import_WorldBrowseZip"),
-            Filter = "ZIP-Archiv (*.zip)|*.zip"
+            Filter = Loc.Get("Import_ZipDialogFilter")
         };
 
         if (dlg.ShowDialog() == true)
@@ -394,7 +394,7 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
         var dlg = new OpenFileDialog
         {
             Title = Loc.Get("Import_WorldBrowseZip"),
-            Filter = "Backup ZIP (*.zip)|*.zip"
+            Filter = Loc.Get("Import_BackupZipDialogFilter")
         };
 
         if (dlg.ShowDialog() == true)
@@ -520,7 +520,7 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
         IsBusy = true;
         IsImportingCopy = true;
         CopyProgress = 0;
-        StatusText = $"Entpacke CurseForge Server-Pack \"{Path.GetFileName(zipPath)}\"...";
+        StatusText = Loc.Format("Import_ZipExtractingStart", Path.GetFileName(zipPath));
 
         var mainDispatcher = Application.Current.Dispatcher;
         var jobInfo = _main.BackgroundTasks.StartJob($"CurseForge ZIP: {finalName}", "Import", isCancellable: true, async (reporter, ct) =>
@@ -534,7 +534,7 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
                     _ = mainDispatcher.InvokeAsync(() =>
                     {
                         CopyProgress = pct;
-                        StatusText = $"Entpacke {p.Done}/{p.Total}: {p.CurrentFile}";
+                        StatusText = Loc.Format("Import_ZipExtractingProgress", p.Done, p.Total, p.CurrentFile);
                     });
                 });
 
@@ -552,11 +552,11 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
                     var worldProg = new Progress<(int Done, int Total, string CurrentItem)>(p =>
                     {
                         var pct = p.Total > 0 ? p.Done * 100.0 / p.Total : 0;
-                        reporter.Report(pct, $"Welt: {p.Done}/{p.Total} {p.CurrentItem}");
+                        reporter.Report(pct, Loc.Format("Import_WorldProgressReporter", p.Done, p.Total, p.CurrentItem));
                         _ = mainDispatcher.InvokeAsync(() =>
                         {
                             CopyProgress = pct;
-                            StatusText = $"Übernehme Welt: {p.CurrentItem}";
+                            StatusText = Loc.Format("Import_WorldApplyingStatus", p.CurrentItem);
                         });
                     });
 
@@ -569,7 +569,7 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
                         ct).ConfigureAwait(false);
 
                     if (worldResult.Applied)
-                        worldNote = $" · Welt: {worldResult.Summary}";
+                        worldNote = Loc.Format("Import_WorldAppliedSuffix", worldResult.Summary);
                 }
 
                 // Double guard: preserve target server name even after world/config import.
@@ -591,7 +591,7 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
 
                     var added = _main.AddProfile(profile);
                     _main.SelectServer(added);
-                    _main.ShowToast($"CurseForge-Server \"{profile.Name}\" ({profile.MinecraftLoader} {profile.MinecraftVersion}) angelegt{worldNote}.");
+                    _main.ShowToast(Loc.Format("Import_ZipSuccessToast", profile.Name, profile.MinecraftLoader, profile.MinecraftVersion, worldNote));
                     IsImportingCopy = false;
                     IsBusy = false;
                     Completed?.Invoke();
@@ -603,7 +603,7 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
                 {
                     IsImportingCopy = false;
                     IsBusy = false;
-                    StatusText = "CurseForge-ZIP-Import abgebrochen.";
+                    StatusText = Loc.Get("Import_ZipCancelledStatus");
                 });
             }
             catch (Exception ex)
@@ -612,8 +612,8 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
                 {
                     IsImportingCopy = false;
                     IsBusy = false;
-                    StatusText = $"CurseForge-ZIP-Import fehlgeschlagen: {ex.Message}";
-                    DarkMessageDialog.Show($"CurseForge ZIP konnte nicht entpackt werden:\n{ex.Message}", "Server importieren", MessageBoxButton.OK, MessageBoxImage.Error);
+                    StatusText = Loc.Format("Import_ZipFailedStatus", ex.Message);
+                    DarkMessageDialog.Show(Loc.Format("Import_ZipFailedDialog", ex.Message), Loc.Get("Import_DialogTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
                 });
             }
         });
@@ -627,7 +627,7 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
     {
         ClearSelectedZip();
         IsBusy = true;
-        StatusText = "Durchsuche installierte Steam-Bibliotheken (steamapps\\common)...";
+        StatusText = Loc.Get("Import_ScanningSteam");
         Candidates.Clear();
         OnPropertyChanged(nameof(HasCandidates));
         OnPropertyChanged(nameof(CanExecuteImport));
@@ -636,11 +636,11 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
         {
             var extraRoots = GetSteamPathsFromWindowsRegistry();
             var found = await _main.ServerImportService.DiscoverSteamServersAsync(extraRoots);
-            PopulateCandidates(found, "In deinen Steam-Bibliotheken");
+            PopulateCandidates(found, Loc.Get("Import_SourceSteamLibs"));
         }
         catch (Exception ex)
         {
-            StatusText = $"Steam-Suche fehlgeschlagen: {ex.Message}";
+            StatusText = Loc.Format("Import_SteamScanFailed", ex.Message);
         }
         finally
         {
@@ -692,9 +692,9 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
 
         StatusText = Candidates.Count switch
         {
-            0 => $"{sourceLabel} wurden keine unterstützten Server (ASA / Palworld / 7DTD / Minecraft / Satisfactory) erkannt.",
-            1 => "1 Server-Installation erkannt. Prüfe die Werte, wähle den Import-Modus und klicke auf Importieren.",
-            _ => $"{Candidates.Count} Server-Installationen erkannt. Wähle die gewünschten Server aus (kollidierende Ports wurden automatisch getrennt)."
+            0 => Loc.Format("Import_FoundNone", sourceLabel),
+            1 => Loc.Get("Import_FoundOne"),
+            _ => Loc.Format("Import_FoundMultiple", Candidates.Count)
         };
     }
 
@@ -739,7 +739,7 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
         item.ReliablePort = suggested.ReliablePort;
 
         if (markAutoNote)
-            item.PortsAutoAdjustedNote = $"Freie Ports gewählt: {summary}";
+            item.PortsAutoAdjustedNote = Loc.Format("Import_PortsAdjusted", summary);
     }
 
     [RelayCommand]
@@ -748,7 +748,7 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
         var selected = Candidates.Where(c => c.IsSelected).ToList();
         if (selected.Count == 0)
         {
-            DarkMessageDialog.Show("Bitte wähle mindestens einen Server zum Importieren aus.", "Server importieren", MessageBoxButton.OK, MessageBoxImage.Information);
+            DarkMessageDialog.Show(Loc.Get("Import_ErrNoneSelected"), Loc.Get("Import_DialogTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
             return Task.CompletedTask;
         }
 
@@ -762,8 +762,8 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
             var occupiedSnapshot = _main.Servers.Select(s => s.Profile).ToList();
 
             var title = selected.Count == 1
-                ? $"Kopiere {selected[0].SessionName}"
-                : $"Kopiere {selected.Count} Server";
+                ? Loc.Format("Import_CopyJobSingle", selected[0].SessionName)
+                : Loc.Format("Import_CopyJobMulti", selected.Count);
 
             IsBusy = true;
             IsImportingCopy = true;
@@ -781,7 +781,7 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
                         var item = selected[idx];
                         var overrides = item.BuildOverrides();
                         var game = _main.Registry.GetById(item.GameId)
-                            ?? throw new InvalidOperationException($"Unbekanntes Spiel: {item.GameId}");
+                            ?? throw new InvalidOperationException(Loc.Format("Import_UnknownGame", item.GameId));
 
                         overrides.Name = ServerPathGuard.EnsureUniqueServerName(
                             overrides.Name,
@@ -803,7 +803,7 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
                             _ = mainDispatcher.InvokeAsync(() =>
                             {
                                 CopyProgress = overallPct;
-                                StatusText = $"Kopiere {msg}";
+                                StatusText = Loc.Format("Import_CopyingStatus", msg);
                             });
                         });
 
@@ -832,8 +832,8 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
                         IsBusy = false;
                         IsImportingCopy = false;
                         _main.ShowToast(importedNames.Count == 1
-                            ? $"Server \"{importedNames[0]}\" erfolgreich kopiert und importiert."
-                            : $"{importedNames.Count} Server erfolgreich kopiert und importiert.");
+                            ? Loc.Format("Import_CopySuccessSingle", importedNames[0])
+                            : Loc.Format("Import_CopySuccessMulti", importedNames.Count));
                         Completed?.Invoke();
                     });
                 }
@@ -843,8 +843,8 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
                     {
                         IsBusy = false;
                         IsImportingCopy = false;
-                        StatusText = "Kopiervorgang abgebrochen.";
-                        _main.ShowToast("Server-Import abgebrochen.");
+                        StatusText = Loc.Get("Import_CopyCancelledStatus");
+                        _main.ShowToast(Loc.Get("Import_CancelledToast"));
                     });
                 }
                 catch (Exception ex)
@@ -853,8 +853,8 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
                     {
                         IsBusy = false;
                         IsImportingCopy = false;
-                        StatusText = $"Import fehlgeschlagen: {ex.Message}";
-                        DarkMessageDialog.Show($"Import fehlgeschlagen:\n{ex.Message}", "Server importieren", MessageBoxButton.OK, MessageBoxImage.Error);
+                        StatusText = Loc.Format("Import_FailedStatus", ex.Message);
+                        DarkMessageDialog.Show(Loc.Format("Import_FailedDialog", ex.Message), Loc.Get("Import_DialogTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
                     });
                 }
             });
@@ -879,7 +879,7 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
                     fallbackBaseName: game?.ShortName ?? "Server",
                     preferImportSuffixOnCollision: true);
 
-                StatusText = $"Verknüpfe \"{overrides.Name}\" In-Place (keine Dateien werden verändert)...";
+                StatusText = Loc.Format("Import_LinkingStatus", overrides.Name);
                 var profile = _main.ServerImportService.ImportInPlace(item.Candidate, overrides, AllowSteamCmdUpdatesInPlace);
                 if (game is not null)
                 {
@@ -899,13 +899,13 @@ public sealed partial class ServerImportWizardViewModel : ObservableObject
                 _main.SelectServer(lastAdded);
 
             _main.ShowToast(selected.Count == 1
-                ? $"Server \"{lastAdded?.Name ?? selected[0].SessionName}\" verknüpft."
-                : $"{selected.Count} Server verknüpft.");
+                ? Loc.Format("Import_LinkSuccessSingle", lastAdded?.Name ?? selected[0].SessionName)
+                : Loc.Format("Import_LinkSuccessMulti", selected.Count));
             Completed?.Invoke();
         }
         catch (Exception ex)
         {
-            DarkMessageDialog.Show($"Import fehlgeschlagen:\n{ex.Message}", "Server importieren", MessageBoxButton.OK, MessageBoxImage.Error);
+            DarkMessageDialog.Show(Loc.Format("Import_FailedDialog", ex.Message), Loc.Get("Import_DialogTitle"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {

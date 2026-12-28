@@ -154,26 +154,64 @@ public partial class MainWindow : Window
 
     private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.S && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+        if (_isClosingFinal || _isClosingFlowActive)
+            return;
+
+        var modifiers = Keyboard.Modifiers;
+        if (e.Key == Key.S && modifiers == ModifierKeys.Control)
         {
             if (HandleShortcutSave())
                 e.Handled = true;
         }
-        else if (e.Key == Key.F && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+        else if (e.Key == Key.F && modifiers == ModifierKeys.Control)
         {
             if (FocusActiveSearchBox())
                 e.Handled = true;
         }
-        else if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None)
+        else if (e.Key == Key.K && modifiers == ModifierKeys.Control)
         {
-            HandleShortcutRefresh();
+            FocusSidebarSearchBox();
             e.Handled = true;
         }
-        else if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
+        else if (e.Key == Key.N && modifiers == ModifierKeys.Control)
+        {
+            _viewModel.OpenNewServerWizardCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.OemComma && modifiers == ModifierKeys.Control)
+        {
+            _viewModel.ShowSettingsCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F5 && modifiers == ModifierKeys.None)
+        {
+            _viewModel.RefreshAllViewsCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && modifiers == ModifierKeys.None)
         {
             if (HandleShortcutEscape())
                 e.Handled = true;
         }
+    }
+
+    private void FocusSidebarSearchBox()
+    {
+        if (_viewModel.IsSidebarCollapsed)
+        {
+            _viewModel.ToggleSidebarCommand.Execute(null);
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+            {
+                SidebarSearchBox.BringIntoView();
+                SidebarSearchBox.Focus();
+                SidebarSearchBox.SelectAll();
+            }));
+            return;
+        }
+
+        SidebarSearchBox.BringIntoView();
+        SidebarSearchBox.Focus();
+        SidebarSearchBox.SelectAll();
     }
 
     private bool HandleShortcutSave()
@@ -239,29 +277,10 @@ public partial class MainWindow : Window
         return false;
     }
 
-    private void HandleShortcutRefresh()
-    {
-        if (_viewModel.IsDashboardActive || _viewModel.IsBackupsActive)
-            _ = _viewModel.RefreshAllBackupsAsync();
-        else if (_viewModel.IsClustersActive)
-            _viewModel.Clusters.Refresh();
-        else if (_viewModel.IsBlueprintsActive)
-            _viewModel.Blueprints.Refresh();
-        else if (_viewModel.IsTrashActive)
-            _viewModel.NavigateTrash();
-        else if (_viewModel.IsServerDetailActive && _viewModel.SelectedServer is { } server)
-        {
-            server.RefreshBackups();
-            if (server.SupportsJavaRuntime)
-                server.RefreshMinecraftMods();
-        }
-        _viewModel.ShowToast("Ansicht aktualisiert (F5).");
-    }
-
     private bool HandleShortcutEscape()
     {
         if (Keyboard.FocusedElement is TextBox focusedBox && !string.IsNullOrEmpty(focusedBox.Text) &&
-            focusedBox.Name is "DashboardSearchBox" or "ConfigSearchBox" or "AsaModSearchBox" or "MinecraftModSearchBox" or "BlueprintSearchBox")
+            focusedBox.Name is "SidebarSearchBox" or "DashboardSearchBox" or "ConfigSearchBox" or "AsaModSearchBox" or "MinecraftModSearchBox" or "BlueprintSearchBox")
         {
             focusedBox.Text = string.Empty;
             return true;

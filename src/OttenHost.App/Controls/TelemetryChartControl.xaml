@@ -7,6 +7,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="110" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <DockPanel Margin="0,0,0,10">
@@ -21,11 +22,28 @@
                     ClipToBounds="True">
                 <Grid>
                     <Canvas x:Name="ChartCanvas" SizeChanged="ChartCanvas_SizeChanged" />
-                    <TextBlock x:Name="EmptyHintText" Text="Warte auf Messwerte (15s-Takt)..."
+                    <TextBlock x:Name="EmptyHintText" Text="{DynamicResource Mon_WaitingForSamples}"
                                FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Grid>
             </Border>
+
+            <Grid x:Name="StatsFooterPanel" Grid.Row="2" Margin="2,8,2,0" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" FontSize="11" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis">
+                    <Run Text="{DynamicResource Mon_StatMin}" Foreground="{DynamicResource TextMutedBrush}" /><Run Text=": " Foreground="{DynamicResource TextMutedBrush}" /><Run x:Name="MinValueRun" Foreground="{DynamicResource TextSecondaryBrush}" FontWeight="SemiBold" />
+                </TextBlock>
+                <TextBlock Grid.Column="1" FontSize="11" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis">
+                    <Run Text="{DynamicResource Mon_StatAvg}" Foreground="{DynamicResource TextMutedBrush}" /><Run Text=": " Foreground="{DynamicResource TextMutedBrush}" /><Run x:Name="AvgValueRun" Foreground="{DynamicResource TextSecondaryBrush}" FontWeight="SemiBold" />
+                </TextBlock>
+                <TextBlock Grid.Column="2" FontSize="11" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis">
+                    <Run Text="{DynamicResource Mon_StatPeak}" Foreground="{DynamicResource TextMutedBrush}" /><Run Text=": " Foreground="{DynamicResource TextMutedBrush}" /><Run x:Name="PeakValueRun" Foreground="{DynamicResource TextSecondaryBrush}" FontWeight="SemiBold" />
+                </TextBlock>
+            </Grid>
         </Grid>
     </Border>
 </UserControl>

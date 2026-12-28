@@ -1,7 +1,7 @@
 <Window x:Class="OttenHost.Views.OnlineSaveConfirmDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Server läuft – Änderungen speichern"
+        Title="{DynamicResource OnlineSave_Title}"
         Style="{StaticResource OttenWindowStyle}"
         Background="{DynamicResource BgWindowBrush}"
         Width="560" SizeToContent="Height"
@@ -21,10 +21,10 @@
                            HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
             <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="Server ist aktuell Online" FontSize="18" FontWeight="Bold"
+                <TextBlock Text="{DynamicResource OnlineSave_Header}" FontSize="18" FontWeight="Bold"
                            Foreground="{DynamicResource TextPrimaryBrush}" />
                 <TextBlock x:Name="SubtitleText"
-                           Text="Änderungen an Konfigurationsdateien können beim Herunterfahren vom laufenden Spiel überschrieben werden."
+                           Text="{DynamicResource OnlineSave_SubtitleDefault}"
                            Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" TextWrapping="Wrap" MaxWidth="450" Margin="0,3,0,0" />
             </StackPanel>
         </StackPanel>
@@ -32,17 +32,17 @@
         <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="14,12" Margin="0,0,0,18">
             <StackPanel>
                 <TextBlock x:Name="DetailText"
-                           Text="Empfohlen: Stoppe den Server sauber (inkl. World-Save), schreibe deine Änderungen (.bak wird erstellt) und starte ihn direkt neu, damit alle Werte sofort greifen."
+                           Text="{DynamicResource OnlineSave_DetailDefault}"
                            Foreground="{DynamicResource TextBodyBrush}" TextWrapping="Wrap" />
             </StackPanel>
         </Border>
 
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Content="Abbrechen" Style="{StaticResource SecondaryOutlineButtonStyle}"
+            <Button Content="{DynamicResource Common_Cancel}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                     Click="Cancel_Click" Margin="0,0,8,0" />
-            <Button Content="Nur speichern (auf eigene Gefahr)" Style="{StaticResource WarningButtonStyle}"
+            <Button Content="{DynamicResource OnlineSave_SaveOnlyBtn}" Style="{StaticResource WarningButtonStyle}"
                     Click="SaveOnly_Click" Margin="0,0,8,0" />
-            <Button Content="Server stoppen, speichern &amp; neu starten" Style="{StaticResource PrimaryButtonStyle}"
+            <Button Content="{DynamicResource OnlineSave_StopSaveRestartBtn}" Style="{StaticResource PrimaryButtonStyle}"
                     Click="StopSaveRestart_Click" />
         </StackPanel>
     </Grid>

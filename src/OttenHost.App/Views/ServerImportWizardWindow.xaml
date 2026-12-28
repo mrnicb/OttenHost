@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:OttenHost.Controls"
-        Title="Bestehenden Server importieren – OttenHost"
+        Title="{DynamicResource Import_Title}"
         Style="{StaticResource OttenWindowStyle}"
         Background="{DynamicResource BgWindowBrush}"
         Width="920" Height="760"
@@ -20,9 +20,9 @@
 
             <!-- Header -->
             <StackPanel Margin="0,0,0,18">
-                <TextBlock Text="Bestehenden Server importieren" FontSize="22" FontWeight="Bold"
+                <TextBlock Text="{DynamicResource Import_Header}" FontSize="22" FontWeight="Bold"
                            Foreground="{DynamicResource TextPrimaryBrush}" />
-                <TextBlock Text="Unterstützt ASAM, Steam-Client-Ordner, beliebige Server-Verzeichnisse sowie CurseForge Server-Pack ZIPs für ASA, Palworld, 7DTD, Minecraft &amp; Satisfactory."
+                <TextBlock Text="{DynamicResource Import_Subtitle}"
                            Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
             </StackPanel>
 
@@ -35,11 +35,11 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="1. Quelle auswählen, CurseForge ZIP entpacken oder Steam durchsuchen" FontSize="15" FontWeight="Bold"
+                        <TextBlock Text="{DynamicResource Import_Step1}" FontSize="15" FontWeight="Bold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                        <Button Grid.Column="1" Content="CurseForge ZIP wählen..." Style="{StaticResource SecondaryOutlineButtonStyle}"
+                        <Button Grid.Column="1" Content="{DynamicResource Import_ChooseZipBtn}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                 Command="{Binding ImportCurseForgeZipCommand}" Margin="0,0,10,0" />
-                        <Button Grid.Column="2" Content="Im Steam-Ordner suchen" Style="{StaticResource SuccessButtonStyle}"
+                        <Button Grid.Column="2" Content="{DynamicResource Import_ScanSteamBtn}" Style="{StaticResource SuccessButtonStyle}"
                                 Command="{Binding ScanSteamLibrariesCommand}" HorizontalAlignment="Right" />
                     </Grid>
 
@@ -50,9 +50,9 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBox Text="{Binding SelectedFolder, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,10,0" />
-                        <Button Grid.Column="1" Content="Ordner wählen..." Style="{StaticResource SecondaryOutlineButtonStyle}"
+                        <Button Grid.Column="1" Content="{DynamicResource Common_SelectFolder}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                 Click="BrowseSource_Click" Margin="0,0,10,0" />
-                        <Button Grid.Column="2" Content="Analysieren" Style="{StaticResource PrimaryButtonStyle}"
+                        <Button Grid.Column="2" Content="{DynamicResource Import_AnalyzeBtn}" Style="{StaticResource PrimaryButtonStyle}"
                                 Command="{Binding ScanFolderCommand}" />
                     </Grid>
 
@@ -257,18 +257,18 @@
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Grid.Column="0">
-                                                <TextBlock Text="Profil- / Session-Name" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBlock Text="{DynamicResource Detail_ProfileName}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                                 <TextBox Text="{Binding SessionName, UpdateSourceTrigger=PropertyChanged}" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="2">
-                                                <TextBlock Text="Map / Welt" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBlock Text="{DynamicResource Detail_MapWorld}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                                 <ComboBox ItemsSource="{Binding AvailableMaps}"
                                                           IsEditable="True"
                                                           Text="{Binding MapName, UpdateSourceTrigger=PropertyChanged}"
-                                                          ToolTip="Wähle eine bekannte Map oder gib einen eigenen/zukünftigen Map-Namen ein" />
+                                                          ToolTip="{DynamicResource Detail_MapTooltip}" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="4">
-                                                <TextBlock Text="Max. Spieler" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBlock Text="{DynamicResource Detail_MaxPlayers}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                                 <TextBox Text="{Binding MaxPlayers, UpdateSourceTrigger=PropertyChanged}" />
                                             </StackPanel>
                                         </Grid>
@@ -284,23 +284,23 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Grid.Column="0">
-                                                <TextBlock Text="Game-Port" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBlock Text="{DynamicResource Detail_GamePort}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                                 <TextBox Text="{Binding GamePort, UpdateSourceTrigger=PropertyChanged}" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="2">
-                                                <TextBlock Text="Query-Port" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBlock Text="{DynamicResource Detail_QueryPort}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                                 <TextBox Text="{Binding QueryPort, UpdateSourceTrigger=PropertyChanged}" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="4">
-                                                <TextBlock Text="RCON / Telnet Port" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBlock Text="{DynamicResource Detail_RconPort}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                                 <TextBox Text="{Binding RconPort, UpdateSourceTrigger=PropertyChanged}" />
                                             </StackPanel>
-                                            <Button Grid.Column="6" Content="Freie Ports wählen"
+                                            <Button Grid.Column="6" Content="{DynamicResource Wizard_SuggestFreePorts}"
                                                     Style="{StaticResource SecondaryOutlineButtonStyle}"
                                                     Command="{Binding DataContext.SuggestFreePortsForItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                     CommandParameter="{Binding}"
                                                     VerticalAlignment="Bottom"
-                                                    ToolTip="Kollisionsfreie Ports ermitteln" />
+                                                    ToolTip="{DynamicResource Wizard_SuggestPortsTip}" />
                                         </Grid>
 
                                         <TextBlock Text="{Binding PortsAutoAdjustedNote}"
@@ -314,11 +314,11 @@
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Grid.Column="0">
-                                                <TextBlock Text="Admin-Passwort (RCON/Telnet/REST)" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBlock Text="{DynamicResource Detail_AdminPassword}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                                 <controls:MaskedPasswordBox Text="{Binding AdminPassword, Mode=TwoWay}" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" Visibility="{Binding IsAsa, Converter={StaticResource BoolToVis}}">
-                                                <TextBlock Text="Mods (ASA)" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBlock Text="{DynamicResource Import_ModsAsa}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                                 <TextBox Text="{Binding Mods, UpdateSourceTrigger=PropertyChanged}" />
                                             </StackPanel>
                                         </Grid>
@@ -330,11 +330,11 @@
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Grid.Column="0">
-                                                <TextBlock Text="Cluster-ID (ASA)" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBlock Text="{DynamicResource Import_ClusterIdAsa}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                                 <TextBox Text="{Binding ClusterId, UpdateSourceTrigger=PropertyChanged}" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="2">
-                                                <TextBlock Text="Cluster-Ordner (ASA)" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
+                                                <TextBlock Text="{DynamicResource Import_ClusterDirAsa}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                                                 <TextBox Text="{Binding ClusterDirectory, UpdateSourceTrigger=PropertyChanged}" />
                                             </StackPanel>
                                         </Grid>
@@ -347,25 +347,25 @@
                     <!-- Import Mode (Mandatory Choice) -->
                     <Border Style="{StaticResource CardBorderStyle}" Visibility="{Binding HasCandidates, Converter={StaticResource BoolToVis}}">
                         <StackPanel>
-                            <TextBlock Text="2. Import-Modus wählen (Pflichtauswahl)" FontSize="15" FontWeight="Bold"
+                            <TextBlock Text="{DynamicResource Import_Step2Mode}" FontSize="15" FontWeight="Bold"
                                        Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,12" />
 
                             <!-- Mode 1: In-Place -->
-                            <RadioButton Content="Verknüpfen (In-Place) — Keine Dateien werden verschoben, kopiert oder gelöscht"
+                            <RadioButton Content="{DynamicResource Import_ModeInPlace}"
                                          IsChecked="{Binding IsInPlaceMode}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" Margin="0,0,0,6" />
                             <StackPanel Margin="24,0,0,14" Visibility="{Binding IsInPlaceMode, Converter={StaticResource BoolToVis}}">
-                                <CheckBox Content="SteamCMD-Updates für diesen verknüpften Pfad erlauben"
+                                <CheckBox Content="{DynamicResource Import_AllowSteamUpdates}"
                                           IsChecked="{Binding AllowSteamCmdUpdatesInPlace}"
                                           Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,0,8" />
                                 <Border Background="#451A03" BorderBrush="{StaticResource WarningAmberBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8"
                                         Visibility="{Binding HasAnySteamClientCandidate, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="Hinweis: Bei regulären Steam-Client-Installationen (steamapps\common) wird empfohlen, SteamCMD-Updates deaktiviert zu lassen, damit der normale Steam-Client und OttenHost sich nicht überschreiben."
+                                    <TextBlock Text="{DynamicResource Import_SteamClientHint}"
                                                Foreground="#FDE68A" FontSize="11" TextWrapping="Wrap" />
                                 </Border>
                             </StackPanel>
 
                             <!-- Mode 2: Copy / Clone -->
-                            <RadioButton Content="Kopieren (Klonen) — Originalordner bleibt unverändert erhalten"
+                            <RadioButton Content="{DynamicResource Import_ModeCopy}"
                                          IsChecked="{Binding IsCopyMode}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" Margin="0,0,0,6" />
                             <StackPanel Margin="24,4,0,4" Visibility="{Binding IsCopyMode, Converter={StaticResource BoolToVis}}">
                                 <Grid Margin="0,0,0,10">
@@ -374,13 +374,13 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <TextBox Text="{Binding CopyDestinationRoot, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,10,0" />
-                                    <Button Grid.Column="1" Content="Ziel wählen..." Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                    <Button Grid.Column="1" Content="{DynamicResource Import_ChooseDestBtn}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                             Click="BrowseCopyDest_Click" />
                                 </Grid>
                                 <StackPanel Orientation="Horizontal">
-                                    <RadioButton Content="Vollständige Server-Kopie" IsChecked="{Binding CopyFullServer}"
+                                    <RadioButton Content="{DynamicResource Import_CopyFull}" IsChecked="{Binding CopyFullServer}"
                                                  Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,20,0" />
-                                    <RadioButton Content="Nur Savegames &amp; Configs kopieren" IsChecked="{Binding CopyOnlySavesAndConfigs}"
+                                    <RadioButton Content="{DynamicResource Import_CopySavesOnly}" IsChecked="{Binding CopyOnlySavesAndConfigs}"
                                                  Foreground="{DynamicResource TextBodyBrush}" />
                                 </StackPanel>
                             </StackPanel>
@@ -397,19 +397,19 @@
                     Padding="0,16,0,0" Margin="0,16,0,0">
                 <DockPanel>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Content="Schließen" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                        <Button Content="{DynamicResource Common_Close}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                 Click="Close_Click" />
-                        <TextBlock Text="Läuft beim Schließen nahtlos im Hintergrund weiter."
+                        <TextBlock Text="{DynamicResource Import_BgCopyHint}"
                                    Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12"
                                    VerticalAlignment="Center" Margin="12,0,0,0"
                                    Visibility="{Binding IsImportingCopy, Converter={StaticResource BoolToVis}}" />
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button Content="Im Hintergrund weiterführen" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                        <Button Content="{DynamicResource Wizard_ContinueBg}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                 Command="{Binding ContinueInBackgroundCommand}"
                                 Visibility="{Binding IsImportingCopy, Converter={StaticResource BoolToVis}}"
                                 Margin="0,0,10,0" />
-                        <Button Content="Ausgewählte Server importieren" Style="{StaticResource PrimaryButtonStyle}"
+                        <Button Content="{DynamicResource Import_ExecuteBtn}" Style="{StaticResource PrimaryButtonStyle}"
                                 Command="{Binding ExecuteImportCommand}"
                                 IsEnabled="{Binding CanExecuteImport}" />
                     </StackPanel>

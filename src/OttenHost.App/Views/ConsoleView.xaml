@@ -12,24 +12,106 @@
 
         <!-- Filter Bar -->
         <Border Style="{StaticResource CardBorderStyle}" Padding="14,10" Margin="0,0,0,10">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-                <TextBox Text="{Binding LogFilter, UpdateSourceTrigger=PropertyChanged}"
-                         ToolTip="{DynamicResource Con_FilterTip}"
-                         Margin="0,0,12,0" />
-                <CheckBox Grid.Column="1" Content="{DynamicResource Con_AutoScroll}" IsChecked="{Binding AutoScrollLogs}"
-                          Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,14,0" VerticalAlignment="Center" />
-                <Button Grid.Column="2" Content="{DynamicResource Con_ExportLog}" Style="{StaticResource SecondaryOutlineButtonStyle}"
-                        Command="{Binding ExportConsoleLogCommand}" Margin="0,0,8,0" />
-                <Button Grid.Column="3" Content="{DynamicResource Con_Clear}" Style="{StaticResource SecondaryOutlineButtonStyle}"
-                        Command="{Binding ClearConsoleCommand}" />
-            </Grid>
+                    <TextBox Text="{Binding LogFilter, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="{DynamicResource Con_FilterTip}"
+                             Margin="0,0,12,0" />
+                    <CheckBox Grid.Column="1" Content="{DynamicResource Con_AutoScroll}" IsChecked="{Binding AutoScrollLogs}"
+                              Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,14,0" VerticalAlignment="Center" />
+                    <Button x:Name="CopySelectedButton"
+                            Grid.Column="2"
+                            Content="{DynamicResource Con_CopySelected}"
+                            ToolTip="{DynamicResource Con_CopySelectedTip}"
+                            Style="{StaticResource SecondaryOutlineButtonStyle}"
+                            Click="CopySelectedButton_OnClick"
+                            IsEnabled="False"
+                            Margin="0,0,8,0" />
+                    <Button Grid.Column="3" Content="{DynamicResource Con_ExportLog}" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                            Command="{Binding ExportConsoleLogCommand}" Margin="0,0,8,0" />
+                    <Button Grid.Column="4" Content="{DynamicResource Con_Clear}" Style="{StaticResource SecondaryOutlineButtonStyle}"
+                            Command="{Binding ClearConsoleCommand}" />
+                </Grid>
+
+                <!-- Quick Filter Pills -->
+                <Border Background="{DynamicResource BgInputBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        BorderThickness="1"
+                        CornerRadius="7"
+                        Padding="2"
+                        HorizontalAlignment="Left"
+                        Margin="0,8,0,0">
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="{DynamicResource Con_FilterAll}"
+                                Command="{Binding SetLogFilterAllCommand}"
+                                Padding="10,4"
+                                FontSize="11.5">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource BaseButtonStyle}">
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="BorderThickness" Value="0" />
+                                    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsLogFilterAll}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource AccentBlueBrush}" />
+                                            <Setter Property="Foreground" Value="#FFFFFF" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="{DynamicResource Con_FilterWarnErr}"
+                                Command="{Binding SetLogFilterWarningsAndErrorsCommand}"
+                                Padding="10,4"
+                                FontSize="11.5"
+                                Margin="2,0,0,0">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource BaseButtonStyle}">
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="BorderThickness" Value="0" />
+                                    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsLogFilterWarningsAndErrors}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource AccentBlueBrush}" />
+                                            <Setter Property="Foreground" Value="#FFFFFF" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="{DynamicResource Con_FilterRconSys}"
+                                Command="{Binding SetLogFilterRconAndSystemCommand}"
+                                Padding="10,4"
+                                FontSize="11.5"
+                                Margin="2,0,0,0">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource BaseButtonStyle}">
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="BorderThickness" Value="0" />
+                                    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsLogFilterRconAndSystem}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource AccentBlueBrush}" />
+                                            <Setter Property="Foreground" Value="#FFFFFF" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
         </Border>
 
         <!-- Quick Commands Bar -->
@@ -72,6 +154,9 @@
                 CornerRadius="10" Padding="8">
             <ListBox x:Name="LogListBox"
                      ItemsSource="{Binding FilteredLogs}"
+                     SelectionMode="Extended"
+                     SelectionChanged="LogListBox_OnSelectionChanged"
+                     PreviewKeyDown="LogListBox_OnPreviewKeyDown"
                      Background="Transparent"
                      BorderThickness="0"
                      Foreground="{DynamicResource TextBodyBrush}"

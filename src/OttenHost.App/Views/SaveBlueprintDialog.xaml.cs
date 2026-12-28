@@ -1,5 +1,6 @@
 using System.Windows;
 using OttenHost.Core.Models;
+using OttenHost.Localization;
 
 namespace OttenHost.Views;
 
@@ -12,8 +13,8 @@ public partial class SaveBlueprintDialog : Window
         InitializeComponent();
         OttenHost.Controls.DarkTitleBarHelper.Enable(this);
 
-        NameBox.Text = $"{sourceProfile.Name} Vorlage";
-        TagsBox.Text = supportsMods && !string.IsNullOrWhiteSpace(sourceProfile.Mods) ? "QoL, Custom" : "Standard";
+        NameBox.Text = Loc.Format("BpSave_DefaultName", sourceProfile.Name);
+        TagsBox.Text = supportsMods && !string.IsNullOrWhiteSpace(sourceProfile.Mods) ? "QoL, Custom" : Loc.Get("BpSave_DefaultTag");
         IncludeModsBox.IsEnabled = supportsMods;
         IncludeModsBox.IsChecked = supportsMods;
     }
@@ -22,7 +23,7 @@ public partial class SaveBlueprintDialog : Window
     {
         if (string.IsNullOrWhiteSpace(NameBox.Text))
         {
-            DarkMessageDialog.Show(this, "Bitte gib einen Blueprint-Namen ein.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Warning);
+            DarkMessageDialog.Show(this, Loc.Get("BpSave_ErrMissingName"), "OttenHost", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 

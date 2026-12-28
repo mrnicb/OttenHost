@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using OttenHost.Core.Models;
 
 namespace OttenHost.Controls;
 
@@ -22,6 +23,10 @@ public partial class TelemetryChartControl : UserControl
     public static readonly DependencyProperty FixedMaxValueProperty =
         DependencyProperty.Register(nameof(FixedMaxValue), typeof(double?), typeof(TelemetryChartControl),
             new PropertyMetadata(null, (d, _) => ((TelemetryChartControl)d).RenderChart()));
+
+    public static readonly DependencyProperty UnitSuffixProperty =
+        DependencyProperty.Register(nameof(UnitSuffix), typeof(string), typeof(TelemetryChartControl),
+            new PropertyMetadata(string.Empty, (d, _) => ((TelemetryChartControl)d).RenderChart()));
 
     public static readonly DependencyProperty ValuesProperty =
         DependencyProperty.Register(nameof(Values), typeof(IReadOnlyList<double>), typeof(TelemetryChartControl),
@@ -51,6 +56,12 @@ public partial class TelemetryChartControl : UserControl
         set => SetValue(FixedMaxValueProperty, value);
     }
 
+    public string UnitSuffix
+    {
+        get => (string)GetValue(UnitSuffixProperty);
+        set => SetValue(UnitSuffixProperty, value);
+    }
+
     public IReadOnlyList<double>? Values
     {
         get => (IReadOnlyList<double>?)GetValue(ValuesProperty);
@@ -75,13 +86,20 @@ public partial class TelemetryChartControl : UserControl
     {
         ChartCanvas.Children.Clear();
         var data = Values;
-        if (data is null || data.Count == 0)
+        var stats = TelemetryStats.Compute(data);
+        if (data is null || !stats.HasData)
         {
             EmptyHintText.Visibility = Visibility.Visible;
+            StatsFooterPanel.Visibility = Visibility.Collapsed;
             return;
         }
 
         EmptyHintText.Visibility = Visibility.Collapsed;
+        StatsFooterPanel.Visibility = Visibility.Visible;
+        MinValueRun.Text = FormatStatValue(stats.Min, UnitSuffix);
+        AvgValueRun.Text = FormatStatValue(stats.Avg, UnitSuffix);
+        PeakValueRun.Text = FormatStatValue(stats.Peak, UnitSuffix);
+
         var w = ChartCanvas.ActualWidth;
         var h = ChartCanvas.ActualHeight;
         if (w <= 8 || h <= 8)
@@ -108,7 +126,7 @@ public partial class TelemetryChartControl : UserControl
         var strokeBrush = new SolidColorBrush(color);
         var fillBrush = new SolidColorBrush(Color.FromArgb(45, color.R, color.G, color.B));
 
-        var maxVal = FixedMaxValue ?? Math.Max(1.0, data.Max() * 1.15);
+        var maxVal = FixedMaxValue ?? Math.Max(1.0, stats.Peak * 1.15);
         if (maxVal <= 0) maxVal = 1.0;
 
         const double padY = 8;
@@ -119,8 +137,9 @@ public partial class TelemetryChartControl : UserControl
 
         for (int i = 0; i < data.Count; i++)
         {
+            var raw = double.IsFinite(data[i]) ? data[i] : 0;
             var x = data.Count == 1 ? w : i * w / (data.Count - 1);
-            var clamped = Math.Clamp(data[i], 0, maxVal);
+            var clamped = Math.Clamp(raw, 0, maxVal);
             var y = padY + plotH * (1.0 - clamped / maxVal);
             var pt = new Point(x, y);
             linePoints.Add(pt);
@@ -149,6 +168,16 @@ public partial class TelemetryChartControl : UserControl
             StrokeThickness = 2,
             StrokeLineJoin = PenLineJoin.Round
         });
+    }
+
+    private static string FormatStatValue(double value, string? unitSuffix)
+    {
+        var suffix = unitSuffix ?? string.Empty;
+        if (suffix.Contains('%'))
+            return $"{value:F1}{suffix}";
+        if (suffix.Contains("MB", StringComparison.OrdinalIgnoreCase))
+            return $"{value:F0}{suffix}";
+        return $"{value:0.#}{suffix}";
     }
 
     private static Color ParseColor(string hex)

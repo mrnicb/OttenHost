@@ -1,7 +1,7 @@
 <Window x:Class="OttenHost.Views.PermanentDeleteDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Endgültig löschen – OttenHost"
+        Title="{DynamicResource PermDel_Title}"
         Style="{StaticResource OttenWindowStyle}"
         Background="{DynamicResource BgWindowBrush}"
         Width="600" SizeToContent="Height"
@@ -17,7 +17,7 @@
 
         <StackPanel Margin="0,0,0,14">
             <TextBlock x:Name="HeaderText"
-                       Text="Server endgültig löschen"
+                       Text="{DynamicResource PermDel_Header}"
                        FontSize="20"
                        FontWeight="Bold"
                        Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -48,7 +48,7 @@
         <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}" Margin="0,0,0,18">
             <StackPanel>
                 <CheckBox x:Name="RemoveProfileCheckBox"
-                          Content="Serverprofil endgültig entfernen"
+                          Content="{DynamicResource PermDel_RemoveProfile}"
                           IsChecked="True"
                           IsEnabled="False"
                           Foreground="{DynamicResource TextPrimaryBrush}"
@@ -58,7 +58,7 @@
                 <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,0,0,12" />
 
                 <CheckBox x:Name="DeleteInstallFolderCheckBox"
-                          Content="Installationsordner auf der Festplatte löschen"
+                          Content="{DynamicResource PermDel_DeleteInstallFolder}"
                           Foreground="{DynamicResource TextPrimaryBrush}"
                           FontWeight="SemiBold" />
                 <TextBlock x:Name="InstallPathInfoText"
@@ -68,7 +68,7 @@
                            Margin="24,4,0,12" />
 
                 <CheckBox x:Name="DeleteBackupsCheckBox"
-                          Content="Zugehörige Backups ebenfalls löschen"
+                          Content="{DynamicResource PermDel_DeleteBackups}"
                           Foreground="{DynamicResource TextPrimaryBrush}"
                           FontWeight="SemiBold" />
                 <TextBlock x:Name="BackupPathInfoText"
@@ -80,12 +80,12 @@
         </Border>
 
         <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Content="Abbrechen"
+            <Button Content="{DynamicResource Common_Cancel}"
                     Style="{StaticResource SecondaryOutlineButtonStyle}"
                     Click="Cancel_Click"
                     Margin="0,0,10,0" />
             <Button x:Name="DeleteButton"
-                    Content="Endgültig löschen"
+                    Content="{DynamicResource Trash_DeletePermanent}"
                     Style="{StaticResource DangerButtonStyle}"
                     Click="Confirm_Click" />
         </StackPanel>

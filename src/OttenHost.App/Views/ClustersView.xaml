@@ -67,7 +67,7 @@
                                                 <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="14"
                                                            Foreground="{DynamicResource TextPrimaryBrush}" />
                                                 <TextBlock FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0">
-                                                    <Run Text="Cluster-ID: " Foreground="{DynamicResource TextMutedBrush}" />
+                                                    <Run Text="{DynamicResource Clusters_IdPrefix}" Foreground="{DynamicResource TextMutedBrush}" />
                                                     <Run Text="{Binding ClusterId, Mode=OneWay}" />
                                                 </TextBlock>
                                             </StackPanel>
@@ -195,9 +195,9 @@
                                                     <TextBlock Text="{Binding Name}" FontWeight="Bold"
                                                                Foreground="{DynamicResource TextPrimaryBrush}" />
                                                     <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}">
-                                                        <Run Text="Map: " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding Profile.MapName, Mode=OneWay}" />
-                                                        <Run Text="  ·  Status: " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding Status, Converter={StaticResource StatusToText}, Mode=OneWay}" />
-                                                        <Run Text="  ·  Port: " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding Profile.GamePort, Mode=OneWay}" />
+                                                        <Run Text="{DynamicResource Clusters_MemberMapPrefix}" Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding Profile.MapName, Mode=OneWay}" />
+                                                        <Run Text="{DynamicResource Clusters_MemberStatusPrefix}" Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding Status, Converter={StaticResource StatusToText}, Mode=OneWay}" />
+                                                        <Run Text="{DynamicResource Clusters_MemberPortPrefix}" Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding Profile.GamePort, Mode=OneWay}" />
                                                     </TextBlock>
                                                 </StackPanel>
                                                 <Button Grid.Column="2" Content="{DynamicResource Clusters_LoadMods}"

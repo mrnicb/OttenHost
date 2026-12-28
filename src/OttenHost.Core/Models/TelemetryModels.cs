@@ -23,3 +23,37 @@ public sealed class OnlinePlayerInfo
     public string PlayerId { get; set; } = string.Empty;
     public string Details { get; set; } = string.Empty;
 }
+
+public static class TelemetryStats
+{
+    public static (bool HasData, double Min, double Avg, double Peak) Compute(IReadOnlyList<double>? values)
+    {
+        if (values is null || values.Count == 0)
+            return (false, 0, 0, 0);
+
+        var min = double.PositiveInfinity;
+        var peak = double.NegativeInfinity;
+        double sum = 0;
+        var count = 0;
+
+        for (var i = 0; i < values.Count; i++)
+        {
+            var value = values[i];
+            if (!double.IsFinite(value))
+                continue;
+
+            if (value < min)
+                min = value;
+            if (value > peak)
+                peak = value;
+
+            sum += value;
+            count++;
+        }
+
+        if (count == 0)
+            return (false, 0, 0, 0);
+
+        return (true, min, sum / count, peak);
+    }
+}

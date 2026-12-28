@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
 using OttenHost.Controls;
+using OttenHost.Localization;
 using OttenHost.Services.Java;
 using OttenHost.ViewModels;
 
@@ -30,7 +31,7 @@ public partial class MinecraftMigrationDialog : Window
         _otherServers = otherMinecraftServers;
         _migrationService = migrationService;
 
-        SubtitleText.Text = $"Ziel-Server: \"{targetServer.Name}\" ({targetServer.Profile.InstallDirectory}). Vor dem Überschreiben wird im Ziel automatisch eine Sicherheits-ZIP erstellt.";
+        SubtitleText.Text = Loc.Format("McMig_Subtitle", targetServer.Name, targetServer.Profile.InstallDirectory);
 
         ProfileCombo.ItemsSource = _otherServers;
         if (_otherServers.Count > 0)
@@ -62,7 +63,7 @@ public partial class MinecraftMigrationDialog : Window
     {
         var dlg = new OpenFolderDialog
         {
-            Title = "Quell-Minecraft-Serverordner auswählen"
+            Title = Loc.Get("McMig_BrowseDialogTitle")
         };
         if (dlg.ShowDialog() == true)
         {
@@ -124,13 +125,13 @@ public partial class MinecraftMigrationDialog : Window
 
         var runningIssues = new List<string>();
         if (_targetServer.IsRunningOrStarting)
-            runningIssues.Add($"Zielserver \"{_targetServer.Name}\" läuft aktuell (muss gestoppt sein).");
+            runningIssues.Add(Loc.Format("McMig_TargetRunning", _targetServer.Name));
         if (srcCard is not null && srcCard.IsRunningOrStarting)
-            runningIssues.Add($"Quellserver \"{srcCard.Name}\" läuft aktuell (muss gestoppt sein).");
+            runningIssues.Add(Loc.Format("McMig_SourceRunning", srcCard.Name));
 
         if (runningIssues.Count > 0)
         {
-            OnlineWarningText.Text = string.Join(" ", runningIssues) + " Bitte stoppe laufende Server zuerst, damit Welt-Dateien konsistent kopiert werden.";
+            OnlineWarningText.Text = string.Join(" ", runningIssues) + " " + Loc.Get("McMig_RunningSuffix");
             OnlineWarningBanner.Visibility = Visibility.Visible;
         }
         else
@@ -145,7 +146,7 @@ public partial class MinecraftMigrationDialog : Window
         foreach (var warn in preview.Warnings)
             lines.Add($"⚠ {warn}");
         if (lines.Count == 0)
-            lines.Add("Keine passenden Dateien zum Übernehmen ausgewählt oder gefunden.");
+            lines.Add(Loc.Get("McMig_PreviewEmpty"));
 
         PreviewText.Text = string.Join(Environment.NewLine, lines);
 

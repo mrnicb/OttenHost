@@ -1,5 +1,6 @@
 using System.Windows;
 using Microsoft.Win32;
+using OttenHost.Localization;
 using OttenHost.ViewModels;
 
 namespace OttenHost.Views;
@@ -23,14 +24,26 @@ public partial class ServerImportWizardWindow : Window
 
     private async void BrowseSource_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog
+        try
         {
-            Title = "Bestehenden Server-Ordner auswählen (ASAM, Steam oder beliebig)"
-        };
-        if (dialog.ShowDialog(this) == true)
+            var dialog = new OpenFolderDialog
+            {
+                Title = Loc.Get("Import_BrowseSourceTitle")
+            };
+            if (dialog.ShowDialog(this) == true)
+            {
+                _vm.SelectedFolder = dialog.FolderName;
+                await _vm.ScanFolderAsync();
+            }
+        }
+        catch (Exception ex)
         {
-            _vm.SelectedFolder = dialog.FolderName;
-            await _vm.ScanFolderAsync();
+            DarkMessageDialog.Show(
+                this,
+                Loc.Format("Import_ScanFailed", ex.Message),
+                Loc.Get("Import_DialogTitle"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
         }
     }
 
@@ -38,7 +51,7 @@ public partial class ServerImportWizardWindow : Window
     {
         var dialog = new OpenFolderDialog
         {
-            Title = "Zielordner für geklonte Kopie auswählen"
+            Title = Loc.Get("Import_BrowseCopyDestTitle")
         };
         if (dialog.ShowDialog(this) == true)
             _vm.CopyDestinationRoot = dialog.FolderName;

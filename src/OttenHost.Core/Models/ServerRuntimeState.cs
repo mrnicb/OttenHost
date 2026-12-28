@@ -24,6 +24,23 @@ public sealed class ServerRuntimeState
     public string? LatestBuildId { get; set; }
     public string? LastError { get; set; }
     public DateTimeOffset? StartedAt { get; set; }
+
+    public static string FormatUptime(TimeSpan uptime)
+    {
+        if (uptime < TimeSpan.Zero)
+            return "0m";
+
+        if (uptime < TimeSpan.FromMinutes(1))
+            return "< 1m";
+
+        if (uptime < TimeSpan.FromHours(1))
+            return $"{(int)uptime.TotalMinutes}m";
+
+        if (uptime < TimeSpan.FromDays(1))
+            return $"{uptime.Hours}h {uptime.Minutes}m";
+
+        return $"{uptime.Days}d {uptime.Hours}h";
+    }
 }
 
 public sealed class BackupEntry

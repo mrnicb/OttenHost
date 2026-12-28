@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -221,6 +220,8 @@ public sealed class HangWatchdogTests
 
         var activeConcurrent = 0;
         var maxConcurrent = 0;
+        var completedChecks = 0;
+        var concurrentOverlapReached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         using var watchdog = new HangWatchdogService(
             () => profiles,
@@ -230,25 +231,37 @@ public sealed class HangWatchdogTests
             async (_, _, ct) =>
             {
                 var current = Interlocked.Increment(ref activeConcurrent);
-                int prev;
-                do
+                try
                 {
-                    prev = Volatile.Read(ref maxConcurrent);
-                    if (current <= prev) break;
-                } while (Interlocked.CompareExchange(ref maxConcurrent, current, prev) != prev);
+                    int prev;
+                    do
+                    {
+                        prev = Volatile.Read(ref maxConcurrent);
+                        if (current <= prev)
+                            break;
+                    } while (Interlocked.CompareExchange(ref maxConcurrent, current, prev) != prev);
 
-                await Task.Delay(150, ct);
-                Interlocked.Decrement(ref activeConcurrent);
-                return new WatchdogPingResult(true, true, "OK");
+                    if (current >= 2)
+                        concurrentOverlapReached.TrySetResult();
+
+                    // Deterministic barrier: hold the first concurrent worker until at least one peer enters
+                    await concurrentOverlapReached.Task.WaitAsync(TimeSpan.FromSeconds(5), ct).ConfigureAwait(false);
+                    Interlocked.Increment(ref completedChecks);
+                    return new WatchdogPingResult(true, true, "OK");
+                }
+                finally
+                {
+                    Interlocked.Decrement(ref activeConcurrent);
+                }
             },
             (_, _, _, _) => Task.FromResult(true));
 
-        var sw = Stopwatch.StartNew();
-        await watchdog.EvaluateAllOnceAsync(now);
-        sw.Stop();
+        using var overallCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await watchdog.EvaluateAllOnceAsync(now, overallCts.Token);
 
+        Assert.True(concurrentOverlapReached.Task.IsCompletedSuccessfully, "Expected at least 2 checks to overlap concurrently.");
         Assert.True(maxConcurrent >= 2, $"Expected parallel execution, got maxConcurrent={maxConcurrent}");
-        Assert.True(sw.ElapsedMilliseconds < 500, $"Expected parallel latency under 500ms, got {sw.ElapsedMilliseconds}ms");
+        Assert.Equal(profiles.Count, completedChecks);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using System.Windows;
+using OttenHost.Localization;
 
 namespace OttenHost.Views;
 
@@ -13,7 +14,7 @@ public partial class ConfirmActionDialog : Window
         string message,
         string confirmButtonText,
         bool isDanger = false,
-        string cancelButtonText = "Abbrechen",
+        string? cancelButtonText = null,
         string? warningText = null,
         string? checkBoxLabel = null,
         bool defaultCheckBoxValue = false)
@@ -33,7 +34,9 @@ public partial class ConfirmActionDialog : Window
         HeaderText.Text = header;
         MessageText.Text = message;
         ConfirmButton.Content = confirmButtonText;
-        CancelButton.Content = cancelButtonText;
+        CancelButton.Content = string.IsNullOrWhiteSpace(cancelButtonText)
+            ? Loc.Get("Common_Cancel")
+            : cancelButtonText;
 
         if (isDanger)
         {
@@ -61,7 +64,7 @@ public partial class ConfirmActionDialog : Window
         string message,
         string confirmButtonText,
         bool isDanger = false,
-        string cancelButtonText = "Abbrechen",
+        string? cancelButtonText = null,
         string? warningText = null,
         string? checkBoxLabel = null,
         bool defaultCheckBoxValue = false)

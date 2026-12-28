@@ -52,13 +52,19 @@
                         <TextBlock Text="{Binding Name}" FontSize="22" FontWeight="Bold"
                                    Foreground="{DynamicResource TextPrimaryBrush}"
                                    TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
-                        <TextBlock Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" Margin="0,3,0,0"
-                                   TextTrimming="CharacterEllipsis">
-                            <Run Text="{DynamicResource Detail_GameLabel}" Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding GameDisplayName, Mode=OneWay}" Foreground="{DynamicResource TextBodyBrush}" />
-                            <Run Text="{DynamicResource Detail_PlayersLabel}" Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding PlayerCountDisplay, Mode=OneWay}" Foreground="{DynamicResource TextBodyBrush}" />
-                            <Run Text="  ·  CPU: " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding CpuDisplay, Mode=OneWay}" Foreground="{DynamicResource TextBodyBrush}" />
-                            <Run Text="  ·  RAM: " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding MemoryDisplay, Mode=OneWay}" Foreground="{DynamicResource TextBodyBrush}" />
-                        </TextBlock>
+                        <WrapPanel Orientation="Horizontal" Margin="0,3,0,0">
+                            <TextBlock Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5"
+                                       TextTrimming="CharacterEllipsis">
+                                <Run Text="{DynamicResource Detail_GameLabel}" Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding GameDisplayName, Mode=OneWay}" Foreground="{DynamicResource TextBodyBrush}" />
+                                <Run Text="{DynamicResource Detail_PlayersLabel}" Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding PlayerCountDisplay, Mode=OneWay}" Foreground="{DynamicResource TextBodyBrush}" />
+                                <Run Text="  ·  CPU: " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding CpuDisplay, Mode=OneWay}" Foreground="{DynamicResource TextBodyBrush}" />
+                                <Run Text="  ·  RAM: " Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding MemoryDisplay, Mode=OneWay}" Foreground="{DynamicResource TextBodyBrush}" />
+                            </TextBlock>
+                            <TextBlock Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5"
+                                       Visibility="{Binding IsRunningOrStarting, Converter={StaticResource BoolToVis}}">
+                                <Run Text="{DynamicResource Detail_UptimeLabel}" Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding UptimeDisplay, Mode=OneWay}" Foreground="{DynamicResource TextBodyBrush}" />
+                            </TextBlock>
+                        </WrapPanel>
                     </StackPanel>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
@@ -1245,16 +1251,19 @@
                                                             ValueDisplay="{Binding CpuDisplay}"
                                                             StrokeColorHex="#3B82F6"
                                                             FixedMaxValue="100"
+                                                            UnitSuffix="%"
                                                             Values="{Binding CpuHistoryValues}" />
                             <controls:TelemetryChartControl Grid.Column="2"
                                                             ChartTitle="{DynamicResource Mon_ChartRam}"
                                                             ValueDisplay="{Binding MemoryDisplay}"
                                                             StrokeColorHex="#22C55E"
+                                                            UnitSuffix=" MB"
                                                             Values="{Binding MemoryHistoryValues}" />
                             <controls:TelemetryChartControl Grid.Column="4"
                                                             ChartTitle="{DynamicResource Mon_ChartPlayers}"
                                                             ValueDisplay="{Binding PlayerCountDisplay}"
                                                             StrokeColorHex="#F59E0B"
+                                                            UnitSuffix=""
                                                             Values="{Binding PlayerHistoryValues}" />
                         </Grid>
 

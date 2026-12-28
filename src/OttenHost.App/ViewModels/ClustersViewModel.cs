@@ -7,12 +7,14 @@ using CommunityToolkit.Mvvm.Input;
 using OttenHost.Core;
 using OttenHost.Core.Models;
 using OttenHost.GameDefinitions;
+using OttenHost.Services;
 using OttenHost.Services.Backup;
 using OttenHost.Services.Blueprints;
 using OttenHost.Services.Clusters;
 using OttenHost.Services.Diagnostics;
 using OttenHost.Services.Process;
 using OttenHost.Services.SteamCmd;
+using OttenHost.Services.Storage;
 using OttenHost.Services.Tasks;
 using OttenHost.Services.Validation;
 using OttenHost.Views;
@@ -35,6 +37,7 @@ public sealed partial class ClustersViewModel : ObservableObject
     private readonly Func<IReadOnlyList<ServerCardViewModel>> _getAllServers;
     private readonly Action _saveProfiles;
     private readonly Action<string> _showToast;
+    private readonly DiskSpacePreflightService _diskSpacePreflight;
 
     public ObservableCollection<ClusterDefinition> Clusters { get; } = [];
     public ObservableCollection<ServerCardViewModel> ClusterMembers { get; } = [];
@@ -72,7 +75,8 @@ public sealed partial class ClustersViewModel : ObservableObject
         Dispatcher dispatcher,
         Func<IReadOnlyList<ServerCardViewModel>> getAllServers,
         Action saveProfiles,
-        Action<string> showToast)
+        Action<string> showToast,
+        DiskSpacePreflightService? diskSpacePreflight = null)
     {
         _paths = paths;
         _clusterService = clusterService;
@@ -88,6 +92,7 @@ public sealed partial class ClustersViewModel : ObservableObject
         _getAllServers = getAllServers;
         _saveProfiles = saveProfiles;
         _showToast = showToast;
+        _diskSpacePreflight = diskSpacePreflight ?? new DiskSpacePreflightService();
     }
 
     public void Refresh()
@@ -510,6 +515,24 @@ public sealed partial class ClustersViewModel : ObservableObject
 
             restartRunning = restartChecked;
         }
+
+        var canProceed = await DiskSpacePreflightUi.ConfirmGroupedSpaceAsync(
+            _diskSpacePreflight,
+            ct => Task.Run<IReadOnlyList<(string TargetPath, long RequiredBytes, bool IsAdditive)>>(() =>
+            {
+                var reqs = new List<(string TargetPath, long RequiredBytes, bool IsAdditive)>(enabledTargets.Count);
+                foreach (var card in enabledTargets)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var installExists = DiskSpacePreflightService.HasExistingDirectoryContent(card.Profile.InstallDirectory);
+                    var installRequired = DiskSpacePreflightService.EstimateSteamCmdRequiredBytes(card.Game.Id, installExists);
+                    reqs.Add((card.Profile.InstallDirectory, installRequired, !installExists));
+                }
+                return reqs;
+            }, ct));
+
+        if (!canProceed)
+            return;
 
         var clusterName = SelectedCluster.Name;
         var stagger = Math.Max(0, EditStartStaggerSeconds);

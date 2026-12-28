@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using OttenHost.Localization;
 using OttenHost.Services.Storage;
 using OttenHost.ViewModels;
 
@@ -18,28 +19,27 @@ public partial class PermanentDeleteDialog : Window
         if (items.Count == 1)
         {
             var item = items[0];
-            Title = $"Endgültig löschen: {item.Name} – OttenHost";
-            HeaderText.Text = $"\"{item.Name}\" endgültig löschen";
-            SubtitleText.Text = "Diese Aktion kann nicht rückgängig gemacht werden. Wähle genau aus, welche Daten entfernt werden sollen.";
-            RemoveProfileCheckBox.Content = "Serverprofil endgültig entfernen";
+            Title = Loc.Format("PermDel_SingleTitle", item.Name);
+            HeaderText.Text = Loc.Format("PermDel_SingleHeader", item.Name);
+            SubtitleText.Text = Loc.Get("PermDel_SingleSubtitle");
+            RemoveProfileCheckBox.Content = Loc.Get("PermDel_RemoveProfile");
 
             var isSafe = trashService.IsPathSafeToDelete(item.InstallDirectory, out var unsafeReason);
             if (!isSafe)
             {
+                var reasonText = unsafeReason ?? string.Empty;
                 DeleteInstallFolderCheckBox.IsChecked = false;
                 DeleteInstallFolderCheckBox.IsEnabled = false;
-                InstallPathInfoText.Text = $"Pfad aus Sicherheitsgründen gesperrt: {unsafeReason}";
-                InPlaceWarningText.Text = $"Schutz aktiv: Der Installationsordner ({item.InstallDirectory}) kann nicht gelöscht werden ({unsafeReason}).";
+                InstallPathInfoText.Text = Loc.Format("PermDel_PathBlockedInfo", reasonText);
+                InPlaceWarningText.Text = Loc.Format("PermDel_PathBlockedBanner", item.InstallDirectory, reasonText);
                 InPlaceWarningBanner.Visibility = Visibility.Visible;
             }
             else if (item.IsInPlaceLinked)
             {
                 DeleteInstallFolderCheckBox.IsChecked = false;
                 DeleteInstallFolderCheckBox.IsEnabled = Directory.Exists(item.InstallDirectory);
-                InstallPathInfoText.Text = $"Verknüpfter Pfad ({item.InstallSizeDisplay}): {item.InstallDirectory}";
-                InPlaceWarningText.Text =
-                    "Achtung – Verknüpfter Ordner (In-Place): Dieser Server verweist auf eine bestehende/Steam-Client-Installation außerhalb von OttenHost. " +
-                    "Der Installationsordner ist daher standardmäßig NICHT zum Löschen ausgewählt.";
+                InstallPathInfoText.Text = Loc.Format("PermDel_LinkedPathInfo", item.InstallSizeDisplay, item.InstallDirectory);
+                InPlaceWarningText.Text = Loc.Get("PermDel_LinkedWarningBanner");
                 InPlaceWarningBanner.Visibility = Visibility.Visible;
             }
             else
@@ -48,8 +48,8 @@ public partial class PermanentDeleteDialog : Window
                 DeleteInstallFolderCheckBox.IsChecked = exists;
                 DeleteInstallFolderCheckBox.IsEnabled = exists;
                 InstallPathInfoText.Text = exists
-                    ? $"OttenHost-verwalteter Ordner ({item.InstallSizeDisplay}): {item.InstallDirectory}"
-                    : $"Ordner auf der Festplatte nicht vorhanden: {item.InstallDirectory}";
+                    ? Loc.Format("PermDel_ManagedPathInfo", item.InstallSizeDisplay, item.InstallDirectory)
+                    : Loc.Format("PermDel_MissingPathInfo", item.InstallDirectory);
             }
 
             var hasBackups = !string.IsNullOrWhiteSpace(item.BackupDirectory) && Directory.Exists(item.BackupDirectory);
@@ -57,16 +57,16 @@ public partial class PermanentDeleteDialog : Window
             DeleteBackupsCheckBox.IsChecked = false;
             DeleteBackupsCheckBox.IsEnabled = hasBackups && backupSafe;
             BackupPathInfoText.Text = hasBackups
-                ? $"Backup-Ordner ({item.BackupSizeDisplay}): {item.BackupDirectory}"
-                : $"Kein Backup-Ordner vorhanden ({item.BackupDirectory})";
+                ? Loc.Format("PermDel_BackupPathInfo", item.BackupSizeDisplay, item.BackupDirectory)
+                : Loc.Format("PermDel_NoBackupPathInfo", item.BackupDirectory);
         }
         else
         {
-            Title = "Papierkorb leeren – OttenHost";
-            HeaderText.Text = $"Papierkorb leeren ({items.Count} Server)";
-            SubtitleText.Text = "Alle Serverprofile im Papierkorb werden endgültig entfernt. Festplattendaten werden nur gelöscht, wenn du dies unten auswählst.";
-            RemoveProfileCheckBox.Content = $"Alle {items.Count} Serverprofile endgültig entfernen";
-            DeleteButton.Content = "Papierkorb leeren";
+            Title = Loc.Get("PermDel_EmptyTrashTitle");
+            HeaderText.Text = Loc.Format("PermDel_EmptyTrashHeader", items.Count);
+            SubtitleText.Text = Loc.Get("PermDel_EmptyTrashSubtitle");
+            RemoveProfileCheckBox.Content = Loc.Format("PermDel_RemoveAllProfiles", items.Count);
+            DeleteButton.Content = Loc.Get("Trash_EmptyBtn");
 
             var anyInPlace = items.Any(x => x.IsInPlaceLinked);
             var safeManagedCount = items.Count(x => !x.IsInPlaceLinked && Directory.Exists(x.InstallDirectory) && trashService.IsPathSafeToDelete(x.InstallDirectory, out _));
@@ -79,22 +79,20 @@ public partial class PermanentDeleteDialog : Window
             DeleteInstallFolderCheckBox.IsEnabled = safeExistingTotalCount > 0;
             DeleteInstallFolderCheckBox.IsChecked = !anyInPlace && safeManagedCount > 0;
             InstallPathInfoText.Text = safeExistingTotalCount > 0
-                ? $"{safeExistingTotalCount} vorhandene Installationsordner (ca. {TrashService.FormatByteSize(totalInstallBytes)} gesamt)"
-                : "Keine löschbaren Installationsordner gefunden.";
+                ? Loc.Format("PermDel_MultiInstallInfo", safeExistingTotalCount, TrashService.FormatByteSize(totalInstallBytes))
+                : Loc.Get("PermDel_MultiInstallNone");
 
             if (anyInPlace)
             {
-                InPlaceWarningText.Text =
-                    "Achtung: Mindestens ein Server im Papierkorb ist verknüpft (In-Place / z. B. steamapps\\common). " +
-                    "Daher ist das Löschen der Installationsordner standardmäßig abgewählt. Prüfe die Pfade vor dem Aktivieren sorgfältig!";
+                InPlaceWarningText.Text = Loc.Get("PermDel_MultiLinkedWarning");
                 InPlaceWarningBanner.Visibility = Visibility.Visible;
             }
 
             DeleteBackupsCheckBox.IsChecked = false;
             DeleteBackupsCheckBox.IsEnabled = existingBackupCount > 0;
             BackupPathInfoText.Text = existingBackupCount > 0
-                ? $"{existingBackupCount} Backup-Ordner (ca. {TrashService.FormatByteSize(totalBackupBytes)} gesamt)"
-                : "Keine vorhandenen Backup-Ordner gefunden.";
+                ? Loc.Format("PermDel_MultiBackupInfo", existingBackupCount, TrashService.FormatByteSize(totalBackupBytes))
+                : Loc.Get("PermDel_MultiBackupNone");
         }
     }
 

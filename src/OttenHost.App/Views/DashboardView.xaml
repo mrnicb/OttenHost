@@ -591,13 +591,19 @@
                                     </UniformGrid>
                                 </Border>
 
-                                <!-- Map & Port -->
-                                <TextBlock FontSize="12" Margin="0,0,0,10" TextTrimming="CharacterEllipsis">
-                                    <Run Text="{DynamicResource Dash_Card_MapPrefix}" Foreground="{DynamicResource TextMutedBrush}" />
-                                    <Run Text="{Binding Profile.MapName, Mode=OneWay}" Foreground="{DynamicResource TextBodyBrush}" FontWeight="SemiBold" />
-                                    <Run Text="{DynamicResource Dash_Card_PortPrefix}" Foreground="{DynamicResource TextMutedBrush}" />
-                                    <Run Text="{Binding Profile.GamePort, Mode=OneWay}" Foreground="{DynamicResource TextBodyBrush}" FontWeight="SemiBold" />
-                                </TextBlock>
+                                <!-- Map, Port & Uptime -->
+                                <WrapPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                    <TextBlock FontSize="12" TextTrimming="CharacterEllipsis">
+                                        <Run Text="{DynamicResource Dash_Card_MapPrefix}" Foreground="{DynamicResource TextMutedBrush}" />
+                                        <Run Text="{Binding Profile.MapName, Mode=OneWay}" Foreground="{DynamicResource TextBodyBrush}" FontWeight="SemiBold" />
+                                        <Run Text="{DynamicResource Dash_Card_PortPrefix}" Foreground="{DynamicResource TextMutedBrush}" />
+                                        <Run Text="{Binding Profile.GamePort, Mode=OneWay}" Foreground="{DynamicResource TextBodyBrush}" FontWeight="SemiBold" />
+                                    </TextBlock>
+                                    <TextBlock FontSize="12"
+                                               Visibility="{Binding IsRunningOrStarting, Converter={StaticResource BoolToVis}}">
+                                        <Run Text="{DynamicResource Dash_UptimePrefix}" Foreground="{DynamicResource TextMutedBrush}" /><Run Text="{Binding UptimeDisplay, Mode=OneWay}" Foreground="{DynamicResource TextBodyBrush}" FontWeight="SemiBold" />
+                                    </TextBlock>
+                                </WrapPanel>
 
                                 <!-- Port Conflict & Update Notices -->
                                 <Border Background="#2A1B0A"

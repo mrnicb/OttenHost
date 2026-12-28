@@ -281,7 +281,7 @@
                                    Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
 
-                    <StackPanel Orientation="Horizontal">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                         <TextBlock Text="{DynamicResource Settings_StagingSyncMode}"
                                    VerticalAlignment="Center" Margin="0,0,10,0"
                                    Foreground="{DynamicResource TextMutedBrush}" />
@@ -292,6 +292,42 @@
                                   SelectedValue="{Binding SelectedStagingSyncMode}"
                                   ToolTip="{DynamicResource Settings_StagingSyncModeTip}" />
                     </StackPanel>
+
+                    <Border Background="{DynamicResource BgInputBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="14,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="{DynamicResource Settings_StagingCacheLabel}"
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,8,0" />
+                                <TextBlock Text="{Binding StagingCacheSizeDisplay}"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="{DynamicResource Settings_StagingCacheRefreshBtn}"
+                                        Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                        Command="{Binding RefreshStagingCacheSizeCommand}"
+                                        IsEnabled="{Binding IsStagingCacheBusy, Converter={StaticResource InvBool}}"
+                                        Padding="12,6"
+                                        Margin="0,0,8,0" />
+                                <Button Content="{DynamicResource Settings_StagingCacheClearBtn}"
+                                        Style="{StaticResource DangerOutlineButtonStyle}"
+                                        Command="{Binding ClearStagingCacheCommand}"
+                                        IsEnabled="{Binding CanClearStagingCache}"
+                                        Padding="12,6" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
                 </StackPanel>
             </Border>
 

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Windows;
 using OttenHost.Core.Models;
+using OttenHost.Localization;
 
 namespace OttenHost.Views;
 
@@ -30,7 +31,7 @@ public partial class EditBlueprintDialog : Window
     {
         if (string.IsNullOrWhiteSpace(NameBox.Text))
         {
-            DarkMessageDialog.Show(this, "Name darf nicht leer sein.", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Warning);
+            DarkMessageDialog.Show(this, Loc.Get("BpEdit_ErrEmptyName"), "OttenHost", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -43,7 +44,7 @@ public partial class EditBlueprintDialog : Window
         }
         catch (Exception ex)
         {
-            DarkMessageDialog.Show(this, $"Ungültiges Config-Overrides-JSON:\n{ex.Message}", "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
+            DarkMessageDialog.Show(this, Loc.Format("BpEdit_ErrInvalidJson", ex.Message), "OttenHost", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
 

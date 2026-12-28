@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using OttenHost.Core.Models;
+using OttenHost.Localization;
 using OttenHost.Services.Blueprints;
 using OttenHost.ViewModels;
 
@@ -24,7 +25,7 @@ public partial class ApplyBlueprintDialog : Window
         _blueprint = blueprint;
         _blueprintService = blueprintService;
 
-        TitleText.Text = $"Blueprint \"{blueprint.Name}\" anwenden";
+        TitleText.Text = Loc.Format("BpApply_HeaderNamed", blueprint.Name);
         TargetServerCombo.ItemsSource = matchingServers;
         if (matchingServers.Count > 0)
             TargetServerCombo.SelectedIndex = 0;
@@ -37,7 +38,7 @@ public partial class ApplyBlueprintDialog : Window
         if (TargetServerCombo.SelectedItem is not ServerCardViewModel server)
         {
             DiffListView.ItemsSource = null;
-            DiffCountText.Text = "Kein kompatibler Server vorhanden.";
+            DiffCountText.Text = Loc.Get("BpApply_NoCompatibleServer");
             ApplyButton.IsEnabled = false;
             return;
         }
@@ -46,8 +47,8 @@ public partial class ApplyBlueprintDialog : Window
         var diffs = _blueprintService.PreviewApply(_blueprint, server.Profile, server.Game);
         DiffListView.ItemsSource = diffs;
         DiffCountText.Text = diffs.Count == 0
-            ? "Keine Abweichungen (Server entspricht bereits diesem Blueprint)."
-            : $"{diffs.Count} Änderung(en) erkannt";
+            ? Loc.Get("BpApply_NoChanges")
+            : Loc.Format("BpApply_ChangesCount", diffs.Count);
         ApplyButton.IsEnabled = true;
     }
 

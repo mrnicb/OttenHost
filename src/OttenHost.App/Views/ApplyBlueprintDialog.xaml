@@ -1,7 +1,7 @@
 <Window x:Class="OttenHost.Views.ApplyBlueprintDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Blueprint auf Server anwenden – OttenHost"
+        Title="{DynamicResource BpApply_Title}"
         Style="{StaticResource OttenWindowStyle}"
         Background="{DynamicResource BgWindowBrush}"
         Width="760" Height="560"
@@ -16,9 +16,9 @@
         </Grid.RowDefinitions>
 
         <StackPanel Margin="0,0,0,14">
-            <TextBlock x:Name="TitleText" Text="Blueprint anwenden" FontSize="20" FontWeight="Bold"
+            <TextBlock x:Name="TitleText" Text="{DynamicResource BpApply_HeaderDefault}" FontSize="20" FontWeight="Bold"
                        Foreground="{DynamicResource TextPrimaryBrush}" />
-            <TextBlock Text="Wähle den Ziel-Server aus. Map, Ports, Cluster-ID und Passwörter bleiben erhalten; vor dem Schreiben wird automatisch eine .bak-Sicherung erstellt."
+            <TextBlock Text="{DynamicResource BpApply_Subtitle}"
                        Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" TextWrapping="Wrap" Margin="0,4,0,0" />
         </StackPanel>
 
@@ -28,7 +28,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="Ziel-Server:" FontWeight="SemiBold" Foreground="{DynamicResource TextBodyBrush}"
+                <TextBlock Text="{DynamicResource BpApply_TargetServer}" FontWeight="SemiBold" Foreground="{DynamicResource TextBodyBrush}"
                            VerticalAlignment="Center" Margin="0,0,12,0" />
                 <ComboBox x:Name="TargetServerCombo" Grid.Column="1" DisplayMemberPath="Name"
                           SelectionChanged="TargetServerCombo_OnSelectionChanged" />
@@ -51,10 +51,10 @@
                             <ColumnDefinition Width="24" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="BEREICH" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
-                        <TextBlock Grid.Column="1" Text="EINSTELLUNG" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
-                        <TextBlock Grid.Column="2" Text="AKTUELL" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
-                        <TextBlock Grid.Column="4" Text="NEU (BLUEPRINT)" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                        <TextBlock Text="{DynamicResource BpApply_ColScope}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                        <TextBlock Grid.Column="1" Text="{DynamicResource BpApply_ColSetting}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                        <TextBlock Grid.Column="2" Text="{DynamicResource BpApply_ColCurrent}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
+                        <TextBlock Grid.Column="4" Text="{DynamicResource BpApply_ColNew}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}" />
                     </Grid>
                 </Border>
 
@@ -88,8 +88,8 @@
         <DockPanel Grid.Row="3" Margin="0,16,0,0">
             <TextBlock x:Name="DiffCountText" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="Abbrechen" Style="{StaticResource SecondaryOutlineButtonStyle}" Click="Cancel_Click" Margin="0,0,10,0" />
-                <Button x:Name="ApplyButton" Content="Blueprint anwenden (.bak)" Style="{StaticResource PrimaryButtonStyle}" Click="Apply_Click" />
+                <Button Content="{DynamicResource Common_Cancel}" Style="{StaticResource SecondaryOutlineButtonStyle}" Click="Cancel_Click" Margin="0,0,10,0" />
+                <Button x:Name="ApplyButton" Content="{DynamicResource BpApply_ApplyBtn}" Style="{StaticResource PrimaryButtonStyle}" Click="Apply_Click" />
             </StackPanel>
         </DockPanel>
     </Grid>

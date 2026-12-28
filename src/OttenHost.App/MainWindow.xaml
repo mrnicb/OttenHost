@@ -350,7 +350,7 @@
                                          Text="{Binding SidebarSearchText, UpdateSourceTrigger=PropertyChanged}"
                                          FontSize="12"
                                          Padding="28,6,26,6"
-                                         ToolTip="{DynamicResource Nav_SearchPlaceholder}" />
+                                         ToolTip="{DynamicResource Nav_SearchShortcutTip}" />
                                 <Canvas Width="12" Height="12"
                                         HorizontalAlignment="Left"
                                         VerticalAlignment="Center"

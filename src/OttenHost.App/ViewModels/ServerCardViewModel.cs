@@ -10,6 +10,7 @@ using OttenHost.Controls;
 using OttenHost.Core.Games;
 using OttenHost.Core.Models;
 using OttenHost.Localization;
+using OttenHost.Services;
 using OttenHost.Services.Automation;
 using OttenHost.Services.Backup;
 using OttenHost.Services.Config;
@@ -18,11 +19,19 @@ using OttenHost.Services.Java;
 using OttenHost.Services.Process;
 using OttenHost.Services.RemoteAdmin;
 using OttenHost.Services.SteamCmd;
+using OttenHost.Services.Storage;
 using OttenHost.Services.Tasks;
 using OttenHost.Services.Validation;
 using OttenHost.Views;
 
 namespace OttenHost.ViewModels;
+
+public enum ConsoleLogFilterMode
+{
+    All,
+    WarningsAndErrors,
+    RconAndSystem
+}
 
 public sealed partial class ServerCardViewModel : ObservableObject
 {
@@ -47,6 +56,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
     private readonly Action? _onPinChanged;
     private readonly Func<ServerProfile, BackupScheduleStatus>? _getBackupStatus;
     private readonly Action<string, DateTimeOffset?>? _recordManualBackup;
+    private readonly DiskSpacePreflightService _diskSpacePreflight;
     private readonly ConcurrentQueue<LogLine> _pendingLogs = new();
     private int _logFlushScheduled;
     private SteamCmdProgress? _pendingSteamCmdProgress;
@@ -104,6 +114,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
     [ObservableProperty] private bool _updateAvailable;
     [ObservableProperty] private string? _latestBuildId;
     [ObservableProperty] private string? _lastError;
+    [ObservableProperty] private DateTimeOffset? _startedAt;
     [ObservableProperty] private bool _hasPortConflict;
     [ObservableProperty] private string _portConflictSummary = string.Empty;
     [ObservableProperty] private bool _isSteamCmdBusy;
@@ -189,7 +200,16 @@ public sealed partial class ServerCardViewModel : ObservableObject
     }
 
     [ObservableProperty] private string _logFilter = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLogFilterAll))]
+    [NotifyPropertyChangedFor(nameof(IsLogFilterWarningsAndErrors))]
+    [NotifyPropertyChangedFor(nameof(IsLogFilterRconAndSystem))]
+    private ConsoleLogFilterMode _logFilterMode = ConsoleLogFilterMode.All;
     [ObservableProperty] private bool _autoScrollLogs = true;
+
+    public bool IsLogFilterAll => LogFilterMode == ConsoleLogFilterMode.All;
+    public bool IsLogFilterWarningsAndErrors => LogFilterMode == ConsoleLogFilterMode.WarningsAndErrors;
+    public bool IsLogFilterRconAndSystem => LogFilterMode == ConsoleLogFilterMode.RconAndSystem;
     [ObservableProperty] private string _consoleInput = string.Empty;
     [ObservableProperty] private bool _validateNextUpdate;
     [ObservableProperty] private string _quickCommandArg = string.Empty;
@@ -392,6 +412,9 @@ public sealed partial class ServerCardViewModel : ObservableObject
     public string LivePlayerPillDisplay => PlayerCount.HasValue ? $"{PlayerCount}/{Profile.MaxPlayers}" : $"0/{Profile.MaxPlayers}";
     public string MemoryDisplay => MemoryMb > 0 ? $"{MemoryMb:F0} MB" : (IsRunningOrStarting ? "0 MB" : "-");
     public string CpuDisplay => CpuPercent > 0 ? $"{CpuPercent:F1} %" : (IsRunningOrStarting ? "0.0 %" : "-");
+    public string UptimeDisplay => IsRunningOrStarting && StartedAt.HasValue
+        ? ServerRuntimeState.FormatUptime(DateTimeOffset.UtcNow - StartedAt.Value)
+        : "-";
     public bool IsRunningOrStarting => Status is ServerStatus.Online or ServerStatus.Starting;
     public bool CanStart => !IsArchiving && Status is ServerStatus.Offline or ServerStatus.Error;
     public bool CanStop => Status is ServerStatus.Online or ServerStatus.Starting or ServerStatus.Stopping;
@@ -430,7 +453,8 @@ public sealed partial class ServerCardViewModel : ObservableObject
         Action<ServerCardViewModel>? openMinecraftLoaderInstall = null,
         MinecraftAccessListService? minecraftAccessList = null,
         Func<ServerProfile, BackupScheduleStatus>? getBackupStatus = null,
-        Action<string, DateTimeOffset?>? recordManualBackup = null)
+        Action<string, DateTimeOffset?>? recordManualBackup = null,
+        DiskSpacePreflightService? diskSpacePreflight = null)
     {
         Profile = profile;
         Game = game;
@@ -456,6 +480,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
         _onPinChanged = onPinChanged;
         _getBackupStatus = getBackupStatus;
         _recordManualBackup = recordManualBackup;
+        _diskSpacePreflight = diskSpacePreflight ?? new DiskSpacePreflightService();
 
         _validateNextUpdate = profile.ValidateOnUpdate;
         if (!skipInitialBackupLoad)
@@ -471,6 +496,18 @@ public sealed partial class ServerCardViewModel : ObservableObject
     }
 
     partial void OnLogFilterChanged(string value) => RebuildFilteredLogs();
+    partial void OnLogFilterModeChanged(ConsoleLogFilterMode value) => RebuildFilteredLogs();
+
+    [RelayCommand]
+    public void SetLogFilterAll() => LogFilterMode = ConsoleLogFilterMode.All;
+
+    [RelayCommand]
+    public void SetLogFilterWarningsAndErrors() => LogFilterMode = ConsoleLogFilterMode.WarningsAndErrors;
+
+    [RelayCommand]
+    public void SetLogFilterRconAndSystem() => LogFilterMode = ConsoleLogFilterMode.RconAndSystem;
+
+    partial void OnStartedAtChanged(DateTimeOffset? value) => OnPropertyChanged(nameof(UptimeDisplay));
 
     partial void OnStatusChanged(ServerStatus value)
     {
@@ -479,6 +516,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
         OnPropertyChanged(nameof(CanStop));
         OnPropertyChanged(nameof(MemoryDisplay));
         OnPropertyChanged(nameof(CpuDisplay));
+        OnPropertyChanged(nameof(UptimeDisplay));
         ConfigEditor.NotifyServerStateChanged();
         RefreshBackupStatus();
     }
@@ -606,7 +644,9 @@ public sealed partial class ServerCardViewModel : ObservableObject
             if (!string.IsNullOrWhiteSpace(state.LatestBuildId))
                 LatestBuildId = state.LatestBuildId;
             LastError = state.LastError;
+            StartedAt = state.StartedAt;
             OnPropertyChanged(nameof(PlayerCountDisplay));
+            OnPropertyChanged(nameof(UptimeDisplay));
         });
     }
 
@@ -671,9 +711,38 @@ public sealed partial class ServerCardViewModel : ObservableObject
     }
 
     private bool MatchesFilter(LogLine line)
-        => string.IsNullOrWhiteSpace(LogFilter)
-           || line.Message.Contains(LogFilter, StringComparison.OrdinalIgnoreCase)
-           || line.Source.ToString().Contains(LogFilter, StringComparison.OrdinalIgnoreCase);
+        => MatchesLogFilter(line, LogFilterMode, LogFilter);
+
+    public static bool MatchesLogFilter(LogLine line, ConsoleLogFilterMode mode, string? textFilter)
+    {
+        var modeMatch = mode switch
+        {
+            ConsoleLogFilterMode.WarningsAndErrors =>
+                line.Level is LogLevel.Warning or LogLevel.Error || line.Source == LogSource.Stderr,
+            ConsoleLogFilterMode.RconAndSystem =>
+                line.Source is LogSource.Rcon or LogSource.System or LogSource.SteamCmd || line.Level == LogLevel.Command,
+            _ => true
+        };
+
+        if (!modeMatch)
+            return false;
+
+        return string.IsNullOrWhiteSpace(textFilter)
+               || line.Message.Contains(textFilter, StringComparison.OrdinalIgnoreCase)
+               || line.Source.ToString().Contains(textFilter, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public void NotifyLogLinesCopied(int count)
+    {
+        if (count <= 0)
+            return;
+
+        var template = Loc.Get("Con_CopiedToast");
+        var message = string.Equals(template, "Con_CopiedToast", StringComparison.Ordinal)
+            ? $"Copied {count} log line(s) to clipboard."
+            : Loc.Format("Con_CopiedToast", count);
+        _showToast(message);
+    }
 
     [RelayCommand]
     public async Task StartAsync()
@@ -764,6 +833,14 @@ public sealed partial class ServerCardViewModel : ObservableObject
                 MessageBoxImage.Warning);
             if (overrideConfirm != MessageBoxResult.Yes)
                 return;
+        }
+
+        if (!await DiskSpacePreflightUi.ConfirmSteamCmdInstallOrUpdateSpaceAsync(
+                _diskSpacePreflight,
+                Profile.InstallDirectory,
+                Game.Id))
+        {
+            return;
         }
 
         var tcs = new TaskCompletionSource();
@@ -871,8 +948,17 @@ public sealed partial class ServerCardViewModel : ObservableObject
     }
 
     [RelayCommand]
-    public Task CreateBackupNowAsync()
+    public async Task CreateBackupNowAsync()
     {
+        if (!await DiskSpacePreflightUi.ConfirmBackupSpaceAsync(
+                _diskSpacePreflight,
+                Profile,
+                Game,
+                EffectiveBackupDirectory))
+        {
+            return;
+        }
+
         var wasRunning = IsRunningOrStarting;
         var note = string.IsNullOrWhiteSpace(NewBackupNote) ? null : NewBackupNote;
 
@@ -912,7 +998,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
             }
         });
 
-        return tcs.Task;
+        await tcs.Task;
     }
 
     [RelayCommand]
@@ -1104,7 +1190,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
         }
 
         var useFiltered = false;
-        if (!string.IsNullOrWhiteSpace(LogFilter) && FilteredLogs.Count != AllLogs.Count)
+        if ((!string.IsNullOrWhiteSpace(LogFilter) || LogFilterMode != ConsoleLogFilterMode.All) && FilteredLogs.Count != AllLogs.Count)
         {
             var (ok, filteredOnly) = ConfirmActionDialog.Show(
                 Application.Current.MainWindow,

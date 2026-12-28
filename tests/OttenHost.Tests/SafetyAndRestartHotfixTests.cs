@@ -175,47 +175,29 @@ public sealed class SafetyAndRestartHotfixTests : IDisposable
         };
 
         // Start a detached process WITHOUT redirected StandardInput/Output (simulating a re-attached server)
-        using var child = Process.Start(new ProcessStartInfo
+        var (child, trackedEntry) = await StartDetachedKeepAliveProcessAsync(profile.Id, installDir);
+
+        using (child)
         {
-            FileName = OperatingSystem.IsWindows() ? "ping.exe" : "sh",
-            Arguments = OperatingSystem.IsWindows() ? "-n 30 127.0.0.1" : "-c \"sleep 30\"",
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardInput = false,
-            RedirectStandardOutput = false
-        })!;
+            try
+            {
+                store.SaveRuntimeState([trackedEntry]);
 
-        try
-        {
-            Assert.False(child.HasExited, "Dummy child process exited unexpectedly before re-attach.");
+                var reattached = manager.ReattachRunningServers([profile]);
+                Assert.Equal(1, reattached);
+                Assert.True(manager.HasActiveLogTailers(profile.Id));
+                Assert.False(await manager.TrySendConsoleCommandAsync(profile.Id, "say hello"));
 
-            store.SaveRuntimeState(
-            [
-                new TrackedProcessEntry
-                {
-                    ServerId = profile.Id,
-                    Pid = child.Id,
-                    ProcessName = child.ProcessName,
-                    ExecutablePath = TryGetMainModulePath(child),
-                    InstallDirectory = installDir,
-                    StartTimeUtcTicks = child.StartTime.ToUniversalTime().Ticks
-                }
-            ]);
+                await manager.StopServerAsync(profile, force: false);
 
-            var reattached = manager.ReattachRunningServers([profile]);
-            Assert.Equal(1, reattached);
-            Assert.True(manager.HasActiveLogTailers(profile.Id));
-            Assert.False(await manager.TrySendConsoleCommandAsync(profile.Id, "say hello"));
-
-            await manager.StopServerAsync(profile, force: false);
-
-            Assert.True(child.HasExited);
-            Assert.Equal(ServerStatus.Offline, manager.GetState(profile).Status);
-            Assert.False(manager.HasActiveLogTailers(profile.Id));
-        }
-        finally
-        {
-            try { if (!child.HasExited) child.Kill(entireProcessTree: true); } catch { }
+                Assert.True(child.HasExited);
+                Assert.Equal(ServerStatus.Offline, manager.GetState(profile).Status);
+                Assert.False(manager.HasActiveLogTailers(profile.Id));
+            }
+            finally
+            {
+                try { if (!child.HasExited) child.Kill(entireProcessTree: true); } catch { }
+            }
         }
     }
 
@@ -250,50 +232,137 @@ public sealed class SafetyAndRestartHotfixTests : IDisposable
             EulaAccepted = false // Causes StartServerAsync to stop safely after StopServerAsync finishes
         };
 
-        using var child = Process.Start(new ProcessStartInfo
+        var (child, trackedEntry) = await StartDetachedKeepAliveProcessAsync(profile.Id, installDir);
+
+        using (child)
         {
-            FileName = OperatingSystem.IsWindows() ? "ping.exe" : "sh",
-            Arguments = OperatingSystem.IsWindows() ? "-n 30 127.0.0.1" : "-c \"sleep 30\"",
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardInput = false,
-            RedirectStandardOutput = false
-        })!;
+            try
+            {
+                store.SaveRuntimeState([trackedEntry]);
 
-        try
-        {
-            Assert.False(child.HasExited, "Dummy child process exited unexpectedly before re-attach.");
+                Assert.Equal(1, manager.ReattachRunningServers([profile]));
+                Assert.True(manager.HasActiveLogTailers(profile.Id));
 
-            store.SaveRuntimeState(
-            [
-                new TrackedProcessEntry
-                {
-                    ServerId = profile.Id,
-                    Pid = child.Id,
-                    ProcessName = child.ProcessName,
-                    ExecutablePath = TryGetMainModulePath(child),
-                    InstallDirectory = installDir,
-                    StartTimeUtcTicks = child.StartTime.ToUniversalTime().Ticks
-                }
-            ]);
-
-            Assert.Equal(1, manager.ReattachRunningServers([profile]));
-            Assert.True(manager.HasActiveLogTailers(profile.Id));
-
-            // Restart stops the old PID cleanly first, tears down its LogFile tailer, and fails on EULA without starting a 2nd instance.
-            await Assert.ThrowsAsync<InvalidOperationException>(() => manager.RestartServerAsync(profile));
-            Assert.True(child.HasExited);
-            Assert.False(manager.HasActiveLogTailers(profile.Id));
-        }
-        finally
-        {
-            try { if (!child.HasExited) child.Kill(entireProcessTree: true); } catch { }
+                // Restart stops the old PID cleanly first, tears down its LogFile tailer, and fails on EULA without starting a 2nd instance.
+                await Assert.ThrowsAsync<InvalidOperationException>(() => manager.RestartServerAsync(profile));
+                Assert.True(child.HasExited);
+                Assert.False(manager.HasActiveLogTailers(profile.Id));
+            }
+            finally
+            {
+                try { if (!child.HasExited) child.Kill(entireProcessTree: true); } catch { }
+            }
         }
     }
 
-    private static string TryGetMainModulePath(Process proc)
+    private static async Task<(Process Child, TrackedProcessEntry Entry)> StartDetachedKeepAliveProcessAsync(
+        string serverId,
+        string installDir)
     {
-        try { return proc.MainModule?.FileName ?? string.Empty; }
+        var fallbackExePath = OperatingSystem.IsWindows()
+            ? Path.Combine(Environment.SystemDirectory, "ping.exe")
+            : "/bin/sh";
+
+        var child = Process.Start(new ProcessStartInfo
+        {
+            FileName = fallbackExePath,
+            Arguments = OperatingSystem.IsWindows() ? "-n 60 127.0.0.1" : "-c \"sleep 60\"",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = false,
+            RedirectStandardOutput = false,
+            RedirectStandardError = false
+        }) ?? throw new InvalidOperationException($"Failed to start keep-alive test process: {fallbackExePath}");
+
+        try
+        {
+            // Wait briefly for Windows process loader/PEB initialization so MainModule, ProcessName,
+            // and StartTime are deterministically readable before ReattachRunningServers probes the PID.
+            var deadline = DateTime.UtcNow.AddSeconds(3);
+            string exePath = string.Empty;
+            string processName = string.Empty;
+            long startTicks = 0;
+
+            while (DateTime.UtcNow < deadline)
+            {
+                child.Refresh();
+                Assert.False(child.HasExited, $"Dummy child process exited unexpectedly before re-attach (ExitCode={TryGetExitCode(child)}).");
+
+                exePath = TryGetExecutablePath(child);
+                processName = TryGetProcessName(child);
+                startTicks = TryGetStartTimeUtcTicks(child);
+
+                if (!string.IsNullOrWhiteSpace(exePath) &&
+                    !string.IsNullOrWhiteSpace(processName) &&
+                    startTicks > 0)
+                {
+                    break;
+                }
+
+                await Task.Delay(25);
+            }
+
+            child.Refresh();
+            Assert.False(child.HasExited, $"Dummy child process exited before metadata stabilized (ExitCode={TryGetExitCode(child)}).");
+
+            if (string.IsNullOrWhiteSpace(exePath))
+                exePath = fallbackExePath;
+            if (string.IsNullOrWhiteSpace(processName))
+                processName = Path.GetFileNameWithoutExtension(fallbackExePath);
+            if (startTicks <= 0)
+                startTicks = child.StartTime.ToUniversalTime().Ticks;
+
+            var entry = new TrackedProcessEntry
+            {
+                ServerId = serverId,
+                Pid = child.Id,
+                ProcessName = processName,
+                ExecutablePath = exePath,
+                InstallDirectory = installDir,
+                StartTimeUtcTicks = startTicks
+            };
+
+            return (child, entry);
+        }
+        catch
+        {
+            try { if (!child.HasExited) child.Kill(entireProcessTree: true); } catch { }
+            child.Dispose();
+            throw;
+        }
+    }
+
+    private static string TryGetExecutablePath(Process proc)
+    {
+        try
+        {
+            var mainModule = proc.MainModule?.FileName;
+            if (!string.IsNullOrWhiteSpace(mainModule))
+                return mainModule;
+        }
+        catch
+        {
+            // Fall through to kernel QueryFullProcessImageNameW
+        }
+
+        return WindowsPortProcessInspector.TryGetProcessExecutablePath(proc.Id) ?? string.Empty;
+    }
+
+    private static string TryGetProcessName(Process proc)
+    {
+        try { return proc.ProcessName; }
         catch { return string.Empty; }
+    }
+
+    private static long TryGetStartTimeUtcTicks(Process proc)
+    {
+        try { return proc.StartTime.ToUniversalTime().Ticks; }
+        catch { return 0; }
+    }
+
+    private static string TryGetExitCode(Process proc)
+    {
+        try { return proc.HasExited ? proc.ExitCode.ToString() : "running"; }
+        catch { return "unknown"; }
     }
 }

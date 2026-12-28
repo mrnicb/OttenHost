@@ -752,4 +752,234 @@
     <sys:String x:Key="Import_ZipReadyStatus">ZIP „{0}“ ausgewählt. Prüfe den Servernamen, wähle optional eine Welt und klicke auf „ZIP entpacken &amp; Server anlegen“.</sys:String>
     <sys:String x:Key="Import_WorldMissingPathErr">Die ausgewählte Welt-Quelle wurde nicht gefunden:&#10;{0}</sys:String>
     <sys:String x:Key="Import_WorldRunningSourceErr">Der ausgewählte Quellserver „{0}“ läuft aktuell. Bitte stoppe ihn zuerst, bevor Daten übernommen werden.</sys:String>
+
+    <!-- v0.7.0 Shared UX, Monitoring, Uptime, Console, Shortcuts, Staging Cache & Disk Preflight -->
+    <sys:String x:Key="Common_Close">Schließen</sys:String>
+
+    <sys:String x:Key="Mon_WaitingForSamples">Warte auf Messwerte (15s-Takt)…</sys:String>
+    <sys:String x:Key="Mon_StatMin">Min</sys:String>
+    <sys:String x:Key="Mon_StatAvg">Ø</sys:String>
+    <sys:String x:Key="Mon_StatPeak">Peak</sys:String>
+
+    <sys:String x:Key="Detail_UptimeLabel">  ·  Laufzeit: </sys:String>
+    <sys:String x:Key="Dash_UptimePrefix">   •   Laufzeit: </sys:String>
+
+    <sys:String x:Key="Con_FilterAll">Alle</sys:String>
+    <sys:String x:Key="Con_FilterWarnErr">Warn / Fehler</sys:String>
+    <sys:String x:Key="Con_FilterRconSys">RCON / System</sys:String>
+    <sys:String x:Key="Con_CopySelected">Kopieren</sys:String>
+    <sys:String x:Key="Con_CopySelectedTip">Ausgewählte Log-Zeilen kopieren (Strg+C)</sys:String>
+    <sys:String x:Key="Con_CopiedToast">{0} Log-Zeile(n) in die Zwischenablage kopiert.</sys:String>
+
+    <sys:String x:Key="Nav_SearchShortcutTip">Server oder Spiel suchen (Strg+K)</sys:String>
+    <sys:String x:Key="Shortcut_RefreshedToast">Ansichten aktualisiert.</sys:String>
+
+    <sys:String x:Key="Settings_StagingCacheLabel">SteamCMD Staging-Cache:</sys:String>
+    <sys:String x:Key="Settings_StagingCacheCalculating">Wird berechnet…</sys:String>
+    <sys:String x:Key="Settings_StagingCacheEmpty">Leer (0 B)</sys:String>
+    <sys:String x:Key="Settings_StagingCacheRefreshBtn">Größe aktualisieren</sys:String>
+    <sys:String x:Key="Settings_StagingCacheClearBtn">Cache leeren</sys:String>
+    <sys:String x:Key="Settings_StagingCacheBusyMsg">Der Staging-Cache kann nicht geleert werden, solange ein SteamCMD-Update oder Staging-Sync läuft.</sys:String>
+    <sys:String x:Key="Settings_StagingCacheClearTitle">Staging-Cache leeren</sys:String>
+    <sys:String x:Key="Settings_StagingCacheClearConfirm">Gesamten SteamCMD-Staging-Cache ({0}) wirklich leeren?&#10;&#10;Bestehende Server bleiben unberührt; beim nächsten Staging-Update werden die Spieldateien bei Bedarf neu geladen.</sys:String>
+    <sys:String x:Key="Settings_StagingCacheClearedToast">Staging-Cache geleert ({0} freigegeben).</sys:String>
+    <sys:String x:Key="Disk_LowSpaceTitle">Wenig freier Speicherplatz</sys:String>
+    <sys:String x:Key="Disk_LowSpaceConfirm">Auf Laufwerk {0} sind nur noch {1} frei (empfohlen: mindestens {2}).&#10;&#10;Trotzdem fortfahren?</sys:String>
+
+    <!-- v0.7.0 Clusters View Prefixes -->
+    <sys:String x:Key="Clusters_IdPrefix">Cluster-ID: </sys:String>
+    <sys:String x:Key="Clusters_MemberMapPrefix">Map: </sys:String>
+    <sys:String x:Key="Clusters_MemberStatusPrefix">  ·  Status: </sys:String>
+    <sys:String x:Key="Clusters_MemberPortPrefix">  ·  Port: </sys:String>
+
+    <!-- v0.7.0 Confirm Action Dialog -->
+    <sys:String x:Key="Confirm_Title">Bestätigung – OttenHost</sys:String>
+    <sys:String x:Key="Confirm_ConfirmBtn">Bestätigen</sys:String>
+
+    <!-- v0.7.0 Duplicate Server Dialog -->
+    <sys:String x:Key="Dup_Subtitle">Erstellt einen eigenständigen Klon von „{0}“ ({1}) mit automatisch vergebenen freien Ports.</sys:String>
+    <sys:String x:Key="Dup_DefaultNameFormat">{0} (Kopie)</sys:String>
+    <sys:String x:Key="Dup_DialogName">Server duplizieren</sys:String>
+    <sys:String x:Key="Dup_ErrMissingName">Bitte gib einen Namen für den duplizierten Server ein.</sys:String>
+
+    <!-- v0.7.0 Online Save Confirm Dialog -->
+    <sys:String x:Key="OnlineSave_Title">Server läuft – Änderungen speichern</sys:String>
+    <sys:String x:Key="OnlineSave_Header">Server ist aktuell Online</sys:String>
+    <sys:String x:Key="OnlineSave_SubtitleDefault">Änderungen an Konfigurationsdateien können beim Herunterfahren vom laufenden Spiel überschrieben werden.</sys:String>
+    <sys:String x:Key="OnlineSave_SubtitleForServer">„{0}“ läuft aktuell. Änderungen in den Config-Dateien können beim Beenden vom Spiel überschrieben werden und greifen erst nach einem Neustart.</sys:String>
+    <sys:String x:Key="OnlineSave_DetailDefault">Empfohlen: Stoppe den Server sauber (inkl. World-Save), schreibe deine Änderungen (.bak wird erstellt) und starte ihn direkt neu, damit alle Werte sofort greifen.</sys:String>
+    <sys:String x:Key="OnlineSave_SaveOnlyBtn">Nur speichern (auf eigene Gefahr)</sys:String>
+    <sys:String x:Key="OnlineSave_StopSaveRestartBtn">Server stoppen, speichern &amp; neu starten</sys:String>
+
+    <!-- v0.7.0 Permanent Delete Dialog -->
+    <sys:String x:Key="PermDel_Title">Endgültig löschen – OttenHost</sys:String>
+    <sys:String x:Key="PermDel_Header">Server endgültig löschen</sys:String>
+    <sys:String x:Key="PermDel_RemoveProfile">Serverprofil endgültig entfernen</sys:String>
+    <sys:String x:Key="PermDel_DeleteInstallFolder">Installationsordner auf der Festplatte löschen</sys:String>
+    <sys:String x:Key="PermDel_DeleteBackups">Zugehörige Backups ebenfalls löschen</sys:String>
+    <sys:String x:Key="PermDel_SingleTitle">Endgültig löschen: {0} – OttenHost</sys:String>
+    <sys:String x:Key="PermDel_SingleHeader">„{0}“ endgültig löschen</sys:String>
+    <sys:String x:Key="PermDel_SingleSubtitle">Diese Aktion kann nicht rückgängig gemacht werden. Wähle genau aus, welche Daten entfernt werden sollen.</sys:String>
+    <sys:String x:Key="PermDel_PathBlockedInfo">Pfad aus Sicherheitsgründen gesperrt: {0}</sys:String>
+    <sys:String x:Key="PermDel_PathBlockedBanner">Schutz aktiv: Der Installationsordner ({0}) kann nicht gelöscht werden ({1}).</sys:String>
+    <sys:String x:Key="PermDel_LinkedPathInfo">Verknüpfter Pfad ({0}): {1}</sys:String>
+    <sys:String x:Key="PermDel_LinkedWarningBanner">Achtung – Verknüpfter Ordner (In-Place): Dieser Server verweist auf eine bestehende/Steam-Client-Installation außerhalb von OttenHost. Der Installationsordner ist daher standardmäßig NICHT zum Löschen ausgewählt.</sys:String>
+    <sys:String x:Key="PermDel_ManagedPathInfo">OttenHost-verwalteter Ordner ({0}): {1}</sys:String>
+    <sys:String x:Key="PermDel_MissingPathInfo">Ordner auf der Festplatte nicht vorhanden: {0}</sys:String>
+    <sys:String x:Key="PermDel_BackupPathInfo">Backup-Ordner ({0}): {1}</sys:String>
+    <sys:String x:Key="PermDel_NoBackupPathInfo">Kein Backup-Ordner vorhanden ({0})</sys:String>
+    <sys:String x:Key="PermDel_EmptyTrashTitle">Papierkorb leeren – OttenHost</sys:String>
+    <sys:String x:Key="PermDel_EmptyTrashHeader">Papierkorb leeren ({0} Server)</sys:String>
+    <sys:String x:Key="PermDel_EmptyTrashSubtitle">Alle Serverprofile im Papierkorb werden endgültig entfernt. Festplattendaten werden nur gelöscht, wenn du dies unten auswählst.</sys:String>
+    <sys:String x:Key="PermDel_RemoveAllProfiles">Alle {0} Serverprofile endgültig entfernen</sys:String>
+    <sys:String x:Key="PermDel_MultiInstallInfo">{0} vorhandene Installationsordner (ca. {1} gesamt)</sys:String>
+    <sys:String x:Key="PermDel_MultiInstallNone">Keine löschbaren Installationsordner gefunden.</sys:String>
+    <sys:String x:Key="PermDel_MultiLinkedWarning">Achtung: Mindestens ein Server im Papierkorb ist verknüpft (In-Place / z. B. steamapps\common). Daher ist das Löschen der Installationsordner standardmäßig abgewählt. Prüfe die Pfade vor dem Aktivieren sorgfältig!</sys:String>
+    <sys:String x:Key="PermDel_MultiBackupInfo">{0} Backup-Ordner (ca. {1} gesamt)</sys:String>
+    <sys:String x:Key="PermDel_MultiBackupNone">Keine vorhandenen Backup-Ordner gefunden.</sys:String>
+
+    <!-- v0.7.0 Blueprint Dialogs (Save, Apply, Edit) -->
+    <sys:String x:Key="BpSave_Title">Als Blueprint speichern – OttenHost</sys:String>
+    <sys:String x:Key="BpSave_Header">Server als Blueprint speichern</sys:String>
+    <sys:String x:Key="BpSave_Subtitle">Speichert Mods, abweichende Config-Einstellungen und Automatisierungsregeln als wiederverwendbare Vorlage.</sys:String>
+    <sys:String x:Key="BpSave_NameLabel">Blueprint-Name</sys:String>
+    <sys:String x:Key="BpSave_DescLabel">Beschreibung</sys:String>
+    <sys:String x:Key="BpSave_TagsLabel">Tags (kommagetrennt, z. B. QoL PvE, Schnelles Züchten)</sys:String>
+    <sys:String x:Key="BpSave_IncludeQuestion">Welche Bestandteile sollen übernommen werden?</sys:String>
+    <sys:String x:Key="BpSave_IncludeMods">Mods / Mod-IDs übernehmen</sys:String>
+    <sys:String x:Key="BpSave_IncludeConfigs">Config-Änderungen gegenüber Standard übernehmen (ohne Map/Ports/Cluster-ID)</sys:String>
+    <sys:String x:Key="BpSave_IncludeAutomation">Automatisierungs- &amp; Backup-Regeln (inkl. MaxPlayers) übernehmen</sys:String>
+    <sys:String x:Key="BpSave_IncludePasswords">Passwörter mitexportieren (nicht empfohlen)</sys:String>
+    <sys:String x:Key="BpSave_SaveBtn">Blueprint speichern</sys:String>
+    <sys:String x:Key="BpSave_DefaultName">{0} Vorlage</sys:String>
+    <sys:String x:Key="BpSave_DefaultTag">Standard</sys:String>
+    <sys:String x:Key="BpSave_ErrMissingName">Bitte gib einen Blueprint-Namen ein.</sys:String>
+
+    <sys:String x:Key="BpApply_Title">Blueprint auf Server anwenden – OttenHost</sys:String>
+    <sys:String x:Key="BpApply_HeaderDefault">Blueprint anwenden</sys:String>
+    <sys:String x:Key="BpApply_HeaderNamed">Blueprint „{0}“ anwenden</sys:String>
+    <sys:String x:Key="BpApply_Subtitle">Wähle den Ziel-Server aus. Map, Ports, Cluster-ID und Passwörter bleiben erhalten; vor dem Schreiben wird automatisch eine .bak-Sicherung erstellt.</sys:String>
+    <sys:String x:Key="BpApply_TargetServer">Ziel-Server:</sys:String>
+    <sys:String x:Key="BpApply_ColScope">BEREICH</sys:String>
+    <sys:String x:Key="BpApply_ColSetting">EINSTELLUNG</sys:String>
+    <sys:String x:Key="BpApply_ColCurrent">AKTUELL</sys:String>
+    <sys:String x:Key="BpApply_ColNew">NEU (BLUEPRINT)</sys:String>
+    <sys:String x:Key="BpApply_ApplyBtn">Blueprint anwenden (.bak)</sys:String>
+    <sys:String x:Key="BpApply_NoCompatibleServer">Kein kompatibler Server vorhanden.</sys:String>
+    <sys:String x:Key="BpApply_NoChanges">Keine Abweichungen (Server entspricht bereits diesem Blueprint).</sys:String>
+    <sys:String x:Key="BpApply_ChangesCount">{0} Änderung(en) erkannt</sys:String>
+
+    <sys:String x:Key="BpEdit_Title">Blueprint bearbeiten – OttenHost</sys:String>
+    <sys:String x:Key="BpEdit_Header">Blueprint bearbeiten</sys:String>
+    <sys:String x:Key="BpEdit_NameLabel">Name</sys:String>
+    <sys:String x:Key="BpEdit_TagsLabel">Tags (kommagetrennt)</sys:String>
+    <sys:String x:Key="BpEdit_ModIdsLabel">Mod-IDs (kommagetrennt)</sys:String>
+    <sys:String x:Key="BpEdit_MaxPlayersLabel">Max. Spieler (optional)</sys:String>
+    <sys:String x:Key="BpEdit_BackupIntervalLabel">Backup-Intervall (Min., optional)</sys:String>
+    <sys:String x:Key="BpEdit_ExtraArgsLabel">Zusätzliche Startparameter (optional)</sys:String>
+    <sys:String x:Key="BpEdit_ConfigOverridesLabel">Config-Overrides (JSON pro Config-Datei)</sys:String>
+    <sys:String x:Key="BpEdit_SaveChangesBtn">Änderungen speichern</sys:String>
+    <sys:String x:Key="BpEdit_ErrEmptyName">Name darf nicht leer sein.</sys:String>
+    <sys:String x:Key="BpEdit_ErrInvalidJson">Ungültiges Config-Overrides-JSON:&#10;{0}</sys:String>
+
+    <!-- v0.7.0 Minecraft Migration & Loader Installer Dialogs -->
+    <sys:String x:Key="McMig_Title">Welt &amp; Config migrieren – OttenHost</sys:String>
+    <sys:String x:Key="McMig_Header">Welt &amp; Config aus anderem Minecraft-Server übernehmen</sys:String>
+    <sys:String x:Key="McMig_Subtitle">Ziel-Server: „{0}“ ({1}). Vor dem Überschreiben wird im Ziel automatisch eine Sicherheits-ZIP erstellt.</sys:String>
+    <sys:String x:Key="McMig_Step1">1. Quell-Server auswählen (bleibt zu 100 % unverändert)</sys:String>
+    <sys:String x:Key="McMig_SourceProfile">Bestehendes Minecraft-Profil in OttenHost</sys:String>
+    <sys:String x:Key="McMig_SourceFolder">Beliebigen Server-Ordner auswählen</sys:String>
+    <sys:String x:Key="McMig_BrowseBtn">Ordner…</sys:String>
+    <sys:String x:Key="McMig_BrowseDialogTitle">Quell-Minecraft-Serverordner auswählen</sys:String>
+    <sys:String x:Key="McMig_Step2">2. Zu übernehmende Bestandteile</sys:String>
+    <sys:String x:Key="McMig_CopyWorld">Welt-Ordner (level-name)</sys:String>
+    <sys:String x:Key="McMig_CopyOps">ops.json (Admin-Rechte)</sys:String>
+    <sys:String x:Key="McMig_BackupTarget">PreMigration-Backup im Ziel anlegen</sys:String>
+    <sys:String x:Key="McMig_PropertiesModeLabel">server.properties Übernahme:</sys:String>
+    <sys:String x:Key="McMig_PropsMerge">Nur wichtige Einstellungen mergen (empfohlen bei Modpack-Upgrades)</sys:String>
+    <sys:String x:Key="McMig_PropsFull">server.properties komplett übernehmen</sys:String>
+    <sys:String x:Key="McMig_PropsSkip">server.properties nicht übernehmen</sys:String>
+    <sys:String x:Key="McMig_PreviewLabel">Vorschau (wird kopiert):</sys:String>
+    <sys:String x:Key="McMig_StartBtn">Migration starten</sys:String>
+    <sys:String x:Key="McMig_TargetRunning">Zielserver „{0}“ läuft aktuell (muss gestoppt sein).</sys:String>
+    <sys:String x:Key="McMig_SourceRunning">Quellserver „{0}“ läuft aktuell (muss gestoppt sein).</sys:String>
+    <sys:String x:Key="McMig_RunningSuffix">Bitte stoppe laufende Server zuerst, damit Welt-Dateien konsistent kopiert werden.</sys:String>
+    <sys:String x:Key="McMig_PreviewEmpty">Keine passenden Dateien zum Übernehmen ausgewählt oder gefunden.</sys:String>
+
+    <sys:String x:Key="Mc_LoaderStageBackup">Backup</sys:String>
+    <sys:String x:Key="Mc_LoaderInstallError">Loader-Installation fehlgeschlagen:&#10;{0}</sys:String>
+    <sys:String x:Key="Mc_LoaderErrorLog">FEHLER: {0}</sys:String>
+
+    <!-- v0.7.0 Server Import Wizard -->
+    <sys:String x:Key="Import_Title">Bestehenden Server importieren – OttenHost</sys:String>
+    <sys:String x:Key="Import_DialogTitle">Server importieren</sys:String>
+    <sys:String x:Key="Import_Header">Bestehenden Server importieren</sys:String>
+    <sys:String x:Key="Import_Subtitle">Unterstützt ASAM, Steam-Client-Ordner, beliebige Server-Verzeichnisse sowie CurseForge Server-Pack ZIPs für ASA, Palworld, 7DTD, Minecraft &amp; Satisfactory.</sys:String>
+    <sys:String x:Key="Import_Step1">1. Quelle auswählen, CurseForge ZIP entpacken oder Steam durchsuchen</sys:String>
+    <sys:String x:Key="Import_ChooseZipBtn">CurseForge ZIP wählen…</sys:String>
+    <sys:String x:Key="Import_ScanSteamBtn">Im Steam-Ordner suchen</sys:String>
+    <sys:String x:Key="Import_AnalyzeBtn">Analysieren</sys:String>
+    <sys:String x:Key="Import_BrowseSourceTitle">Bestehenden Server-Ordner auswählen (ASAM, Steam oder beliebig)</sys:String>
+    <sys:String x:Key="Import_BrowseCopyDestTitle">Zielordner für geklonte Kopie auswählen</sys:String>
+    <sys:String x:Key="Import_ModsAsa">Mods (ASA)</sys:String>
+    <sys:String x:Key="Import_ClusterIdAsa">Cluster-ID (ASA)</sys:String>
+    <sys:String x:Key="Import_ClusterDirAsa">Cluster-Ordner (ASA)</sys:String>
+    <sys:String x:Key="Import_Step2Mode">2. Import-Modus wählen (Pflichtauswahl)</sys:String>
+    <sys:String x:Key="Import_ModeInPlace">Verknüpfen (In-Place) — Keine Dateien werden verschoben, kopiert oder gelöscht</sys:String>
+    <sys:String x:Key="Import_AllowSteamUpdates">SteamCMD-Updates für diesen verknüpften Pfad erlauben</sys:String>
+    <sys:String x:Key="Import_SteamClientHint">Hinweis: Bei regulären Steam-Client-Installationen (steamapps\common) wird empfohlen, SteamCMD-Updates deaktiviert zu lassen, damit der normale Steam-Client und OttenHost sich nicht überschreiben.</sys:String>
+    <sys:String x:Key="Import_ModeCopy">Kopieren (Klonen) — Originalordner bleibt unverändert erhalten</sys:String>
+    <sys:String x:Key="Import_ChooseDestBtn">Ziel wählen…</sys:String>
+    <sys:String x:Key="Import_CopyFull">Vollständige Server-Kopie</sys:String>
+    <sys:String x:Key="Import_CopySavesOnly">Nur Savegames &amp; Configs kopieren</sys:String>
+    <sys:String x:Key="Import_BgCopyHint">Läuft beim Schließen nahtlos im Hintergrund weiter.</sys:String>
+    <sys:String x:Key="Import_ExecuteBtn">Ausgewählte Server importieren</sys:String>
+    <sys:String x:Key="Import_ExecDetected">Executable erkannt: {0}</sys:String>
+    <sys:String x:Key="Import_ExecMissing">Server-Executable fehlt (optional per SteamCMD nachladen)</sys:String>
+    <sys:String x:Key="Import_ConfigTemplateDetected">Vorlage erkannt: {0}</sys:String>
+    <sys:String x:Key="Import_ConfigsDetected">Configs erkannt: {0}</sys:String>
+    <sys:String x:Key="Import_ConfigsMissing">Keine Konfigurationsdatei gefunden</sys:String>
+    <sys:String x:Key="Import_SavesDetected">Savegames: {0}</sys:String>
+    <sys:String x:Key="Import_SaveDirDetected">Savegame-Ordner: {0}</sys:String>
+    <sys:String x:Key="Import_SavesMissing">Keine Savegames gefunden</sys:String>
+    <sys:String x:Key="Import_BackupDirDetected">Backup-Ordner: {0}</sys:String>
+    <sys:String x:Key="Import_BackupDirMissing">Kein bestehender Backup-Ordner</sys:String>
+    <sys:String x:Key="Import_InitialStatus">Wähle einen ASAM-, Steam- oder beliebigen Server-Ordner oder durchsuche automatisch deine Steam-Bibliotheken.</sys:String>
+    <sys:String x:Key="Import_ErrInvalidFolder">Bitte wähle einen gültigen Ordner aus.</sys:String>
+    <sys:String x:Key="Import_ScanningFolder">Analysiere Ordner (streng nur lesend, keine Dateien werden verändert)…</sys:String>
+    <sys:String x:Key="Import_SourceSelectedFolder">Im gewählten Ordner</sys:String>
+    <sys:String x:Key="Import_ScanFailed">Analyse fehlgeschlagen: {0}</sys:String>
+    <sys:String x:Key="Import_ZipDialogTitle">CurseForge Server-Pack ZIP auswählen</sys:String>
+    <sys:String x:Key="Import_ZipDialogFilter">ZIP-Archiv (*.zip)|*.zip</sys:String>
+    <sys:String x:Key="Import_BackupZipDialogFilter">Backup-ZIP (*.zip)|*.zip</sys:String>
+    <sys:String x:Key="Import_ZipExtractingStart">Entpacke CurseForge Server-Pack „{0}“…</sys:String>
+    <sys:String x:Key="Import_ZipExtractingProgress">Entpacke {0}/{1}: {2}</sys:String>
+    <sys:String x:Key="Import_WorldProgressReporter">Welt: {0}/{1} {2}</sys:String>
+    <sys:String x:Key="Import_WorldApplyingStatus">Übernehme Welt: {0}</sys:String>
+    <sys:String x:Key="Import_WorldAppliedSuffix"> · Welt: {0}</sys:String>
+    <sys:String x:Key="Import_ZipSuccessToast">CurseForge-Server „{0}“ ({1} {2}) angelegt{3}.</sys:String>
+    <sys:String x:Key="Import_ZipCancelledStatus">CurseForge-ZIP-Import abgebrochen.</sys:String>
+    <sys:String x:Key="Import_ZipFailedStatus">CurseForge-ZIP-Import fehlgeschlagen: {0}</sys:String>
+    <sys:String x:Key="Import_ZipFailedDialog">CurseForge ZIP konnte nicht entpackt werden:&#10;{0}</sys:String>
+    <sys:String x:Key="Import_ScanningSteam">Durchsuche installierte Steam-Bibliotheken (steamapps\common)…</sys:String>
+    <sys:String x:Key="Import_SourceSteamLibs">In deinen Steam-Bibliotheken</sys:String>
+    <sys:String x:Key="Import_SteamScanFailed">Steam-Suche fehlgeschlagen: {0}</sys:String>
+    <sys:String x:Key="Import_FoundNone">{0} wurden keine unterstützten Server (ASA / Palworld / 7DTD / Minecraft / Satisfactory) erkannt.</sys:String>
+    <sys:String x:Key="Import_FoundOne">1 Server-Installation erkannt. Prüfe die Werte, wähle den Import-Modus und klicke auf Importieren.</sys:String>
+    <sys:String x:Key="Import_FoundMultiple">{0} Server-Installationen erkannt. Wähle die gewünschten Server aus (kollidierende Ports wurden automatisch getrennt).</sys:String>
+    <sys:String x:Key="Import_PortsAdjusted">Freie Ports gewählt: {0}</sys:String>
+    <sys:String x:Key="Import_ErrNoneSelected">Bitte wähle mindestens einen Server zum Importieren aus.</sys:String>
+    <sys:String x:Key="Import_CopyJobSingle">Kopiere {0}</sys:String>
+    <sys:String x:Key="Import_CopyJobMulti">Kopiere {0} Server</sys:String>
+    <sys:String x:Key="Import_UnknownGame">Unbekanntes Spiel: {0}</sys:String>
+    <sys:String x:Key="Import_CopyingStatus">Kopiere {0}</sys:String>
+    <sys:String x:Key="Import_CopySuccessSingle">Server „{0}“ erfolgreich kopiert und importiert.</sys:String>
+    <sys:String x:Key="Import_CopySuccessMulti">{0} Server erfolgreich kopiert und importiert.</sys:String>
+    <sys:String x:Key="Import_CopyCancelledStatus">Kopiervorgang abgebrochen.</sys:String>
+    <sys:String x:Key="Import_CancelledToast">Server-Import abgebrochen.</sys:String>
+    <sys:String x:Key="Import_FailedStatus">Import fehlgeschlagen: {0}</sys:String>
+    <sys:String x:Key="Import_FailedDialog">Import fehlgeschlagen:&#10;{0}</sys:String>
+    <sys:String x:Key="Import_LinkingStatus">Verknüpfe „{0}“ In-Place (keine Dateien werden verändert)…</sys:String>
+    <sys:String x:Key="Import_LinkSuccessSingle">Server „{0}“ verknüpft.</sys:String>
+    <sys:String x:Key="Import_LinkSuccessMulti">{0} Server verknüpft.</sys:String>
 </ResourceDictionary>

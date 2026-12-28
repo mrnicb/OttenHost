@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 using OttenHost.Core.Games;
 using OttenHost.Core.Models;
 using OttenHost.Localization;
+using OttenHost.Services;
 using OttenHost.Services.Java;
 using OttenHost.Services.SteamCmd;
 using OttenHost.Services.Validation;
@@ -536,6 +537,15 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
             var instantCard = _main.AddProfile(profile);
             _main.SelectServer(instantCard);
             Completed?.Invoke(instantCard);
+            return;
+        }
+
+        if (!await DiskSpacePreflightUi.ConfirmSteamCmdInstallOrUpdateSpaceAsync(
+                _main.DiskSpacePreflight,
+                profile.InstallDirectory,
+                selectedGame.Id,
+                forceFreshInstallEstimate: true))
+        {
             return;
         }
 

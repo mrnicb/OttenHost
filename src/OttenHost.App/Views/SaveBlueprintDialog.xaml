@@ -1,7 +1,7 @@
 <Window x:Class="OttenHost.Views.SaveBlueprintDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Als Blueprint speichern – OttenHost"
+        Title="{DynamicResource BpSave_Title}"
         Style="{StaticResource OttenWindowStyle}"
         Background="{DynamicResource BgWindowBrush}"
         Width="540" SizeToContent="Height"
@@ -15,40 +15,40 @@
         </Grid.RowDefinitions>
 
         <StackPanel Margin="0,0,0,16">
-            <TextBlock Text="Server als Blueprint speichern" FontSize="20" FontWeight="Bold"
+            <TextBlock Text="{DynamicResource BpSave_Header}" FontSize="20" FontWeight="Bold"
                        Foreground="{DynamicResource TextPrimaryBrush}" />
-            <TextBlock Text="Speichert Mods, abweichende Config-Einstellungen und Automatisierungsregeln als wiederverwendbare Vorlage."
+            <TextBlock Text="{DynamicResource BpSave_Subtitle}"
                        Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" TextWrapping="Wrap" Margin="0,4,0,0" />
         </StackPanel>
 
         <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Margin="0,0,0,18">
             <StackPanel>
-                <TextBlock Text="Blueprint-Name" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
+                <TextBlock Text="{DynamicResource BpSave_NameLabel}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                 <TextBox x:Name="NameBox" Margin="0,0,0,12" />
 
-                <TextBlock Text="Beschreibung" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
+                <TextBlock Text="{DynamicResource BpSave_DescLabel}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                 <TextBox x:Name="DescriptionBox" Height="62" AcceptsReturn="True" TextWrapping="Wrap" Margin="0,0,0,12" />
 
-                <TextBlock Text="Tags (kommagetrennt, z.B. QoL PvE, Schnelles Züchten)" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
+                <TextBlock Text="{DynamicResource BpSave_TagsLabel}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,4" />
                 <TextBox x:Name="TagsBox" Margin="0,0,0,14" />
 
-                <TextBlock Text="Welche Bestandteile sollen übernommen werden?" FontSize="12" FontWeight="SemiBold"
+                <TextBlock Text="{DynamicResource BpSave_IncludeQuestion}" FontSize="12" FontWeight="SemiBold"
                            Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8" />
 
-                <CheckBox x:Name="IncludeModsBox" Content="Mods / Mod-IDs übernehmen" IsChecked="True"
+                <CheckBox x:Name="IncludeModsBox" Content="{DynamicResource BpSave_IncludeMods}" IsChecked="True"
                           Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,0,6" />
-                <CheckBox x:Name="IncludeConfigsBox" Content="Config-Änderungen gegenüber Standard übernehmen (ohne Map/Ports/Cluster-ID)" IsChecked="True"
+                <CheckBox x:Name="IncludeConfigsBox" Content="{DynamicResource BpSave_IncludeConfigs}" IsChecked="True"
                           Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,0,6" />
-                <CheckBox x:Name="IncludeAutomationBox" Content="Automatisierungs- &amp; Backup-Regeln (inkl. MaxPlayers) übernehmen" IsChecked="True"
+                <CheckBox x:Name="IncludeAutomationBox" Content="{DynamicResource BpSave_IncludeAutomation}" IsChecked="True"
                           Foreground="{DynamicResource TextBodyBrush}" Margin="0,0,0,6" />
-                <CheckBox x:Name="IncludePasswordsBox" Content="Passwörter mitexportieren (nicht empfohlen)" IsChecked="False"
+                <CheckBox x:Name="IncludePasswordsBox" Content="{DynamicResource BpSave_IncludePasswords}" IsChecked="False"
                           Foreground="{DynamicResource TextSecondaryBrush}" />
             </StackPanel>
         </Border>
 
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Content="Abbrechen" Style="{StaticResource SecondaryOutlineButtonStyle}" Click="Cancel_Click" Margin="0,0,10,0" />
-            <Button Content="Blueprint speichern" Style="{StaticResource PrimaryButtonStyle}" Click="Save_Click" />
+            <Button Content="{DynamicResource Common_Cancel}" Style="{StaticResource SecondaryOutlineButtonStyle}" Click="Cancel_Click" Margin="0,0,10,0" />
+            <Button Content="{DynamicResource BpSave_SaveBtn}" Style="{StaticResource PrimaryButtonStyle}" Click="Save_Click" />
         </StackPanel>
     </Grid>
 </Window>

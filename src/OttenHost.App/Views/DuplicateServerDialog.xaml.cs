@@ -1,6 +1,7 @@
 using System.Windows;
 using OttenHost.Core.Games;
 using OttenHost.Core.Models;
+using OttenHost.Localization;
 using OttenHost.Services.Import;
 
 namespace OttenHost.Views;
@@ -14,8 +15,8 @@ public partial class DuplicateServerDialog : Window
         InitializeComponent();
         OttenHost.Controls.DarkTitleBarHelper.Enable(this);
 
-        SubtitleText.Text = $"Erstellt einen eigenständigen Klon von \"{source.Name}\" ({game.DisplayName}) mit automatisch vergebenen freien Ports.";
-        NewNameBox.Text = $"{source.Name} (Kopie)";
+        SubtitleText.Text = Loc.Format("Dup_Subtitle", source.Name, game.DisplayName);
+        NewNameBox.Text = Loc.Format("Dup_DefaultNameFormat", source.Name);
         MapComboBox.ItemsSource = game.AvailableMaps;
         MapComboBox.Text = string.IsNullOrWhiteSpace(source.MapName) ? game.DefaultMap : source.MapName;
         IncludeSavegamesCheckBox.IsChecked = false;
@@ -25,7 +26,7 @@ public partial class DuplicateServerDialog : Window
     {
         if (string.IsNullOrWhiteSpace(NewNameBox.Text))
         {
-            DarkMessageDialog.Show(this, "Bitte gib einen Namen für den duplizierten Server ein.", "Server duplizieren", MessageBoxButton.OK, MessageBoxImage.Warning);
+            DarkMessageDialog.Show(this, Loc.Get("Dup_ErrMissingName"), Loc.Get("Dup_DialogName"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
