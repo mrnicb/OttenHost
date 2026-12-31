@@ -388,7 +388,7 @@ public sealed partial class MainViewModel
         }
 
         var selected = string.IsNullOrWhiteSpace(SelectedDashboardGameTab) ? "ALL" : SelectedDashboardGameTab;
-        var hasSteamCmdServer = Servers.Any(s => s.IsSteamCmdGame && s.Game.SteamAppId > 0);
+        var hasSteamCmdServer = Servers.Any(s => s.SupportsSteamCmd && s.Game.SteamAppId > 0);
         var anyOnlineAll = Servers.Any(s => s.Status == ServerStatus.Online);
 
         var distinctGames = Servers
@@ -421,7 +421,7 @@ public sealed partial class MainViewModel
                 displayName: first.Game.DisplayName,
                 shortName: first.Game.ShortName,
                 accentHex: first.Game.AccentHex,
-                usesSteamCmd: first.IsSteamCmdGame && first.Game.SteamAppId > 0,
+                usesSteamCmd: first.SupportsSteamCmd && first.Game.SteamAppId > 0,
                 serverCount: group.Count(),
                 hasOnlineServer: group.Any(s => s.Status == ServerStatus.Online),
                 isSelected: string.Equals(selected, first.Game.Id, StringComparison.OrdinalIgnoreCase)));

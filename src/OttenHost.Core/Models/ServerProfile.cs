@@ -21,8 +21,10 @@ public sealed class ServerProfile
     public int RestApiPort { get; set; } = 0;
     public int ReliablePort { get; set; } = 0;
     public int ExternalReliablePort { get; set; } = 0;
+    public int HttpStatusPort { get; set; } = 0;
     public string SteamBetaBranch { get; set; } = string.Empty;
     public string SatisfactoryApiToken { get; set; } = string.Empty;
+    public string ServerToken { get; set; } = string.Empty;
 
     public int JavaMajorVersion { get; set; } = 0; // 0 = Auto (17 / 21 / 25 depending on MC version)
     public string JvmPreset { get; set; } = "Default";

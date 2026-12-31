@@ -65,7 +65,7 @@ public sealed class ProfileConfigSyncService
             foreach (var binding in group)
             {
                 var profileVal = ReadValueFromProfile(profile, binding.ProfileField);
-                if (cfgDef.Format == ConfigFormat.JavaProperties &&
+                if (cfgDef.Format is ConfigFormat.JavaProperties or ConfigFormat.Json &&
                     binding.ProfileField is ProfileMirroredField.RconEnabled or ProfileMirroredField.TelnetEnabled or ProfileMirroredField.RestApiEnabled)
                 {
                     profileVal = profileVal.ToLowerInvariant();
@@ -110,6 +110,7 @@ public sealed class ProfileConfigSyncService
         ProfileMirroredField.RestApiEnabled => profile.RestApiEnabled ? "True" : "False",
         ProfileMirroredField.AdminPassword => profile.AdminPassword,
         ProfileMirroredField.ServerPassword => profile.ServerPassword,
+        ProfileMirroredField.ServerToken => profile.ServerToken,
         ProfileMirroredField.Mods => profile.Mods,
         ProfileMirroredField.ClusterId => profile.ClusterId,
         _ => string.Empty
@@ -220,6 +221,14 @@ public sealed class ProfileConfigSyncService
                 if (!string.Equals(profile.ServerPassword, raw, StringComparison.Ordinal))
                 {
                     profile.ServerPassword = raw;
+                    return true;
+                }
+                return false;
+
+            case ProfileMirroredField.ServerToken:
+                if (!string.Equals(profile.ServerToken, raw, StringComparison.Ordinal))
+                {
+                    profile.ServerToken = raw;
                     return true;
                 }
                 return false;

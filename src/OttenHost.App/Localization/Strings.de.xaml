@@ -982,4 +982,16 @@
     <sys:String x:Key="Import_LinkingStatus">Verknüpfe „{0}“ In-Place (keine Dateien werden verändert)…</sys:String>
     <sys:String x:Key="Import_LinkSuccessSingle">Server „{0}“ verknüpft.</sys:String>
     <sys:String x:Key="Import_LinkSuccessMulti">{0} Server verknüpft.</sys:String>
+
+    <!-- v0.8.0 Capabilities, ArcaneMP & Tier-1 Games -->
+    <sys:String x:Key="Detail_DbHint_Title">Optionale Datenbank (MySQL / MariaDB)</sys:String>
+    <sys:String x:Key="Detail_DbHint_ArcaneMp">Für das Foundations-Framework wird MySQL 8.x oder MariaDB 10.6+ benötigt (Konfiguration in data/hmp-mysql.json).</sys:String>
+    <sys:String x:Key="Wizard_DbHint_ArcaneMp">Hinweis: ArcaneMP benötigt keinen SteamCMD-Download. Lege ArcaneMPServer.exe im Server-Ordner ab. Für Foundations ist optional MySQL 8.x / MariaDB 10.6+ erforderlich.</sys:String>
+    <sys:String x:Key="Detail_HttpStatusPortLabel">HTTP-Status-Port (TCP)</sys:String>
+    <sys:String x:Key="Detail_ServerTokenLabel">Server-Token (Masterlist)</sys:String>
+    <sys:String x:Key="Detail_ServerTokenHint">Optionaler geheimer Masterlist-Token (leer = privat / nicht gelistet).</sys:String>
+    <sys:String x:Key="Cfg_NoConfigFilesHint">Für dieses Spiel sind keine editierbaren Konfigurationsdateien definiert.</sys:String>
+    <sys:String x:Key="Detail_Capabilities_NoRconHint">Dieses Spiel unterstützt kein RCON / Remote-Admin-Protokoll.</sys:String>
+    <sys:String x:Key="Detail_HttpApiStatus_Badge">HTTP-Status-API</sys:String>
+    <sys:String x:Key="Wizard_ManualBinaryHint">Dieses Spiel wird nicht über SteamCMD geladen. Bitte stelle sicher, dass die Server-Dateien im Zielordner liegen.</sys:String>
 </ResourceDictionary>

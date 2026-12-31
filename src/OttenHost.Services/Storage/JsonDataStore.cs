@@ -331,6 +331,7 @@ public sealed class JsonDataStore
         profile.AdminPassword = TransformSecretForSave(profile.AdminPassword, nameof(ServerProfile.AdminPassword), shadows, isPortable);
         profile.ServerPassword = TransformSecretForSave(profile.ServerPassword, nameof(ServerProfile.ServerPassword), shadows, isPortable);
         profile.SatisfactoryApiToken = TransformSecretForSave(profile.SatisfactoryApiToken, nameof(ServerProfile.SatisfactoryApiToken), shadows, isPortable);
+        profile.ServerToken = TransformSecretForSave(profile.ServerToken, nameof(ServerProfile.ServerToken), shadows, isPortable);
         profile.ExtraLaunchArgs = TransformSecretForSave(profile.ExtraLaunchArgs, nameof(ServerProfile.ExtraLaunchArgs), shadows, isPortable);
 
         foreach (var key in profile.ExtraProperties.Keys.ToList())
@@ -403,8 +404,11 @@ public sealed class JsonDataStore
         profile.SatisfactoryApiToken = UnprotectField(profile.SatisfactoryApiToken, nameof(ServerProfile.SatisfactoryApiToken), shadows, out var p3);
         hadPlaintext |= p3;
 
-        profile.ExtraLaunchArgs = UnprotectField(profile.ExtraLaunchArgs, nameof(ServerProfile.ExtraLaunchArgs), shadows, out var p4);
+        profile.ServerToken = UnprotectField(profile.ServerToken, nameof(ServerProfile.ServerToken), shadows, out var p4);
         hadPlaintext |= p4;
+
+        profile.ExtraLaunchArgs = UnprotectField(profile.ExtraLaunchArgs, nameof(ServerProfile.ExtraLaunchArgs), shadows, out var p5);
+        hadPlaintext |= p5;
 
         foreach (var key in profile.ExtraProperties.Keys.ToList())
         {

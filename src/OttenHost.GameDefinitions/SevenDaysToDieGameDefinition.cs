@@ -48,6 +48,20 @@ public sealed partial class SevenDaysToDieGameDefinition : IGameDefinition
     public bool SupportsWebAdmin => true;
     public bool SupportsRestApi => false;
 
+    public GameCapabilities Capabilities { get; } = new()
+    {
+        SupportsSteamCmd = true,
+        SupportsSteamStaging = true,
+        SupportsRcon = false,
+        SupportsHttpStatusApi = false,
+        SupportsModLoaders = false,
+        SupportsClusters = false,
+        SupportsWorldSelection = true,
+        RequiresExternalDatabaseOptional = false,
+        DefaultConfigFileName = "serverconfig.xml",
+        SupportedConfigFormat = ConfigFormatKind.Xml
+    };
+
     public IReadOnlyList<ConfigFileDefinition> ConfigFiles { get; } =
     [
         new ConfigFileDefinition

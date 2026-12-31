@@ -268,6 +268,8 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
     private string[] _statusBannerArgs = [];
     private bool _isShowingBackupDiff;
 
+    public bool HasConfigFiles => AvailableFiles.Count > 0;
+    public bool HasNoConfigFiles => AvailableFiles.Count == 0;
     public bool IsGuiMode => ViewMode == ConfigViewMode.Gui;
     public bool IsRawMode => ViewMode == ConfigViewMode.Raw;
     public bool IsSplitMode => ViewMode == ConfigViewMode.Split;
@@ -312,6 +314,8 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
             AvailableFiles.Add(file);
 
         SelectedFile = AvailableFiles.FirstOrDefault();
+        if (SelectedFile is null)
+            SetStatusBanner("Cfg_NoConfigFilesHint");
     }
 
     public void NotifyServerStateChanged()
@@ -527,9 +531,16 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
             CurrentFilePath = string.Empty;
             RawText = string.Empty;
             _loadedRawText = string.Empty;
+            SyntaxMode = "INI";
+            ValidationError = null;
+            HasUnsavedChanges = false;
+            HasBackupFile = false;
+            IsDiffPanelVisible = false;
             _allFields.Clear();
-            RebuildCategories();
-            RebuildFilteredFields();
+            Categories.Clear();
+            FilteredFields.Clear();
+            DiffEntries.Clear();
+            SetStatusBanner("Cfg_NoConfigFilesHint");
             return;
         }
 
@@ -775,6 +786,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
     [RelayCommand]
     public void ToggleDiffPreview()
     {
+        if (SelectedFile is null) return;
         RefreshDiffEntries();
         IsDiffPanelVisible = !IsDiffPanelVisible;
     }
@@ -826,6 +838,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
     [RelayCommand]
     public void DiscardChanges()
     {
+        if (SelectedFile is null) return;
         if (HasUnsavedChanges)
         {
             var confirm = DarkMessageDialog.Show(Loc.Get("Config_DiscardConfirmMsg"), Loc.Get("Config_DiscardConfirmTitle"), MessageBoxButton.YesNo, MessageBoxImage.Question);
@@ -838,6 +851,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
     [RelayCommand]
     public void ResetAllToDefault()
     {
+        if (SelectedFile is null) return;
         var confirm = DarkMessageDialog.Show(Loc.Get("Config_ResetConfirmMsg"), Loc.Get("Config_ResetConfirmTitle"), MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (confirm != MessageBoxResult.Yes) return;
 
@@ -952,6 +966,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
     [RelayCommand]
     public async Task SaveAndRestartAsync()
     {
+        if (SelectedFile is null) return;
         if (IsServerRunning)
         {
             await _stopServer();

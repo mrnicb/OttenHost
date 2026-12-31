@@ -54,6 +54,7 @@ public sealed partial class ServerProcessManager : IDisposable
     private readonly BackgroundTaskService? _backgroundTasks;
     private readonly TelemetryHistoryService? _telemetry;
     private readonly PreStartConfigSyncService _preStartConfigSync;
+    private readonly ArcaneMpHttpStatusClient _arcaneMpStatusClient;
     private readonly ConcurrentDictionary<string, ManagedServer> _servers = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationTokenSource _monitorCts = new();
     private readonly Task _monitorTask;
@@ -76,7 +77,8 @@ public sealed partial class ServerProcessManager : IDisposable
         JavaRuntimeService? javaRuntime = null,
         BackgroundTaskService? backgroundTasks = null,
         TelemetryHistoryService? telemetry = null,
-        PreStartConfigSyncService? preStartConfigSync = null)
+        PreStartConfigSyncService? preStartConfigSync = null,
+        ArcaneMpHttpStatusClient? arcaneMpStatusClient = null)
     {
         _registry = registry;
         _remoteAdmin = remoteAdmin;
@@ -90,6 +92,7 @@ public sealed partial class ServerProcessManager : IDisposable
         _backgroundTasks = backgroundTasks;
         _telemetry = telemetry;
         _preStartConfigSync = preStartConfigSync ?? new PreStartConfigSyncService();
+        _arcaneMpStatusClient = arcaneMpStatusClient ?? new ArcaneMpHttpStatusClient();
         _monitorTask = Task.Run(() => MonitorLoopAsync(_monitorCts.Token));
     }
 
@@ -333,7 +336,9 @@ public sealed partial class ServerProcessManager : IDisposable
 
                     EnsureGamePortAvailable(managed, profile, game);
 
-                    workingDir = Path.GetDirectoryName(exePath) ?? profile.InstallDirectory;
+                    workingDir = !string.IsNullOrWhiteSpace(profile.InstallDirectory)
+                        ? profile.InstallDirectory
+                        : Path.GetDirectoryName(exePath) ?? string.Empty;
                 }
 
                 var args = game is MinecraftGameDefinition mcGame && resolvedJavaMajor.HasValue

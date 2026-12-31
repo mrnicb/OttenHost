@@ -42,6 +42,20 @@ public sealed partial class SatisfactoryGameDefinition : IGameDefinition
     public bool SupportsBetaBranch => true;
     public bool SupportsSatisfactoryApi => true;
 
+    public GameCapabilities Capabilities { get; } = new()
+    {
+        SupportsSteamCmd = true,
+        SupportsSteamStaging = true,
+        SupportsRcon = false,
+        SupportsHttpStatusApi = true,
+        SupportsModLoaders = false,
+        SupportsClusters = false,
+        SupportsWorldSelection = false,
+        RequiresExternalDatabaseOptional = false,
+        DefaultConfigFileName = "Game.ini",
+        SupportedConfigFormat = ConfigFormatKind.Ini
+    };
+
     public IReadOnlyList<ConfigFileDefinition> ConfigFiles =>
     [
         new ConfigFileDefinition

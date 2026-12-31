@@ -58,10 +58,10 @@ public sealed partial class DiagnosticsExportService
         {
             try
             {
-                var entry = archive.CreateEntry($"logs/{Path.GetFileName(logFile)}", CompressionLevel.Optimal);
                 using var src = new FileStream(logFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                using var dst = entry.Open();
-                src.CopyTo(dst);
+                using var reader = new StreamReader(src, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                var sanitized = SanitizeText(reader.ReadToEnd());
+                WriteTextEntry(archive, $"logs/{Path.GetFileName(logFile)}", sanitized);
             }
             catch
             {
@@ -91,10 +91,11 @@ public sealed partial class DiagnosticsExportService
             clone.ServerPassword = RedactedPlaceholder;
         if (!string.IsNullOrWhiteSpace(clone.SatisfactoryApiToken))
             clone.SatisfactoryApiToken = RedactedPlaceholder;
+        if (!string.IsNullOrWhiteSpace(clone.ServerToken))
+            clone.ServerToken = RedactedPlaceholder;
         if (!string.IsNullOrWhiteSpace(clone.ExtraLaunchArgs))
         {
-            clone.ExtraLaunchArgs = LaunchPasswordArgRegex().Replace(clone.ExtraLaunchArgs, $"$1{RedactedPlaceholder}");
-            clone.ExtraLaunchArgs = DpapiTokenRegex().Replace(clone.ExtraLaunchArgs, RedactedPlaceholder);
+            clone.ExtraLaunchArgs = SanitizeText(clone.ExtraLaunchArgs);
         }
 
         foreach (var key in clone.ExtraProperties.Keys.ToList())
@@ -107,6 +108,18 @@ public sealed partial class DiagnosticsExportService
         }
 
         return clone;
+    }
+
+    public static string SanitizeText(string? input)
+    {
+        if (string.IsNullOrEmpty(input))
+            return string.Empty;
+
+        var sanitized = JsonSecretFieldRegex().Replace(input, $"$1{RedactedPlaceholder}$3");
+        sanitized = LaunchPasswordArgRegex().Replace(sanitized, $"$1{RedactedPlaceholder}");
+        sanitized = ConnectionStringSecretRegex().Replace(sanitized, $"$1{RedactedPlaceholder}");
+        sanitized = DpapiTokenRegex().Replace(sanitized, RedactedPlaceholder);
+        return sanitized;
     }
 
     private string BuildSystemInfo(bool isSteamCmdInstalled, string appVersion)
@@ -130,8 +143,14 @@ public sealed partial class DiagnosticsExportService
         writer.Write(content);
     }
 
-    [GeneratedRegex(@"((?:ServerAdminPassword|ServerPassword|AdminPassword|RconPassword|ApiToken|SatisfactoryApiToken)\s*=\s*)([^\s?""]+)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"((?:ServerAdminPassword|ServerPassword|AdminPassword|RconPassword|ApiToken|SatisfactoryApiToken|ServerToken)\s*=\s*)([^\s?""]+)", RegexOptions.IgnoreCase)]
     private static partial Regex LaunchPasswordArgRegex();
+
+    [GeneratedRegex(@"(""(?:server-token|serverToken|password|passwd|pass|connectionString|connection_string|adminPassword|serverPassword|apiKey|api_key|botToken|webhookUrl|satisfactoryApiToken)""\s*:\s*"")([^""]+)("")", RegexOptions.IgnoreCase)]
+    private static partial Regex JsonSecretFieldRegex();
+
+    [GeneratedRegex(@"((?:^|;)\s*(?:Password|Pwd|Pass)\s*=\s*)([^;""\r\n]+)", RegexOptions.IgnoreCase)]
+    private static partial Regex ConnectionStringSecretRegex();
 
     [GeneratedRegex(@"dpapi1:[A-Za-z0-9+/=]+", RegexOptions.IgnoreCase)]
     private static partial Regex DpapiTokenRegex();

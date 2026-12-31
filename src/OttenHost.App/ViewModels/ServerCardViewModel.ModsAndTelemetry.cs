@@ -134,7 +134,7 @@ public sealed partial class ServerCardViewModel
     public string OpsTabHeader => Loc.Format("Mc_AccessLists_TabOps", OpEntries.Count);
     public string BansTabHeader => Loc.Format("Mc_AccessLists_TabBans", BannedEntries.Count);
 
-    public bool ShowModsTab => SupportsMods || SupportsJavaRuntime;
+    public bool ShowModsTab => SupportsMods || SupportsModLoaders;
 
     // Weekday toggles for Restart Schedule (empty AllowedDays = all days enabled in UI)
     public bool RestartMon { get => IsDaySelected(Profile.RestartSchedule.AllowedDays, DayOfWeek.Monday); set => SetAllowedDay(Profile.RestartSchedule.AllowedDays, DayOfWeek.Monday, value, nameof(RestartMon)); }

@@ -369,7 +369,7 @@ public sealed partial class MainViewModel : ObservableObject, IDiscordCommandHan
         get
         {
             if (string.Equals(SelectedDashboardGameTab, "ALL", StringComparison.OrdinalIgnoreCase))
-                return Servers.Any(s => s.IsSteamCmdGame && s.Game.SteamAppId > 0);
+                return Servers.Any(s => s.SupportsSteamCmd && s.Game.SteamAppId > 0);
 
             var activeTab = DashboardGameTabs.FirstOrDefault(t => string.Equals(t.GameId, SelectedDashboardGameTab, StringComparison.OrdinalIgnoreCase));
             return activeTab?.UsesSteamCmd == true;

@@ -149,7 +149,7 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
         MaxPlayers = game.DefaultMaxPlayers;
         AssignFreePorts(game, fromCurrentValues: false);
 
-        if (PortConflictService.SupportsRcon(game) || PortConflictService.SupportsTelnet(game))
+        if (game.Capabilities.SupportsRcon)
         {
             if (string.IsNullOrWhiteSpace(AdminPassword))
             {
@@ -179,14 +179,24 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
             }
         }
 
-        InstallViaSteamCmdNow = game.UsesSteamCmd;
+        InstallViaSteamCmdNow = game.Capabilities.SupportsSteamCmd;
 
-        OnPropertyChanged(nameof(SupportsMods));
+        OnPropertyChanged(nameof(SupportsSteamCmd));
+        OnPropertyChanged(nameof(IsSteamCmdGame));
+        OnPropertyChanged(nameof(SupportsSteamStaging));
+        OnPropertyChanged(nameof(SupportsRcon));
+        OnPropertyChanged(nameof(SupportsHttpStatusApi));
+        OnPropertyChanged(nameof(SupportsModLoaders));
+        OnPropertyChanged(nameof(SupportsClusters));
         OnPropertyChanged(nameof(SupportsCluster));
+        OnPropertyChanged(nameof(SupportsWorldSelection));
+        OnPropertyChanged(nameof(RequiresExternalDatabaseOptional));
+        OnPropertyChanged(nameof(ShowManualBinaryHint));
+        OnPropertyChanged(nameof(SupportsMods));
         OnPropertyChanged(nameof(SupportsWebAdmin));
         OnPropertyChanged(nameof(SupportsRestApi));
-        OnPropertyChanged(nameof(IsSteamCmdGame));
         OnPropertyChanged(nameof(SupportsJavaRuntime));
+        OnPropertyChanged(nameof(SupportsJavaOrModLoaders));
         OnPropertyChanged(nameof(SupportsBetaBranch));
         OnPropertyChanged(nameof(SupportsSatisfactoryApi));
 
@@ -197,13 +207,23 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
         SelectedBlueprint = _noBlueprintSentinel;
     }
 
+    public bool SupportsSteamCmd => SelectedGame.Capabilities.SupportsSteamCmd;
+    public bool IsSteamCmdGame => SupportsSteamCmd;
+    public bool SupportsSteamStaging => SelectedGame.Capabilities.SupportsSteamStaging;
+    public bool SupportsRcon => SelectedGame.Capabilities.SupportsRcon;
+    public bool SupportsHttpStatusApi => SelectedGame.Capabilities.SupportsHttpStatusApi;
+    public bool SupportsModLoaders => SelectedGame.Capabilities.SupportsModLoaders;
+    public bool SupportsClusters => SelectedGame.Capabilities.SupportsClusters;
+    public bool SupportsCluster => SupportsClusters;
+    public bool SupportsWorldSelection => SelectedGame.Capabilities.SupportsWorldSelection;
+    public bool RequiresExternalDatabaseOptional => SelectedGame.Capabilities.RequiresExternalDatabaseOptional;
+    public bool ShowManualBinaryHint => !SupportsSteamCmd && !SupportsJavaRuntime && !RequiresExternalDatabaseOptional;
     public bool SupportsMods => SelectedGame.SupportsMods;
-    public bool SupportsCluster => SelectedGame.SupportsCluster;
     public bool SupportsWebAdmin => SelectedGame.SupportsWebAdmin;
     public bool SupportsRestApi => SelectedGame.SupportsRestApi;
-    public bool IsSteamCmdGame => SelectedGame.UsesSteamCmd;
     public bool SupportsJavaRuntime => SelectedGame.SupportsJavaRuntime;
-    public bool SupportsBetaBranch => SelectedGame.SupportsBetaBranch;
+    public bool SupportsJavaOrModLoaders => SupportsJavaRuntime || SupportsModLoaders;
+    public bool SupportsBetaBranch => SupportsSteamCmd && SelectedGame.SupportsBetaBranch;
     public bool SupportsSatisfactoryApi => SelectedGame.SupportsSatisfactoryApi;
 
     public string SelectedJvmPresetDescription =>
@@ -475,7 +495,8 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
             WebAdminPort = WebAdminPort,
             RestApiPort = RestApiPort,
             ReliablePort = ReliablePort,
-            SteamBetaBranch = SteamBetaBranch.Trim(),
+            HttpStatusPort = SelectedGame.DefaultHttpStatusPort,
+            SteamBetaBranch = SupportsBetaBranch ? SteamBetaBranch.Trim() : string.Empty,
             JavaMajorVersion = JavaMajorVersion,
             JvmPreset = MinecraftJvmPresets.Normalize(JvmPreset),
             MinRamMb = Math.Clamp(MinRamMb, 512, 131072),
@@ -483,8 +504,8 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
             EulaAccepted = EulaAccepted,
             AdminPassword = AdminPassword,
             ServerPassword = ServerPassword,
-            RconEnabled = PortConflictService.SupportsRcon(SelectedGame),
-            TelnetEnabled = PortConflictService.SupportsTelnet(SelectedGame),
+            RconEnabled = SelectedGame.Capabilities.SupportsRcon && PortConflictService.SupportsRcon(SelectedGame),
+            TelnetEnabled = SelectedGame.Capabilities.SupportsRcon && PortConflictService.SupportsTelnet(SelectedGame),
             RestApiEnabled = SelectedGame.SupportsRestApi,
             Mods = Mods.Trim(),
             ClusterId = ClusterId.Trim(),
@@ -527,7 +548,7 @@ public sealed partial class NewServerWizardViewModel : ObservableObject
             return;
         }
 
-        if (!InstallViaSteamCmdNow || !selectedGame.UsesSteamCmd)
+        if (!InstallViaSteamCmdNow || !selectedGame.Capabilities.SupportsSteamCmd)
         {
             if (selectedBlueprint is not null)
                 _main.BlueprintService.ApplyBlueprintToServer(selectedBlueprint, profile, selectedGame, createConfigFilesIfMissing: true);

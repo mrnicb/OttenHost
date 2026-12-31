@@ -41,6 +41,12 @@ public sealed class GameDefinitionRegistry
         Register(new PalworldGameDefinition());
         Register(new MinecraftGameDefinition());
         Register(new SatisfactoryGameDefinition());
+        Register(new ArcaneMpGameDefinition());
+        Register(new ValheimGameDefinition());
+        Register(new VRisingGameDefinition());
+        Register(new ProjectZomboidGameDefinition());
+        Register(new EnshroudedGameDefinition());
+        Register(new RustGameDefinition());
     }
 
     public void Register(IGameDefinition definition)

@@ -547,11 +547,55 @@ public sealed partial class BackupService
             var saveRootFull = Path.GetFullPath(primarySaveDir);
             var installRootFull = Path.GetFullPath(profile.InstallDirectory);
 
+            var saveDirLookup = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (saveDirs.Count > 1)
+            {
+                foreach (var dir in saveDirs)
+                {
+                    var name = new DirectoryInfo(dir).Name;
+                    if (!string.IsNullOrWhiteSpace(name))
+                        saveDirLookup.TryAdd(name, Path.GetFullPath(dir));
+                }
+            }
+
             if (!hasCategorizedLayout || entries.Any(e => e.FullName.StartsWith("saves/", StringComparison.OrdinalIgnoreCase)))
             {
-                if (Directory.Exists(primarySaveDir))
-                    Directory.Delete(primarySaveDir, recursive: true);
-                Directory.CreateDirectory(primarySaveDir);
+                if (saveDirLookup.Count > 1)
+                {
+                    var matchedRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var entry in entries)
+                    {
+                        if (!entry.FullName.StartsWith("saves/", StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        var rel = entry.FullName["saves/".Length..];
+                        var slashIdx = rel.IndexOf('/');
+                        if (slashIdx > 0 && saveDirLookup.TryGetValue(rel[..slashIdx], out var targetRoot))
+                            matchedRoots.Add(targetRoot);
+                    }
+
+                    if (matchedRoots.Count > 0)
+                    {
+                        foreach (var root in matchedRoots)
+                        {
+                            if (Directory.Exists(root))
+                                Directory.Delete(root, recursive: true);
+                            Directory.CreateDirectory(root);
+                        }
+                    }
+                    else
+                    {
+                        if (Directory.Exists(primarySaveDir))
+                            Directory.Delete(primarySaveDir, recursive: true);
+                        Directory.CreateDirectory(primarySaveDir);
+                    }
+                }
+                else
+                {
+                    if (Directory.Exists(primarySaveDir))
+                        Directory.Delete(primarySaveDir, recursive: true);
+                    Directory.CreateDirectory(primarySaveDir);
+                }
             }
 
             for (var i = 0; i < entries.Count; i++)
@@ -565,8 +609,19 @@ public sealed partial class BackupService
                     if (entry.FullName.StartsWith("saves/", StringComparison.OrdinalIgnoreCase))
                     {
                         var rel = entry.FullName["saves/".Length..];
-                        destPath = Path.GetFullPath(Path.Combine(primarySaveDir, rel));
-                        if (!destPath.StartsWith(saveRootFull, StringComparison.OrdinalIgnoreCase))
+                        var targetRoot = saveRootFull;
+                        if (saveDirLookup.Count > 1)
+                        {
+                            var slashIdx = rel.IndexOf('/');
+                            if (slashIdx > 0 && saveDirLookup.TryGetValue(rel[..slashIdx], out var matchedRoot))
+                            {
+                                targetRoot = matchedRoot;
+                                rel = rel[(slashIdx + 1)..];
+                            }
+                        }
+
+                        destPath = Path.GetFullPath(Path.Combine(targetRoot, rel));
+                        if (!destPath.StartsWith(targetRoot, StringComparison.OrdinalIgnoreCase))
                             throw new InvalidDataException($"Unsicherer ZIP-Pfad: {entry.FullName}");
                     }
                     else if (entry.FullName.StartsWith("configs/", StringComparison.OrdinalIgnoreCase))

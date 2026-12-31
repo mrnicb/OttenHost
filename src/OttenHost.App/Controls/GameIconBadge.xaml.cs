@@ -252,6 +252,12 @@ public partial class GameIconBadge : UserControl
             "palworld" => "GameIcon_Palworld",
             "7dtd" => "GameIcon_7dtd",
             "satisfactory" => "GameIcon_Satisfactory",
+            "arcanemp" => "GameIcon_ArcaneMp",
+            "valheim" => "GameIcon_Valheim",
+            "vrising" => "GameIcon_VRising",
+            "projectzomboid" => "GameIcon_ProjectZomboid",
+            "enshrouded" => "GameIcon_Enshrouded",
+            "rust" => "GameIcon_Rust",
             _ => "GameIcon_Default"
         };
 

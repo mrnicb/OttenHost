@@ -22,6 +22,7 @@ public sealed class ConfigFileService
         ConfigFormat.PalworldIni => new PalWorldIniConfigAdapter(),
         ConfigFormat.XmlServerConfig => new XmlServerConfigAdapter(),
         ConfigFormat.JavaProperties => new JavaPropertiesConfigAdapter(),
+        ConfigFormat.Json => new JsonConfigAdapter(),
         _ => new IniConfigAdapter()
     };
 

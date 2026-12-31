@@ -288,7 +288,7 @@ public sealed partial class MainViewModel
             return;
 
         var steamCandidates = FilteredDashboardServers
-            .Where(s => s.IsSteamCmdGame && s.Game.SteamAppId > 0)
+            .Where(s => s.SupportsSteamCmd && s.Game.SteamAppId > 0)
             .ToList();
 
         if (steamCandidates.Count == 0)
@@ -351,7 +351,7 @@ public sealed partial class MainViewModel
                 {
                     ct.ThrowIfCancellationRequested();
                     var groupCards = group.ToList();
-                    if (groupCards.Count >= 2)
+                    if (groupCards.Count >= 2 && groupCards[0].SupportsSteamStaging)
                     {
                         var stagingDir = SteamStaging.GetStagingDirectory(group.Key.SteamAppId, group.Key.Beta);
                         var stagingExists = DiskSpacePreflightService.HasExistingDirectoryContent(stagingDir);
@@ -404,7 +404,7 @@ public sealed partial class MainViewModel
                     ct.ThrowIfCancellationRequested();
                     var groupCards = group.ToList();
 
-                    if (groupCards.Count >= 2)
+                    if (groupCards.Count >= 2 && groupCards[0].SupportsSteamStaging)
                     {
                         // Multi-instance optimization: download once into central staging cache, then delta-sync locally.
                         var first = groupCards[0];
@@ -727,6 +727,7 @@ public sealed partial class MainViewModel
     {
         var card = FindServerByQuery(serverQuery);
         if (card is null) return $"Server `{serverQuery}` nicht gefunden.";
+        if (!card.SupportsSteamCmd || card.Game.SteamAppId <= 0) return $"**{card.Name}** unterstützt keine SteamCMD-Updates.";
         if (card.IsRunningOrStarting) return $"**{card.Name}** läuft aktuell – bitte zuerst stoppen.";
         _ = _dispatcher.InvokeAsync(async () => await card.UpdateViaSteamCmdAsync());
         return $"SteamCMD-Update für **{card.Name}** gestartet.";

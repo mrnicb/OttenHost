@@ -15,7 +15,30 @@ public enum ConfigFormat
     PalworldIni,
     XmlServerConfig,
     JavaProperties,
+    Json,
     PlainText
+}
+
+public enum ConfigFormatKind
+{
+    Properties,
+    Ini,
+    Json,
+    Xml
+}
+
+public sealed record GameCapabilities
+{
+    public bool SupportsSteamCmd { get; init; }
+    public bool SupportsSteamStaging { get; init; }
+    public bool SupportsRcon { get; init; }
+    public bool SupportsHttpStatusApi { get; init; }
+    public bool SupportsModLoaders { get; init; }
+    public bool SupportsClusters { get; init; }
+    public bool SupportsWorldSelection { get; init; }
+    public bool RequiresExternalDatabaseOptional { get; init; }
+    public string DefaultConfigFileName { get; init; } = string.Empty;
+    public ConfigFormatKind SupportedConfigFormat { get; init; } = ConfigFormatKind.Ini;
 }
 
 public enum ConfigFieldType
@@ -80,6 +103,7 @@ public enum ProfileMirroredField
     RestApiEnabled,
     AdminPassword,
     ServerPassword,
+    ServerToken,
     Mods,
     ClusterId
 }

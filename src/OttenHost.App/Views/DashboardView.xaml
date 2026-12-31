@@ -437,6 +437,7 @@
                             <Button Content="{Binding BulkUpdateButtonLabel}"
                                     Style="{StaticResource SecondaryOutlineButtonStyle}"
                                     Command="{Binding UpdateTabServersCommand}"
+                                    IsEnabled="{Binding CanBulkUpdateCurrentTab}"
                                     Padding="13,6"
                                     Margin="0,0,12,0"
                                     ToolTip="{DynamicResource Dash_Bulk_UpdateTip}" />
@@ -713,7 +714,7 @@
                                             Style="{StaticResource SecondaryOutlineButtonStyle}"
                                             Command="{Binding UpdateViaSteamCmdCommand}"
                                             IsEnabled="{Binding CanStart}"
-                                            Visibility="{Binding IsSteamCmdGame, Converter={StaticResource BoolToVis}}"
+                                            Visibility="{Binding SupportsSteamCmd, Converter={StaticResource BoolToVis}}"
                                             Padding="11,6"
                                             Margin="0,0,6,6" />
                                     <Button Content="{DynamicResource Common_Folder}"

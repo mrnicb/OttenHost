@@ -3,6 +3,20 @@
 Alle relevanten Änderungen an **OttenHost** werden in dieser Datei dokumentiert.
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), und die Versionierung folgt [Semantic Versioning](https://semver.org/).
 
+## [0.8.0] - 2026-12-31
+
+### English
+- **Capability-Driven `IGameDefinition` Architecture (`GameCapabilities`):** Introduced a declarative `GameCapabilities` flags/descriptor model on `IGameDefinition` (covering SteamCMD support, RCON/Telnet/HTTP remote admin, config editor formats, CurseForge/Steam Workshop mods, clustering, backups, and staging). Refactored `ServerDetailView`, `DashboardView`, `NewServerWizardWindow`, `ConfigEditorViewModel`, and `MainViewModel` to drive visibility, actions, and defaults from game capabilities instead of hardcoded game-ID checks.
+- **New ArcaneMP Integration:** Added full **ArcaneMP** dedicated server support (`ArcaneMpGameDefinition`), including a new `JsonConfigAdapter` for nested `server.json` editing, DPAPI-encrypted `server-token` storage with automatic secret masking and `DiagnosticsExportService` redaction, `mod.curseforge.mods` integration, optional HTTP status API polling on TCP `27016` (`ArcaneMpHttpStatusClient`), user-data protection for `data/` and `resources/` during updates/backups/archives, and an optional MySQL/MariaDB Foundations setup hint.
+- **5 New Tier-1 SteamCMD Games:** Added built-in game definitions, config schemas, default ports, verified SteamCMD AppIDs, crisp vector fallback icons (`GameIcons.xaml` & `GameIconBadge`), artwork resolution, and central SteamCMD staging cache support for **Valheim** (`896660`), **V Rising** (`1829350`), **Project Zomboid** (`380870`), **Enshrouded** (`2278520`), and **Rust** (`258550`) — bringing OttenHost to 11 built-in games.
+- **Expanded Unit Test Coverage:** Added comprehensive test suites for `GameCapabilitiesTests`, `ArcaneMpGameDefinitionTests`, `JsonConfigAdapterTests`, and `ArcaneMpHttpStatusClientTests`, and extended `DiagnosticsExportServiceTests` to verify `server-token` and JSON/DPAPI secret redaction.
+
+### Deutsch
+- **Capability-gesteuerte `IGameDefinition`-Architektur (`GameCapabilities`):** Neues deklaratives `GameCapabilities`-Modell auf `IGameDefinition` (u. a. SteamCMD-Unterstützung, RCON/Telnet/HTTP-Fernverwaltung, Config-Editor-Formate, CurseForge-/Steam-Workshop-Mods, Clustering, Backups und Staging). `ServerDetailView`, `DashboardView`, `NewServerWizardWindow`, `ConfigEditorViewModel` und `MainViewModel` steuern Sichtbarkeit, Aktionen und Standardwerte nun direkt über Spiel-Capabilities statt fest kodierter Spiel-ID-Prüfungen.
+- **Neue ArcaneMP-Integration:** Vollständige Unterstützung für **ArcaneMP**-Dedicated-Server (`ArcaneMpGameDefinition`) inkl. neuem `JsonConfigAdapter` für verschachteltes `server.json`-Editing, DPAPI-verschlüsselter Speicherung von `server-token` mit automatischer Maskierung und Schwärzung im `DiagnosticsExportService`, `mod.curseforge.mods`-Unterstützung, optionaler HTTP-Status-API-Abfrage auf TCP `27016` (`ArcaneMpHttpStatusClient`), Nutzerdatenschutz für `data/` und `resources/` bei Updates/Backups/Archiven sowie optionalem MySQL/MariaDB-Foundations-Hinweis.
+- **5 neue Tier-1-SteamCMD-Spiele:** Eingebaute Spieldefinitionen, Config-Schemas, Standard-Ports, verifizierte SteamCMD-AppIDs, scharfe Vektor-Fallback-Icons (`GameIcons.xaml` & `GameIconBadge`), Artwork-Auflösung und Unterstützung für den zentralen SteamCMD-Staging-Cache für **Valheim** (`896660`), **V Rising** (`1829350`), **Project Zomboid** (`380870`), **Enshrouded** (`2278520`) und **Rust** (`258550`) — damit unterstützt OttenHost nun 11 Spiele direkt ab Werk.
+- **Erweiterte Unit-Test-Abdeckung:** Neue Testsuiten `GameCapabilitiesTests`, `ArcaneMpGameDefinitionTests`, `JsonConfigAdapterTests` und `ArcaneMpHttpStatusClientTests` sowie erweiterte `DiagnosticsExportServiceTests` zur Absicherung der `server-token`- und JSON-/DPAPI-Schwärzung.
+
 ## [0.7.0] - 2026-12-28
 
 ### English

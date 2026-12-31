@@ -102,6 +102,156 @@
         </DrawingImage.Drawing>
     </DrawingImage>
 
+    <!-- ArcaneMP: Violet Arcane Shield & Gold Star -->
+    <DrawingImage x:Key="GameIcon_ArcaneMp">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#1B112E">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="0,0,64,64" RadiusX="12" RadiusY="12" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#8B5CF6" Geometry="M 32,9 L 51,16 V 33 C 51,44 43,51 32,55 C 21,51 13,44 13,33 V 16 Z" />
+                <GeometryDrawing Brush="#1B112E" Geometry="M 32,14 L 46,19.5 V 32.5 C 46,41 40,46.5 32,50 C 24,46.5 18,41 18,32.5 V 19.5 Z" />
+                <GeometryDrawing Brush="#C4B5FD" Geometry="M 32,18 L 35.5,28.5 L 45,32 L 35.5,35.5 L 32,46 L 28.5,35.5 L 19,32 L 28.5,28.5 Z" />
+                <GeometryDrawing Brush="#FBBF24">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="32,32" RadiusX="3.5" RadiusY="3.5" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <!-- Valheim: Nordic Teal & Amber Viking Shield -->
+    <DrawingImage x:Key="GameIcon_Valheim">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#0F2126">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="0,0,64,64" RadiusX="12" RadiusY="12" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#F59E0B">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="32,32" RadiusX="21" RadiusY="21" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#115E59">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="32,32" RadiusX="16.5" RadiusY="16.5" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#FCD34D" Geometry="M 30,15.5 H 34 V 48.5 H 30 Z M 15.5,30 H 48.5 V 34 H 15.5 Z" />
+                <GeometryDrawing Brush="#2DD4BF" Geometry="M 32,19 L 38,25 L 35.5,27.5 L 32,24 L 28.5,27.5 L 26,25 Z M 32,45 L 26,39 L 28.5,36.5 L 32,40 L 35.5,36.5 L 38,39 Z" />
+                <GeometryDrawing Brush="#F59E0B">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="32,32" RadiusX="6" RadiusY="6" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#0F2126">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="32,32" RadiusX="2.8" RadiusY="2.8" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <!-- V Rising: Crimson Gothic Fang Crest -->
+    <DrawingImage x:Key="GameIcon_VRising">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#240B10">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="0,0,64,64" RadiusX="12" RadiusY="12" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#DC2626" Geometry="M 11,14 L 21,14 L 32,43 L 43,14 L 53,14 L 35,54 H 29 Z" />
+                <GeometryDrawing Brush="#F87171" Geometry="M 11,14 L 21,14 L 32,43 L 32,54 H 29 Z" />
+                <GeometryDrawing Brush="#FECACA" Geometry="M 24,16 L 28.5,16 L 26.5,29 Z M 35.5,16 L 40,16 L 37.5,29 Z" />
+                <GeometryDrawing Brush="#991B1B" Geometry="M 32,11 L 35.5,16 L 32,21 L 28.5,16 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <!-- Project Zomboid: Survival Crosshair Emblem -->
+    <DrawingImage x:Key="GameIcon_ProjectZomboid">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#15200B">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="0,0,64,64" RadiusX="12" RadiusY="12" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#65A30D">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="32,32" RadiusX="19" RadiusY="19" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#15200B">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="32,32" RadiusX="13.5" RadiusY="13.5" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#A3E635" Geometry="M 30,8 H 34 V 22 H 30 Z M 30,42 H 34 V 56 H 30 Z M 8,30 H 22 V 34 H 8 Z M 42,30 H 56 V 34 H 42 Z" />
+                <GeometryDrawing Brush="#84CC16">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="32,32" RadiusX="4.5" RadiusY="4.5" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <!-- Enshrouded: Ember Flame & Shroud Motif -->
+    <DrawingImage x:Key="GameIcon_Enshrouded">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#261208">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="0,0,64,64" RadiusX="12" RadiusY="12" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#7C2D12" Geometry="M 14,47 C 20,42 44,42 50,47 C 44,54 20,54 14,47 Z" />
+                <GeometryDrawing Brush="#EA580C" Geometry="M 32,9 C 40,18 48,25 48,36 C 48,45 41,51 32,51 C 23,51 16,45 16,36 C 16,28 21,23 24,18 C 24,23 26,25 27,25 C 26,18 28,13 32,9 Z" />
+                <GeometryDrawing Brush="#FB923C" Geometry="M 32,20 C 37,26 42,31 42,38 C 42,44 37.5,48 32,48 C 26.5,48 22,44 22,38 C 22,32 27,26 32,20 Z" />
+                <GeometryDrawing Brush="#FDE68A" Geometry="M 32,31 C 35,34.5 37,37.5 37,41 C 37,44 34.8,46 32,46 C 29.2,46 27,44 27,41 C 27,37.5 29,34.5 32,31 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <!-- Rust: Industrial Gear & Hazard Core -->
+    <DrawingImage x:Key="GameIcon_Rust">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#240D0D">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="0,0,64,64" RadiusX="12" RadiusY="12" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#B91C1C" Geometry="M 28,9 H 36 V 55 H 28 Z M 9,28 H 55 V 36 H 9 Z" />
+                <GeometryDrawing Brush="#B91C1C" Geometry="M 13,18.5 L 18.5,13 L 51,45.5 L 45.5,51 Z M 45.5,13 L 51,18.5 L 18.5,51 L 13,45.5 Z" />
+                <GeometryDrawing Brush="#B91C1C">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="32,32" RadiusX="18" RadiusY="18" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#240D0D">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="32,32" RadiusX="10.5" RadiusY="10.5" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#EF4444" Geometry="M 32,24 L 39,37 H 25 Z" />
+                <GeometryDrawing Brush="#FCA5A5">
+                    <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="32,33.5" RadiusX="2.2" RadiusY="2.2" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
     <!-- Default Fallback: Slate Server Node -->
     <DrawingImage x:Key="GameIcon_Default">
         <DrawingImage.Drawing>

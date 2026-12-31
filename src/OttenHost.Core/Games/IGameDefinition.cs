@@ -30,6 +30,7 @@ public interface IGameDefinition
     int DefaultWebAdminPort { get; }
     int DefaultRestApiPort { get; }
     int DefaultReliablePort => 0;
+    int DefaultHttpStatusPort => 0;
     int DefaultMaxPlayers { get; }
     int PortStep { get; }
     bool ReservesPeerPort { get; }
@@ -45,6 +46,31 @@ public interface IGameDefinition
     bool SupportsBetaBranch => false;
     bool SupportsJavaRuntime => false;
     bool SupportsSatisfactoryApi => false;
+
+    GameCapabilities Capabilities => new()
+    {
+        SupportsSteamCmd = UsesSteamCmd,
+        SupportsSteamStaging = UsesSteamCmd,
+        SupportsRcon = PrimaryRemoteAdmin is RemoteAdminProtocol.SourceRcon or RemoteAdminProtocol.Telnet
+                       || SecondaryRemoteAdmin is RemoteAdminProtocol.SourceRcon or RemoteAdminProtocol.Telnet,
+        SupportsHttpStatusApi = DefaultHttpStatusPort > 0,
+        SupportsModLoaders = SupportsJavaRuntime,
+        SupportsClusters = SupportsCluster,
+        SupportsWorldSelection = AvailableMaps.Count > 0,
+        RequiresExternalDatabaseOptional = false,
+        DefaultConfigFileName = ConfigFiles.Count > 0
+            ? Path.GetFileName(ConfigFiles[0].RelativePath)
+            : string.Empty,
+        SupportedConfigFormat = ConfigFiles.Count > 0
+            ? ConfigFiles[0].Format switch
+            {
+                ConfigFormat.JavaProperties => ConfigFormatKind.Properties,
+                ConfigFormat.XmlServerConfig => ConfigFormatKind.Xml,
+                ConfigFormat.Json => ConfigFormatKind.Json,
+                _ => ConfigFormatKind.Ini
+            }
+            : ConfigFormatKind.Ini
+    };
 
     IReadOnlyList<ConfigFileDefinition> ConfigFiles { get; }
 

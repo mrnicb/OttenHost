@@ -108,9 +108,10 @@
                     </StackPanel>
 
                     <!-- Wartungs-Aktionen -->
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                                Visibility="{Binding HasMaintenanceActions, Converter={StaticResource BoolToVis}}">
                         <Border Width="1" Height="24" Background="{DynamicResource BorderSubtleBrush}" Margin="16,0" />
-                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsSteamCmdGame, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding SupportsSteamCmd, Converter={StaticResource BoolToVis}}">
                             <Button Content="{DynamicResource Common_Update}" Style="{StaticResource SecondaryOutlineButtonStyle}" Command="{Binding UpdateViaSteamCmdCommand}" IsEnabled="{Binding CanStart}" Margin="0,0,10,0" />
                             <CheckBox Content="{DynamicResource Common_Validate}" IsChecked="{Binding ValidateNextUpdate}"
                                       Foreground="{DynamicResource TextBodyBrush}" VerticalAlignment="Center"
@@ -118,7 +119,7 @@
                         </StackPanel>
                         <Button Content="{DynamicResource Detail_JavaCheck}" Style="{StaticResource SecondaryOutlineButtonStyle}"
                                 Command="{Binding EnsureJavaRuntimeCommand}"
-                                Visibility="{Binding SupportsJavaRuntime, Converter={StaticResource BoolToVis}}" />
+                                Visibility="{Binding SupportsJavaOrModLoaders, Converter={StaticResource BoolToVis}}" />
                     </StackPanel>
 
                     <!-- Utility-Aktionen (rechtsbündig) -->
@@ -298,7 +299,7 @@
                                         <TextBlock Text="{DynamicResource Detail_ProfileName}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
-                                    <StackPanel Grid.Column="2">
+                                    <StackPanel Grid.Column="2" Visibility="{Binding SupportsWorldSelection, Converter={StaticResource BoolToVis}}">
                                         <TextBlock Text="{DynamicResource Detail_MapWorld}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                         <ComboBox ItemsSource="{Binding AvailableMaps}"
                                                   IsEditable="True"
@@ -340,7 +341,7 @@
                                     </StackPanel>
                                 </Grid>
 
-                                <Grid Margin="0,0,0,12">
+                                <Grid Margin="0,0,0,12" Visibility="{Binding SupportsRcon, Converter={StaticResource BoolToVis}}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="16" />
@@ -396,7 +397,7 @@
                                     <TextBox Text="{Binding Profile.Mods, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
 
-                                <Grid Visibility="{Binding SupportsCluster, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
+                                <Grid Visibility="{Binding SupportsClusters, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="16" />
@@ -456,8 +457,49 @@
                                     </StackPanel>
                                 </Grid>
 
+                                <!-- HTTP Status API Port -->
+                                <Grid Visibility="{Binding ShowHttpStatusPort, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="240" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,12,0">
+                                        <TextBlock Text="{DynamicResource Detail_HttpStatusPortLabel}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
+                                        <TextBox Text="{Binding HttpStatusPort, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <Border Grid.Column="1"
+                                            Background="#172554"
+                                            BorderBrush="{DynamicResource AccentBlueBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="6"
+                                            Padding="10,6"
+                                            VerticalAlignment="Bottom">
+                                        <TextBlock Text="{DynamicResource Detail_HttpApiStatus_Badge}"
+                                                   Foreground="#BFDBFE" FontSize="11.5" FontWeight="SemiBold" />
+                                    </Border>
+                                </Grid>
+
+                                <!-- Server Token (Masterlist) -->
+                                <StackPanel Visibility="{Binding ShowServerTokenField, Converter={StaticResource BoolToVis}}" Margin="0,0,0,12">
+                                    <TextBlock Text="{DynamicResource Detail_ServerTokenLabel}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
+                                    <controls:MaskedPasswordBox Text="{Binding ServerToken, Mode=TwoWay}" />
+                                    <TextBlock Text="{DynamicResource Detail_ServerTokenHint}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+
+                                <!-- Optional External Database Info Banner -->
+                                <Border Visibility="{Binding RequiresExternalDatabaseOptional, Converter={StaticResource BoolToVis}}"
+                                        Background="#111C30" BorderBrush="{DynamicResource AccentBlueBrush}"
+                                        BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="{DynamicResource Detail_DbHint_Title}" FontSize="12.5" FontWeight="SemiBold"
+                                                   Foreground="#BFDBFE" Margin="0,0,0,4" />
+                                        <TextBlock Text="{DynamicResource Detail_DbHint_ArcaneMp}" FontSize="11.5"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+
                                 <!-- Minecraft / CurseForge Java Optionen -->
-                                <Border Visibility="{Binding SupportsJavaRuntime, Converter={StaticResource BoolToVis}}"
+                                <Border Visibility="{Binding SupportsJavaOrModLoaders, Converter={StaticResource BoolToVis}}"
                                         Background="{DynamicResource BgInputBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
                                         BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,12">
                                     <StackPanel>
@@ -557,7 +599,7 @@
                                 </UniformGrid>
 
                                 <UniformGrid Columns="2" Margin="0,0,0,14"
-                                             Visibility="{Binding IsSteamCmdGame, Converter={StaticResource BoolToVis}}">
+                                             Visibility="{Binding SupportsSteamCmd, Converter={StaticResource BoolToVis}}">
                                     <CheckBox Style="{StaticResource ToggleSwitchCheckBoxStyle}" Content="{DynamicResource Detail_AllowSteamCmdUpdates}" IsChecked="{Binding Profile.AllowSteamCmdUpdates}"
                                               Margin="0,0,12,10"
                                               ToolTip="{DynamicResource Detail_AllowSteamCmdUpdatesTip}" />
@@ -736,7 +778,7 @@
                                 <CheckBox Style="{StaticResource ToggleSwitchCheckBoxStyle}" Content="{DynamicResource Backup_OnStop}" IsChecked="{Binding Profile.BackupSchedule.BackupOnStop}"
                                           Margin="0,0,22,6" />
                                 <CheckBox Style="{StaticResource ToggleSwitchCheckBoxStyle}" Content="{DynamicResource Backup_BeforeUpdate}" IsChecked="{Binding Profile.BackupSchedule.BackupBeforeUpdate}"
-                                          Visibility="{Binding IsSteamCmdGame, Converter={StaticResource BoolToVis}}"
+                                          Visibility="{Binding SupportsSteamCmd, Converter={StaticResource BoolToVis}}"
                                           Margin="0,0,22,6" />
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <TextBlock Text="{DynamicResource Backup_SaveWaitSeconds}" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
@@ -1078,7 +1120,7 @@
                     </Grid>
 
                     <!-- Minecraft Mod-Manager -->
-                    <Grid Visibility="{Binding SupportsJavaRuntime, Converter={StaticResource BoolToVis}}">
+                    <Grid Visibility="{Binding SupportsJavaOrModLoaders, Converter={StaticResource BoolToVis}}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />

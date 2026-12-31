@@ -372,16 +372,61 @@ public sealed partial class ServerCardViewModel : ObservableObject
         OnPropertyChanged(nameof(HasCustomOrWorldIcon));
         _showToast(Loc.Format("Icon_ResetToast", Profile.Name));
     }
+    public bool SupportsSteamCmd => Game.Capabilities.SupportsSteamCmd;
+    public bool UsesSteamCmd => SupportsSteamCmd;
+    public bool IsSteamCmdGame => SupportsSteamCmd;
+    public bool SupportsSteamStaging => Game.Capabilities.SupportsSteamStaging;
+    public bool SupportsRcon => Game.Capabilities.SupportsRcon;
+    public bool SupportsHttpStatusApi => Game.Capabilities.SupportsHttpStatusApi;
+    public bool SupportsModLoaders => Game.Capabilities.SupportsModLoaders;
+    public bool SupportsClusters => Game.Capabilities.SupportsClusters;
+    public bool SupportsWorldSelection => Game.Capabilities.SupportsWorldSelection;
+    public bool RequiresExternalDatabaseOptional => Game.Capabilities.RequiresExternalDatabaseOptional;
+    public bool HasEditableConfigFiles => Game.ConfigFiles.Count > 0;
+    public bool ShowHttpStatusPort => Game.Capabilities.SupportsHttpStatusApi && Game.DefaultHttpStatusPort > 0;
+    public bool ShowServerTokenField => Game.GetProfileConfigBindings().Any(b => b.ProfileField == ProfileMirroredField.ServerToken);
+
+    public int HttpStatusPort
+    {
+        get => Profile.HttpStatusPort;
+        set
+        {
+            var clamped = Math.Clamp(value, 0, 65535);
+            if (Profile.HttpStatusPort != clamped)
+            {
+                Profile.HttpStatusPort = clamped;
+                OnPropertyChanged();
+                MarkProfileDirty();
+            }
+        }
+    }
+
+    public string ServerToken
+    {
+        get => Profile.ServerToken;
+        set
+        {
+            var normalized = value ?? string.Empty;
+            if (!string.Equals(Profile.ServerToken, normalized, StringComparison.Ordinal))
+            {
+                Profile.ServerToken = normalized;
+                OnPropertyChanged();
+                MarkProfileDirty();
+            }
+        }
+    }
+
     public bool SupportsMods => Game.SupportsMods;
-    public bool SupportsCluster => Game.SupportsCluster;
+    public bool SupportsCluster => SupportsClusters;
     public bool SupportsWebAdmin => Game.SupportsWebAdmin;
     public bool SupportsRestApi => Game.SupportsRestApi;
-    public bool IsSteamCmdGame => Game.UsesSteamCmd;
     public bool SupportsJavaRuntime => Game.SupportsJavaRuntime;
-    public bool SupportsBetaBranch => Game.SupportsBetaBranch;
+    public bool SupportsJavaOrModLoaders => SupportsJavaRuntime || SupportsModLoaders;
+    public bool HasMaintenanceActions => SupportsSteamCmd || SupportsJavaOrModLoaders;
+    public bool SupportsBetaBranch => SupportsSteamCmd && Game.SupportsBetaBranch;
     public bool SupportsSatisfactoryApi => Game.SupportsSatisfactoryApi;
-    public bool IsTelnetGame => Game.PrimaryRemoteAdmin == RemoteAdminProtocol.Telnet;
-    public bool IsRconSupported => Game.PrimaryRemoteAdmin == RemoteAdminProtocol.SourceRcon || Game.SecondaryRemoteAdmin == RemoteAdminProtocol.SourceRcon;
+    public bool IsTelnetGame => SupportsRcon && Game.PrimaryRemoteAdmin == RemoteAdminProtocol.Telnet;
+    public bool IsRconSupported => SupportsRcon && (Game.PrimaryRemoteAdmin == RemoteAdminProtocol.SourceRcon || Game.SecondaryRemoteAdmin == RemoteAdminProtocol.SourceRcon);
 
     public string RecommendedJavaDisplay
     {
@@ -815,7 +860,7 @@ public sealed partial class ServerCardViewModel : ObservableObject
     [RelayCommand]
     public async Task UpdateViaSteamCmdAsync()
     {
-        if (IsArchiving || !Game.UsesSteamCmd || Game.SteamAppId <= 0)
+        if (IsArchiving || !SupportsSteamCmd || Game.SteamAppId <= 0)
             return;
 
         if (IsRunningOrStarting)
@@ -1373,6 +1418,8 @@ public sealed partial class ServerCardViewModel : ObservableObject
         PersistProfileOnly();
         ReloadAsaModItemsFromProfile();
         NotifyAllWeekdayProperties();
+        OnPropertyChanged(nameof(HttpStatusPort));
+        OnPropertyChanged(nameof(ServerToken));
         OnPropertyChanged(nameof(Profile));
     }
 
@@ -1384,6 +1431,8 @@ public sealed partial class ServerCardViewModel : ObservableObject
         HasUnsavedProfileChanges = false;
         ProfileSaveStatus = Loc.Format("Detail_SaveStatus_SyncedAt", DateTime.Now.ToString("HH:mm:ss"));
         OnPropertyChanged(nameof(Name));
+        OnPropertyChanged(nameof(HttpStatusPort));
+        OnPropertyChanged(nameof(ServerToken));
         OnPropertyChanged(nameof(PlayerCountDisplay));
         OnPropertyChanged(nameof(WebAdminUrl));
         OnPropertyChanged(nameof(EffectiveBackupDirectory));

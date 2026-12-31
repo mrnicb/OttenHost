@@ -27,6 +27,7 @@ public sealed class SteamCmdStagingService
         "Saved",
         "SavedArks",
         "SaveGames",
+        "savegame",
         "Config",
         "WindowsServer",
         "Saves",
@@ -36,7 +37,12 @@ public sealed class SteamCmdStagingService
         "UserData",
         "Clusters",
         "Backups",
-        "Logs"
+        "Logs",
+        "data",
+        "resources",
+        "Zomboid",
+        "cfg",
+        "oxide"
     };
 
     private static readonly HashSet<string> ProtectedFileNames = new(StringComparer.OrdinalIgnoreCase)
@@ -53,7 +59,9 @@ public sealed class SteamCmdStagingService
         "whitelist.json",
         "ops.json",
         "banned-players.json",
-        "banned-ips.json"
+        "banned-ips.json",
+        "server.json",
+        "hmp-mysql.json"
     };
 
     private static readonly HashSet<string> ProtectedExtensions = new(StringComparer.OrdinalIgnoreCase)

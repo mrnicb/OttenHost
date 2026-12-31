@@ -53,6 +53,20 @@ public sealed partial class ArkAscendedGameDefinition : IGameDefinition
     public bool SupportsWebAdmin => false;
     public bool SupportsRestApi => false;
 
+    public GameCapabilities Capabilities { get; } = new()
+    {
+        SupportsSteamCmd = true,
+        SupportsSteamStaging = true,
+        SupportsRcon = true,
+        SupportsHttpStatusApi = false,
+        SupportsModLoaders = false,
+        SupportsClusters = true,
+        SupportsWorldSelection = true,
+        RequiresExternalDatabaseOptional = false,
+        DefaultConfigFileName = "GameUserSettings.ini",
+        SupportedConfigFormat = ConfigFormatKind.Ini
+    };
+
     public IReadOnlyList<ConfigFileDefinition> ConfigFiles { get; } =
     [
         new ConfigFileDefinition

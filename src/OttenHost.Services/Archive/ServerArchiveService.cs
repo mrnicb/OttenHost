@@ -54,7 +54,9 @@ public sealed class ServerArchiveService
         "eula.txt",
         "user_jvm_args.txt",
         "serverconfig.xml",
-        "variables.txt"
+        "variables.txt",
+        "server.json",
+        "hmp-mysql.json"
     ];
 
     private static readonly string[] CompactRelativeDirectories =
@@ -557,6 +559,7 @@ public sealed class ServerArchiveService
             copy.AdminPassword = ProtectIfSet(copy.AdminPassword);
             copy.ServerPassword = ProtectIfSet(copy.ServerPassword);
             copy.SatisfactoryApiToken = ProtectIfSet(copy.SatisfactoryApiToken);
+            copy.ServerToken = ProtectIfSet(copy.ServerToken);
             copy.ExtraLaunchArgs = ProtectIfSet(copy.ExtraLaunchArgs);
 
             foreach (var key in copy.ExtraProperties.Keys.ToList())
@@ -571,6 +574,7 @@ public sealed class ServerArchiveService
             copy.AdminPassword = string.Empty;
             copy.ServerPassword = string.Empty;
             copy.SatisfactoryApiToken = string.Empty;
+            copy.ServerToken = string.Empty;
             copy.ExtraLaunchArgs = string.Empty;
 
             foreach (var key in copy.ExtraProperties.Keys.ToList())
@@ -594,6 +598,7 @@ public sealed class ServerArchiveService
         profile.AdminPassword = UnprotectField(nameof(ServerProfile.AdminPassword), profile.AdminPassword, profile.ProtectedSecretShadows, ref anyFailed);
         profile.ServerPassword = UnprotectField(nameof(ServerProfile.ServerPassword), profile.ServerPassword, profile.ProtectedSecretShadows, ref anyFailed);
         profile.SatisfactoryApiToken = UnprotectField(nameof(ServerProfile.SatisfactoryApiToken), profile.SatisfactoryApiToken, profile.ProtectedSecretShadows, ref anyFailed);
+        profile.ServerToken = UnprotectField(nameof(ServerProfile.ServerToken), profile.ServerToken, profile.ProtectedSecretShadows, ref anyFailed);
         profile.ExtraLaunchArgs = UnprotectField(nameof(ServerProfile.ExtraLaunchArgs), profile.ExtraLaunchArgs, profile.ProtectedSecretShadows, ref anyFailed);
 
         foreach (var key in profile.ExtraProperties.Keys.ToList())

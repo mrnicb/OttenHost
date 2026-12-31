@@ -12,7 +12,8 @@
         </Grid.RowDefinitions>
 
         <!-- Row 0: Sticky Non-Scrollable Toolbar -->
-        <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Padding="14,10" Margin="0,0,0,10">
+        <Border Grid.Row="0" Style="{StaticResource CardBorderStyle}" Padding="14,10" Margin="0,0,0,10"
+                Visibility="{Binding HasConfigFiles, Converter={StaticResource BoolToVis}}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -179,7 +180,7 @@
         </Border>
 
         <!-- Row 1: Running Warning + Validation Errors & Collapsible Diff Preview -->
-        <StackPanel Grid.Row="1">
+        <StackPanel Grid.Row="1" Visibility="{Binding HasConfigFiles, Converter={StaticResource BoolToVis}}">
             <Border Background="#451A03" BorderBrush="{StaticResource WarningAmberBrush}" BorderThickness="1"
                     CornerRadius="8" Padding="12,8" Margin="0,0,0,10"
                     Visibility="{Binding IsServerRunning, Converter={StaticResource BoolToVis}}">
@@ -226,8 +227,21 @@
             </Border>
         </StackPanel>
 
+        <!-- Row 2: Empty State when game defines no editable config files -->
+        <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}" Padding="32"
+                VerticalAlignment="Top"
+                Visibility="{Binding HasNoConfigFiles, Converter={StaticResource BoolToVis}}">
+            <TextBlock Text="{DynamicResource Cfg_NoConfigFilesHint}"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
+                       FontSize="13.5"
+                       HorizontalAlignment="Center"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap" />
+        </Border>
+
         <!-- Row 2: Main Editor Content (GUI / Split / Raw) -->
-        <Grid Grid.Row="2" Background="{DynamicResource BgWindowBrush}">
+        <Grid Grid.Row="2" Background="{DynamicResource BgWindowBrush}"
+              Visibility="{Binding HasConfigFiles, Converter={StaticResource BoolToVis}}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="{Binding GuiColumnWidth}" />
                 <ColumnDefinition Width="{Binding SplitterColumnWidth}" />

@@ -40,6 +40,20 @@ public sealed partial class MinecraftGameDefinition : IGameDefinition
     public bool SupportsRestApi => false;
     public bool SupportsJavaRuntime => true;
 
+    public GameCapabilities Capabilities { get; } = new()
+    {
+        SupportsSteamCmd = false,
+        SupportsSteamStaging = false,
+        SupportsRcon = true,
+        SupportsHttpStatusApi = false,
+        SupportsModLoaders = true,
+        SupportsClusters = false,
+        SupportsWorldSelection = true,
+        RequiresExternalDatabaseOptional = false,
+        DefaultConfigFileName = "server.properties",
+        SupportedConfigFormat = ConfigFormatKind.Properties
+    };
+
     public IReadOnlyList<ConfigFileDefinition> ConfigFiles =>
     [
         new ConfigFileDefinition

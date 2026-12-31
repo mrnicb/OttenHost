@@ -39,6 +39,20 @@ public sealed partial class PalworldGameDefinition : IGameDefinition
     public bool SupportsWebAdmin => false;
     public bool SupportsRestApi => true;
 
+    public GameCapabilities Capabilities { get; } = new()
+    {
+        SupportsSteamCmd = true,
+        SupportsSteamStaging = true,
+        SupportsRcon = true,
+        SupportsHttpStatusApi = false,
+        SupportsModLoaders = false,
+        SupportsClusters = false,
+        SupportsWorldSelection = false,
+        RequiresExternalDatabaseOptional = false,
+        DefaultConfigFileName = "PalWorldSettings.ini",
+        SupportedConfigFormat = ConfigFormatKind.Ini
+    };
+
     public IReadOnlyList<ConfigFileDefinition> ConfigFiles { get; } =
     [
         new ConfigFileDefinition

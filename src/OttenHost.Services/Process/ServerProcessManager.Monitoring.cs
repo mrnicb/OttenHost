@@ -233,9 +233,31 @@ public sealed partial class ServerProcessManager
         {
             managed.State.PlayerCount = count.Value;
             NotifyState(managed);
+            return;
         }
-        else if (string.Equals(managed.Game.Id, "minecraft", StringComparison.OrdinalIgnoreCase) &&
-                 managed.State.Status == ServerStatus.Online)
+
+        if (managed.Game.Capabilities.SupportsHttpStatusApi && managed.State.Status == ServerStatus.Online)
+        {
+            var statusPort = managed.Profile.HttpStatusPort > 0
+                ? managed.Profile.HttpStatusPort
+                : managed.Game.DefaultHttpStatusPort;
+
+            if (statusPort > 0)
+            {
+                var snapshot = await _arcaneMpStatusClient.ProbeAsync("127.0.0.1", statusPort).ConfigureAwait(false);
+                if (snapshot.IsReachable && snapshot.PlayerCount.HasValue)
+                {
+                    managed.State.PlayerCount = snapshot.PlayerCount.Value;
+                    if (snapshot.MaxPlayers is > 0)
+                        managed.State.MaxPlayers = snapshot.MaxPlayers.Value;
+                    NotifyState(managed);
+                    return;
+                }
+            }
+        }
+
+        if (string.Equals(managed.Game.Id, "minecraft", StringComparison.OrdinalIgnoreCase) &&
+            managed.State.Status == ServerStatus.Online)
         {
             int trackedCount;
             lock (managed.ConsolePlayersLock)

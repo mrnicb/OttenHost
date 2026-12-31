@@ -64,6 +64,20 @@
                             <TextBlock Text="{Binding SelectedGame.Description}" Foreground="{DynamicResource TextSecondaryBrush}"
                                        FontSize="12" Margin="0,8,0,10" TextWrapping="Wrap" />
 
+                            <Border Visibility="{Binding RequiresExternalDatabaseOptional, Converter={StaticResource BoolToVis}}"
+                                    Background="#111C30" BorderBrush="{DynamicResource AccentBlueBrush}"
+                                    BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,10">
+                                <TextBlock Text="{DynamicResource Wizard_DbHint_ArcaneMp}"
+                                           Foreground="#BFDBFE" FontSize="11.5" TextWrapping="Wrap" />
+                            </Border>
+
+                            <Border Visibility="{Binding ShowManualBinaryHint, Converter={StaticResource BoolToVis}}"
+                                    Background="#111C30" BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                    BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,10">
+                                <TextBlock Text="{DynamicResource Wizard_ManualBinaryHint}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" />
+                            </Border>
+
                             <TextBlock Text="{DynamicResource Wizard_BlueprintLabel}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                             <ComboBox ItemsSource="{Binding AvailableBlueprints}"
                                       SelectedItem="{Binding SelectedBlueprint}"
@@ -90,7 +104,7 @@
                                     <TextBlock Text="{DynamicResource Wizard_ServerName}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                     <TextBox Text="{Binding ServerName, UpdateSourceTrigger=PropertyChanged}" />
                                 </StackPanel>
-                                <StackPanel Grid.Column="2">
+                                <StackPanel Grid.Column="2" Visibility="{Binding SupportsWorldSelection, Converter={StaticResource BoolToVis}}">
                                     <TextBlock Text="{DynamicResource Detail_MapWorld}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                     <ComboBox ItemsSource="{Binding AvailableMaps}" IsEditable="True" Text="{Binding MapName}" />
                                 </StackPanel>
@@ -112,8 +126,7 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="12" />
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="12" />
-                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="12" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="12" />
@@ -127,15 +140,16 @@
                                     <TextBlock Text="{DynamicResource Detail_QueryPort}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                     <TextBox Text="{Binding QueryPort}" />
                                 </StackPanel>
-                                <StackPanel Grid.Column="4">
+                                <StackPanel Grid.Column="3" Width="120" Margin="12,0,0,0"
+                                            Visibility="{Binding SupportsRcon, Converter={StaticResource BoolToVis}}">
                                     <TextBlock Text="{DynamicResource Detail_RconPort}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                     <TextBox Text="{Binding RconPort}" />
                                 </StackPanel>
-                                <StackPanel Grid.Column="6">
+                                <StackPanel Grid.Column="5">
                                     <TextBlock Text="{DynamicResource Detail_MaxPlayers}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                     <TextBox Text="{Binding MaxPlayers}" />
                                 </StackPanel>
-                                <Button Grid.Column="8" Content="{DynamicResource Wizard_SuggestFreePorts}"
+                                <Button Grid.Column="7" Content="{DynamicResource Wizard_SuggestFreePorts}"
                                         Style="{StaticResource SecondaryOutlineButtonStyle}"
                                         Command="{Binding SuggestFreePortsCommand}"
                                         VerticalAlignment="Bottom"
@@ -144,15 +158,15 @@
 
                             <Grid Margin="0,0,0,10">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="14" />
+                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0">
+                                <StackPanel Grid.Column="0" Width="320" Margin="0,0,14,0"
+                                            Visibility="{Binding SupportsRcon, Converter={StaticResource BoolToVis}}">
                                     <TextBlock Text="{DynamicResource Detail_AdminPassword}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                     <controls:MaskedPasswordBox Text="{Binding AdminPassword, Mode=TwoWay}" />
                                 </StackPanel>
-                                <StackPanel Grid.Column="2">
+                                <StackPanel Grid.Column="1">
                                     <TextBlock Text="{DynamicResource Detail_ServerPassword}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                     <TextBox Text="{Binding ServerPassword}" />
                                 </StackPanel>
@@ -163,7 +177,7 @@
                                 <TextBox Text="{Binding Mods}" />
                             </StackPanel>
 
-                            <Grid Visibility="{Binding SupportsCluster, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
+                            <Grid Visibility="{Binding SupportsClusters, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="14" />
@@ -179,23 +193,24 @@
                                 </StackPanel>
                             </Grid>
 
-                            <Grid Visibility="{Binding SupportsSatisfactoryApi, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
+                            <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="14" />
+                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0">
+                                <StackPanel Grid.Column="0" Width="320" Margin="0,0,14,10"
+                                            Visibility="{Binding SupportsSatisfactoryApi, Converter={StaticResource BoolToVis}}">
                                     <TextBlock Text="{DynamicResource Detail_ReliablePortLabel}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                     <TextBox Text="{Binding ReliablePort}" />
                                 </StackPanel>
-                                <StackPanel Grid.Column="2">
+                                <StackPanel Grid.Column="1" Margin="0,0,0,10"
+                                            Visibility="{Binding SupportsBetaBranch, Converter={StaticResource BoolToVis}}">
                                     <TextBlock Text="{DynamicResource Detail_SteamBranchLabel}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5" />
                                     <ComboBox ItemsSource="{Binding SteamBranchOptions}" SelectedItem="{Binding SteamBetaBranch}" IsEditable="True" />
                                 </StackPanel>
                             </Grid>
 
-                            <StackPanel Visibility="{Binding SupportsJavaRuntime, Converter={StaticResource BoolToVis}}" Margin="0,2,0,0">
+                            <StackPanel Visibility="{Binding SupportsJavaOrModLoaders, Converter={StaticResource BoolToVis}}" Margin="0,2,0,0">
                                 <Grid Margin="0,0,0,8">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="2*" />
@@ -328,7 +343,7 @@
                     </Border>
 
                     <!-- Step 3: SteamCMD -->
-                    <Border Style="{StaticResource CardBorderStyle}" Visibility="{Binding IsSteamCmdGame, Converter={StaticResource BoolToVis}}">
+                    <Border Style="{StaticResource CardBorderStyle}" Visibility="{Binding SupportsSteamCmd, Converter={StaticResource BoolToVis}}">
                         <StackPanel>
                             <TextBlock Text="{DynamicResource Wizard_Step3}" FontSize="15" FontWeight="Bold"
                                        Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" />
