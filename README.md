@@ -16,38 +16,40 @@ This project was developed extensively with AI assistance, iteratively tested, a
 
 **OttenHost** is a modern multi-game dedicated server manager for Windows (`.NET 10` / WPF) featuring a bilingual dark-theme UI (**English & German**, live switching without restart), zero-setup SteamCMD & Java management, non-destructive server import, and an extensible game-definition architecture.
 
-## Screenshots
+## Screenshots (`v0.8.0`)
 
-### Dashboard & Redesigned Sidebar (`v0.6.0`)
-![OttenHost Dashboard](docs/screenshots/dashboard.png)
+| Dashboard & Sidebar | Server Detail View (Hero Header & Settings) |
+| :---: | :---: |
+| <img src="docs/screenshots/dashboard.png" alt="OttenHost Dashboard" width="100%" /> | <img src="docs/screenshots/server-detail.png" alt="OttenHost Server Detail" width="100%" /> |
 
-### Server Detail View (Hero Header & Settings)
-![OttenHost Server Detail](docs/screenshots/server-detail.png)
+| Dual Config Editor (GUI & Raw) | Backups & Archived Servers (`.tar.zst` / `.zip`) |
+| :---: | :---: |
+| <img src="docs/screenshots/config-editor.png" alt="OttenHost Config Editor" width="100%" /> | <img src="docs/screenshots/backups.png" alt="OttenHost Backups & Archives" width="100%" /> |
 
-### Dual Config Editor (GUI & Raw)
-![OttenHost Config Editor](docs/screenshots/config-editor.png)
+| ASA Cross-ARK Cluster Manager | Appearance & Live Theme System |
+| :---: | :---: |
+| <img src="docs/screenshots/clusters.png" alt="OttenHost Cluster Manager" width="100%" /> | <img src="docs/screenshots/settings-themes.png" alt="OttenHost Themes & Settings" width="100%" /> |
 
-### Backups & Archived Servers (`.tar.zst` / `.zip`)
-![OttenHost Backups & Archives](docs/screenshots/backups.png)
-
-### ASA Cross-ARK Cluster Manager
-![OttenHost Cluster Manager](docs/screenshots/clusters.png)
-
-### Appearance & Live Theme System
-![OttenHost Themes & Settings](docs/screenshots/settings-themes.png)
-
-## Supported Games
+## Supported Games (11 Built-In)
 - **ARK: Survival Ascended (ASA)** – SteamCMD `2430930`, `GameUserSettings.ini` & `Game.ini`, all 12 official maps (`_WP`) + free custom input, Cross-ARK Cluster Manager, hybrid mod manager, Source RCON
 - **Palworld Dedicated Server** – SteamCMD `2394010`, `PalWorldSettings.ini`, REST API & Source RCON
 - **7 Days to Die Dedicated Server** – SteamCMD `294420`, `serverconfig.xml`, Telnet & Web Admin
 - **Minecraft (CurseForge / Modpacks / Vanilla)** – Temurin LTS Java 17/21/25 auto-download, Forge/NeoForge/Fabric/Paper/FTB bootstrap, `server.properties`, `mods/` toggle (`.jar` ↔ `.jar.disabled`), world migration & Source RCON
 - **Satisfactory Dedicated Server** – SteamCMD `1690800` (Release / Experimental), `7777` (UDP+TCP) & `8888` (TCP), `Game.ini`/`Engine.ini`, HTTPS API
+- **ArcaneMP (`arcanemp`)** – `server.json`, optional HTTP status polling on `TCP 27016`, CurseForge mod IDs, optional external MySQL 8.x / MariaDB 10.6+ for Foundations, `server-token` DPAPI & diagnostics-redaction protected
+- **Valheim Dedicated Server** – SteamCMD `896660`, automatic Game/Peer/Query port reservation (`2456`–`2458`), local world saves
+- **V Rising Dedicated Server** – SteamCMD `1829350`, `ServerHostSettings.json`, Source RCON & PersistentData saves
+- **Project Zomboid Dedicated Server** – SteamCMD `380870`, `servertest.ini`, Source RCON & Steam Workshop mods
+- **Enshrouded Dedicated Server** – SteamCMD `2278520`, `enshrouded_server.json` & local savegame backups
+- **Rust Dedicated Server** – SteamCMD `258550`, `server.cfg`, Source RCON & procedural map generation
 - **Extensible:** Add custom games via JSON manifests in `%LocalAppData%\OttenHost\games\` (sample: [`games/example-valheim.json.sample`](games/example-valheim.json.sample)) or via a C# `IGameDefinition`
 
 ## Highlights
+- **Game Capability System (`v0.8.0`):** Every game declares its exact capabilities (`GameCapabilities`), so OttenHost dynamically displays only supported tabs, buttons, settings, and config schemas per server
+- **SteamCMD Staging Cache with Delta-Sync (`v0.8.0`):** Download and update SteamCMD game files once into a shared staging cache, then delta-sync locally to multiple server instances without redundant downloads
 - **Dashboard Power Tools:** Game tabs, live search (sidebar & dashboard), card ↔ table view toggle, sorting & pinning, staggered bulk actions (*Start / Stop / Backup / Update All*), live SteamCMD progress & 1-click **Duplicate Server**
-- **Fluent Dark Redesign & Dynamic Themes (`v0.6.0`):** 6 curated dark presets (*Midnight, Obsidian Carbon, Emerald Modpack, Crimson Forge, Amethyst Dusk, Nordic Frost*) plus **Custom Theme Editor** with quick-swatches, validated `#RRGGBB` hex inputs, WCAG contrast protection, live switching without restart, and modern Toggle-Switches
-- **Hybrid Game-Icon System (`v0.6.0`):** Custom per-server icons, automatic Minecraft `server-icon.png`, lazy cached official Steam artwork (`cache/icons/`), and crisp WPF vector fallbacks
+- **Fluent Dark UI & Dynamic Themes:** 6 curated dark presets (*Midnight, Obsidian Carbon, Emerald Modpack, Crimson Forge, Amethyst Dusk, Nordic Frost*) plus **Custom Theme Editor** with quick-swatches, validated `#RRGGBB` hex inputs, WCAG contrast protection, live switching without restart, and modern Toggle-Switches
+- **Hybrid Game-Icon System:** Custom per-server icons, automatic Minecraft `server-icon.png`, lazy cached official Steam artwork (`cache/icons/`), and crisp WPF vector fallbacks
 - **Server Archiving (`.tar.zst` & `.zip`):** Background archiving with **Full** / **Compact** modes, Zstandard compression, progress banner, cancellation with `.tmp` cleanup, and DPAPI-safe manifests
 - **Universal Server Import:** ASAM folders, Steam client installs (`steamapps\common`) & CurseForge `.zip` archives (*In-Place* or *Copy*)
 - **Dual Config Editor & Blueprints:** Virtualized GUI + raw syntax editor with live validation, `.bak` backups, old → new diff, two-way profile sync & JSON templates
@@ -80,7 +82,7 @@ dotnet publish src\OttenHost.App\OttenHost.App.csproj -p:PublishProfile=win-x64-
 ```
 
 ## Security & Credentials
-In installed mode, passwords, API keys, tokens, and `ExtraLaunchArgs` are encrypted locally using Windows DPAPI (`CurrentUser`). This protects against other Windows accounts and offline file access, but not against processes already running under the same Windows user context. In portable mode (`./data`), credentials intentionally remain plaintext so the folder can be moved between PCs.
+In **installed mode** (`%LocalAppData%\OttenHost`), passwords, API keys, tokens (including ArcaneMP `server-token`, Satisfactory API tokens, and Discord/CurseForge credentials), and `ExtraLaunchArgs` are encrypted locally using Windows DPAPI (`CurrentUser`, `dpapi1:` prefix) with a non-destructive fallback that preserves unreadable ciphertext until re-entered. This protects against other Windows accounts and offline file access, but not against processes already running under the same Windows user context. In **portable mode** (`./data`), credentials are intentionally stored unencrypted so the folder remains portable across PCs, accompanied by a visible warning in Settings.
 
 ## License
 Released under the [MIT License](LICENSE).
